@@ -21,6 +21,13 @@ export default async function EventAdmin({ params }: { params: Promise<{ id: str
     getPhotos(ev.id, { limit: 300, includeHidden: true }),
     countPhotos(ev.id),
   ]);
+  const { data: printRows } = await db()
+    .from('gv_photos')
+    .select('original_name')
+    .eq('event_id', ev.id)
+    .eq('to_print', true)
+    .order('original_name');
+  const paraImprimir = (printRows ?? []).map((r) => r.original_name as string);
   const cmd = `node subir.mjs --evento ${ev.slug} --carpeta "RUTA\\A\\TU\\CARPETA"`;
 
   return (
@@ -66,6 +73,17 @@ export default async function EventAdmin({ params }: { params: Promise<{ id: str
         </aside>
 
         <div style={{ display: 'grid', gap: 18, alignContent: 'start' }}>
+          {paraImprimir.length > 0 && (
+            <section className="pn-card" style={{ display: 'grid', gap: 10 }}>
+              <h2 style={{ margin: 0 }}>Para imprimir · {paraImprimir.length}</h2>
+              <p style={{ fontSize: 13, color: 'var(--muted)' }}>Fotos que eligió el cliente:</p>
+              <div className="code" style={{ whiteSpace: 'normal' }}>{paraImprimir.join(', ')}</div>
+              <div>
+                <CopyButton text={paraImprimir.join(', ')} label="Copiar lista" />
+              </div>
+            </section>
+          )}
+
           <section className="pn-card">
             <h2>Subir fotos</h2>
             <WebUploader slug={ev.slug} />
@@ -92,7 +110,7 @@ export default async function EventAdmin({ params }: { params: Promise<{ id: str
                 {photos.map((p) => (
                   <div className={`pn-ph${p.hidden ? ' oculta' : ''}`} key={p.id} style={{ background: p.color || undefined }}>
                     <img src={publicUrl(p.thumb_path)} alt="" loading="lazy" />
-                    <span>{p.hidden ? `${p.original_name} · oculta` : p.original_name}</span>
+                    <span>{p.original_name}{p.hidden ? ' · oculta' : ''}{p.to_print ? ' · 🖨' : ''}</span>
                     <form action={deletePhoto}>
                       <input type="hidden" name="id" value={p.id} />
                       <button title="Quitar de la galería" aria-label="Quitar foto">

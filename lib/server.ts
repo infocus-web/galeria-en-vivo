@@ -28,6 +28,7 @@ export type PhotoRow = {
   color: string | null;
   original_name: string;
   hidden?: boolean;
+  to_print?: boolean;
   created_at: string;
 };
 
@@ -50,7 +51,7 @@ export function siteUrl() {
 }
 
 export const PHOTO_FIELDS =
-  'id,event_id,thumb_path,web_path,width,height,color,original_name,hidden,created_at';
+  'id,event_id,thumb_path,web_path,width,height,color,original_name,hidden,to_print,created_at';
 
 export async function getEventBySlug(slug: string) {
   const { data } = await db().from('gv_events').select('*').eq('slug', slug).maybeSingle();

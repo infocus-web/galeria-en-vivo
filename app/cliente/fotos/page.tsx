@@ -21,11 +21,14 @@ export default async function ClienteFotos() {
   const photos = all.map((p) => ({
     id: p.id,
     thumb: publicUrl(p.thumb_path),
+    web: publicUrl(p.web_path),
+    at: p.created_at,
     w: p.width,
     h: p.height,
     color: p.color || '#ddd',
     name: p.original_name,
     hidden: !!p.hidden,
+    toPrint: !!p.to_print,
   }));
   const visibles = photos.filter((p) => !p.hidden).length;
 
@@ -49,10 +52,12 @@ export default async function ClienteFotos() {
         </div>
       </div>
       <p className="cli-help">
+        Tocá una foto para verla grande y hacer zoom. Marcá <b>Imprimir</b> en las que quieras en papel.
+        <br />
         Tocá <b>Ocultar</b> para que una foto deje de verse en la galería (podés volver a mostrarla cuando quieras).
         <b> Borrar</b> la elimina para siempre.
       </p>
-      <ClientPhotos photos={photos} />
+      <ClientPhotos photos={photos} eventName={ev.name} />
     </main>
   );
 }

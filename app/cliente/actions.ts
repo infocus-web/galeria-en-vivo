@@ -33,7 +33,7 @@ async function ownPhoto(id: string) {
   if (!ev) redirect('/cliente');
   const { data } = await db()
     .from('gv_photos')
-    .select('id,event_id,thumb_path,web_path,width,height,color,original_name,hidden,created_at')
+    .select('id,event_id,thumb_path,web_path,width,height,color,original_name,hidden,to_print,created_at')
     .eq('id', id)
     .eq('event_id', ev.id)
     .maybeSingle();
@@ -47,6 +47,13 @@ export async function setHidden(id: string, hidden: boolean) {
   // Avisa al instante a los celulares conectados
   if (hidden) await broadcast(p.event_id, 'borrada', { id });
   else await broadcast(p.event_id, 'foto', toClient(p));
+  revalidatePath('/cliente/fotos');
+}
+
+export async function setToPrint(id: string, toPrint: boolean) {
+  const p = await ownPhoto(id);
+  if (!p) return;
+  await db().from('gv_photos').update({ to_print: toPrint }).eq('id', id);
   revalidatePath('/cliente/fotos');
 }
 

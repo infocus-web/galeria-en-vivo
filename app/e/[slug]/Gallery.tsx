@@ -332,7 +332,7 @@ function Tile({ p, fresh, eager, onOpen }: { p: ClientPhoto; fresh: boolean; eag
 
 /* ───────────── Visor a pantalla completa ───────────── */
 
-function Lightbox({
+export function Lightbox({
   photos,
   index,
   setIndex,
@@ -340,6 +340,7 @@ function Lightbox({
   allowDownload,
   allowShare,
   eventName,
+  extra,
 }: {
   photos: ClientPhoto[];
   index: number;
@@ -348,6 +349,8 @@ function Lightbox({
   allowDownload: boolean;
   allowShare: boolean;
   eventName: string;
+  /** Botones extra en la barra de abajo (lo usa el panel del cliente) */
+  extra?: (p: ClientPhoto) => React.ReactNode;
 }) {
   const p = photos[index];
   const [loaded, setLoaded] = useState(false);
@@ -676,9 +679,10 @@ function Lightbox({
         )}
       </div>
 
-      {(allowDownload || allowShare) && (
+      {(allowDownload || allowShare || extra) && (
         <div className="lb-bot">
           <div className="row" style={{ justifyContent: 'center' }}>
+            {extra?.(p)}
             {allowDownload && (
               <a className="lb-btn main" href={`${p.web}?download=${encodeURIComponent(fileName)}`} download={fileName}>
                 <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8">
