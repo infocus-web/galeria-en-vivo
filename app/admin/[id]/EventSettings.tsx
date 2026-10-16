@@ -38,6 +38,13 @@ export default function EventSettings({
           </select>
         </label>
         <label>
+          Orden de las fotos en la galería
+          <select name="sort_order" defaultValue={ev.sort_order ?? 'desc'}>
+            <option value="desc">Más nuevas arriba (ideal durante el evento)</option>
+            <option value="asc">De la primera a la última (por número)</option>
+          </select>
+        </label>
+        <label>
           Logo del evento o cliente (PNG/SVG)
           <input type="file" name="logo" accept="image/*" />
         </label>

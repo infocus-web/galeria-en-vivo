@@ -62,6 +62,7 @@ export default async function EventPage({ params }: Props) {
       allowDownload={ev.allow_download}
       allowShare={ev.allow_share}
       initial={photos}
+      order={ev.sort_order === 'asc' ? 'asc' : 'desc'}
     />
   );
 }

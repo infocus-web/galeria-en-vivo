@@ -74,6 +74,7 @@ export async function updateEvent(id: string, _: unknown, form: FormData) {
     name: String(form.get('name') || '').trim(),
     subtitle: String(form.get('subtitle') || '').trim() || null,
     theme: ['claro', 'celeste'].includes(String(form.get('theme'))) ? String(form.get('theme')) : 'oscuro',
+    sort_order: form.get('sort_order') === 'asc' ? 'asc' : 'desc',
     allow_download: form.get('allow_download') === 'on',
     allow_share: form.get('allow_share') === 'on',
     active: form.get('active') === 'on',

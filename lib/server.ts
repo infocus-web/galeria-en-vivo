@@ -13,6 +13,7 @@ export type EventRow = {
   theme: 'oscuro' | 'claro' | 'celeste';
   client_user?: string | null;
   print_sizes?: string | null;
+  sort_order?: 'asc' | 'desc';
   print_sent_at?: string | null;
   allow_download: boolean;
   allow_share: boolean;

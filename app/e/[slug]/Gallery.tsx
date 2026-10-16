@@ -14,6 +14,8 @@ type Props = {
   allowDownload: boolean;
   allowShare: boolean;
   initial: ClientPhoto[];
+  /** 'asc' = de la primera a la última (por número de cámara); 'desc' = más nuevas arriba */
+  order?: 'asc' | 'desc';
 };
 
 const PAGE = 60;
@@ -27,7 +29,9 @@ function colsFor(w: number) {
 }
 
 /** Ordena (más nuevas primero) y saca repetidas por id o por número de cámara. */
-function merge(incoming: ClientPhoto[], prev: ClientPhoto[]) {
+const natural = new Intl.Collator('es', { numeric: true, sensitivity: 'base' });
+
+function merge(incoming: ClientPhoto[], prev: ClientPhoto[], asc = false) {
   const seen = new Set<string>();
   const out: ClientPhoto[] = [];
   for (const p of [...incoming, ...prev]) {
@@ -37,6 +41,7 @@ function merge(incoming: ClientPhoto[], prev: ClientPhoto[]) {
     seen.add(k);
     out.push(p);
   }
+  if (asc) return out.sort((a, b) => natural.compare(a.name, b.name));
   return out.sort((a, b) => (a.at < b.at ? 1 : a.at > b.at ? -1 : 0));
 }
 
@@ -45,7 +50,19 @@ function merge(incoming: ClientPhoto[], prev: ClientPhoto[]) {
  * columna más corta, y después cada columna se muestra al revés. Así una foto nueva
  * aparece arriba de UNA columna y el resto de la grilla no se reacomoda.
  */
-function layout(photos: ClientPhoto[], cols: number) {
+function layout(photos: ClientPhoto[], cols: number, asc = false) {
+  if (asc) {
+    // En orden: cada foto en la columna más corta, de arriba hacia abajo
+    const h = new Array(cols).fill(0);
+    const cs: ClientPhoto[][] = Array.from({ length: cols }, () => []);
+    for (const p of photos) {
+      let c = 0;
+      for (let k = 1; k < cols; k++) if (h[k] < h[c] - 0.001) c = k;
+      cs[c].push(p);
+      h[c] += p.h / p.w + 0.03;
+    }
+    return cs;
+  }
   const heights = new Array(cols).fill(0);
   const columns: ClientPhoto[][] = Array.from({ length: cols }, () => []);
   for (let i = photos.length - 1; i >= 0; i--) {
@@ -60,7 +77,8 @@ function layout(photos: ClientPhoto[], cols: number) {
 
 export default function Gallery(props: Props) {
   const { slug, eventId, name, subtitle, logo, cover, theme } = props;
-  const [photos, setPhotos] = useState<ClientPhoto[]>(() => merge(props.initial, []));
+  const asc = props.order === 'asc';
+  const [photos, setPhotos] = useState<ClientPhoto[]>(() => merge(props.initial, [], asc));
   const [pending, setPending] = useState<ClientPhoto[]>([]);
   const [freshIds, setFreshIds] = useState<Set<string>>(() => new Set());
   const [cols, setCols] = useState(2);
@@ -87,7 +105,7 @@ export default function Gallery(props: Props) {
 
   const applyNow = useCallback((items: ClientPhoto[]) => {
     if (!items.length) return;
-    setPhotos((prev) => merge(items, prev));
+    setPhotos((prev) => merge(items, prev, asc));
     setFreshIds((prev) => {
       const n = new Set(prev);
       items.forEach((p) => n.add(p.id));
@@ -102,8 +120,9 @@ export default function Gallery(props: Props) {
       pendingRef.current.forEach((p) => known.add(p.name || p.id));
       const nuevas = items.filter((p) => !known.has(p.name || p.id));
       if (!nuevas.length) return;
-      if (window.scrollY < 300 && open === null) applyNow(nuevas);
-      else setPending((prev) => merge(nuevas, prev));
+      // En orden ascendente las nuevas van al final: se agregan sin mover nada
+      if (asc || (window.scrollY < 300 && open === null)) applyNow(nuevas);
+      else setPending((prev) => merge(nuevas, prev, asc));
     },
     [applyNow, open]
   );
@@ -225,7 +244,7 @@ export default function Gallery(props: Props) {
     photos.forEach((p, i) => m.set(p.id, i));
     return m;
   }, [photos]);
-  const columns = useMemo(() => layout(photos, cols), [photos, cols]);
+  const columns = useMemo(() => layout(photos, cols, asc), [photos, cols, asc]);
 
   const total = photos.length + pending.length;
   const closeViewer = useCallback(() => setOpen(null), []);

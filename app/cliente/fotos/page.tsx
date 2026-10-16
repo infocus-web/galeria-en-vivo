@@ -32,6 +32,10 @@ export default async function ClienteFotos() {
     size: p.print_size || printSizesOf(ev)[0],
     qty: p.print_qty || 1,
   }));
+  if (ev.sort_order === 'asc') {
+    const nat = new Intl.Collator('es', { numeric: true, sensitivity: 'base' });
+    photos.sort((a, b) => nat.compare(a.name, b.name));
+  }
   const visibles = photos.filter((p) => !p.hidden).length;
 
   return (
