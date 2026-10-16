@@ -165,3 +165,10 @@ export async function setOrderStatus(form: FormData) {
   const { data } = await db().from('gv_print_orders').update({ status }).eq('id', id).select('event_id').maybeSingle();
   if (data) revalidatePath(`/admin/${data.event_id}`);
 }
+
+export async function deleteOrder(form: FormData) {
+  await requireAdmin();
+  const id = String(form.get('id'));
+  const { data } = await db().from('gv_print_orders').delete().eq('id', id).select('event_id').maybeSingle();
+  if (data) revalidatePath(`/admin/${data.event_id}`);
+}

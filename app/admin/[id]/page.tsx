@@ -2,7 +2,7 @@ import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import QRCode from 'qrcode';
 import { countPhotos, db, fechaAR, getPhotos, getPrintOrder, getPrintOrders, printSizesOf, publicUrl, siteUrl, sizeSummary, type EventRow } from '@/lib/server';
-import { deleteEvent, deletePhoto, setOrderStatus } from '../actions';
+import { deleteEvent, deleteOrder, deletePhoto, setOrderStatus } from '../actions';
 import EventSettings from './EventSettings';
 import CopyButton from './CopyButton';
 import WebUploader from './WebUploader';
@@ -69,6 +69,10 @@ export default async function EventAdmin({ params }: { params: Promise<{ id: str
                       <input type="hidden" name="id" value={o.id} />
                       <input type="hidden" name="status" value={o.status === 'impreso' ? 'pendiente' : 'impreso'} />
                       <button className="btn ghost">{o.status === 'impreso' ? 'Marcar pendiente' : 'Marcar como impreso'}</button>
+                    </form>
+                    <form action={deleteOrder}>
+                      <input type="hidden" name="id" value={o.id} />
+                      <button className="btn danger">Borrar pedido</button>
                     </form>
                   </div>
                   <div className="pedido-grid">
