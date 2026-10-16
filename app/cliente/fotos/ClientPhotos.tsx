@@ -2,7 +2,7 @@
 
 import { useCallback, useOptimistic, useState, useTransition } from 'react';
 import { Lightbox } from '@/app/e/[slug]/Gallery';
-import { deleteForever, setHidden, setToPrint } from '../actions';
+import { deleteForever, sendPrintOrder, setHidden, setPrintOptions, setToPrint } from '../actions';
 
 type P = {
   id: string;
@@ -15,11 +15,25 @@ type P = {
   name: string;
   hidden: boolean;
   toPrint: boolean;
+  size: string;
+  qty: number;
 };
-type Change = { id: string; hidden?: boolean; toPrint?: boolean; deleted?: boolean };
+type Change = { id: string; hidden?: boolean; toPrint?: boolean; deleted?: boolean; size?: string; qty?: number };
 type Filtro = 'todas' | 'visibles' | 'ocultas' | 'imprimir';
 
-export default function ClientPhotos({ photos, eventName }: { photos: P[]; eventName: string }) {
+export default function ClientPhotos({
+  photos,
+  eventName,
+  sizes,
+  sentAt,
+}: {
+  photos: P[];
+  eventName: string;
+  sizes: string[];
+  sentAt: string | null;
+}) {
+  const [sending, setSending] = useState(false);
+  const [sentMsg, setSentMsg] = useState<string | null>(null);
   const [, start] = useTransition();
   const [filtro, setFiltro] = useState<Filtro>('todas');
   const [open, setOpen] = useState<number | null>(null);
@@ -28,7 +42,13 @@ export default function ClientPhotos({ photos, eventName }: { photos: P[]; event
       ? cur.filter((p) => p.id !== c.id)
       : cur.map((p) =>
           p.id === c.id
-            ? { ...p, ...(c.hidden !== undefined && { hidden: c.hidden }), ...(c.toPrint !== undefined && { toPrint: c.toPrint }) }
+            ? {
+                ...p,
+                ...(c.hidden !== undefined && { hidden: c.hidden }),
+                ...(c.toPrint !== undefined && { toPrint: c.toPrint }),
+                ...(c.size !== undefined && { size: c.size }),
+                ...(c.qty !== undefined && { qty: c.qty }),
+              }
             : p
         )
   );
@@ -45,6 +65,19 @@ export default function ClientPhotos({ photos, eventName }: { photos: P[]; event
       await setToPrint(p.id, !p.toPrint);
     });
 
+  const opciones = (p: P, size: string, qty: number) =>
+    start(async () => {
+      apply({ id: p.id, size, qty });
+      await setPrintOptions(p.id, size, qty);
+    });
+
+  const enviar = async () => {
+    setSending(true);
+    const r = await sendPrintOrder();
+    setSending(false);
+    setSentMsg(r.ok ? '¡Listo! Tu pedido le llegó al fotógrafo.' : r.error);
+  };
+
   const borrar = (p: P) => {
     if (!confirm(`¿Borrar ${p.name} para siempre? No se puede deshacer.`)) return;
     start(async () => {
@@ -57,6 +90,7 @@ export default function ClientPhotos({ photos, eventName }: { photos: P[]; event
     filtro === 'todas' ? true : filtro === 'ocultas' ? p.hidden : filtro === 'imprimir' ? p.toPrint : !p.hidden
   );
   const nPrint = list.filter((p) => p.toPrint).length;
+  const nCopias = list.filter((p) => p.toPrint).reduce((a, p) => a + p.qty, 0);
   const closeViewer = useCallback(() => setOpen(null), []);
 
   if (!list.length) return <p style={{ color: 'var(--muted)' }}>Todavía no hay fotos.</p>;
@@ -78,10 +112,30 @@ export default function ClientPhotos({ photos, eventName }: { photos: P[]; event
         ))}
       </div>
 
-      {filtro === 'imprimir' && nPrint > 0 && (
-        <p className="cli-help" style={{ marginTop: -4 }}>
-          Elegiste <b>{nPrint}</b> {nPrint === 1 ? 'foto' : 'fotos'} para imprimir. El fotógrafo ya ve tu selección.
-        </p>
+      {nPrint > 0 && (
+        <div className="cli-order">
+          <div>
+            <b>{nPrint}</b> {nPrint === 1 ? 'foto' : 'fotos'} · <b>{nCopias}</b> {nCopias === 1 ? 'copia' : 'copias'} para
+            imprimir
+            {sentAt && !sentMsg && (
+              <span className="cli-sent">
+                {' '}
+                · enviado el {new Date(sentAt).toLocaleString('es-AR', { dateStyle: 'short', timeStyle: 'short' })}
+              </span>
+            )}
+            {sentMsg && <span className="cli-sent"> · {sentMsg}</span>}
+          </div>
+          <div className="row">
+            {filtro !== 'imprimir' && (
+              <button className="cli-b" onClick={() => setFiltro('imprimir')}>
+                Revisar
+              </button>
+            )}
+            <button className="cli-b on" onClick={enviar} disabled={sending}>
+              {sending ? 'Enviando…' : sentAt ? 'Volver a enviar' : 'Enviar pedido al fotógrafo'}
+            </button>
+          </div>
+        </div>
       )}
       {shown.length === 0 && <p style={{ color: 'var(--muted)' }}>No hay fotos en esta vista.</p>}
 
@@ -99,6 +153,26 @@ export default function ClientPhotos({ photos, eventName }: { photos: P[]; event
               {p.toPrint && <span className="cli-badge pr">Imprimir</span>}
             </button>
             <figcaption>
+              {p.toPrint && (
+                <div className="cli-opts">
+                  <select value={p.size} onChange={(e) => opciones(p, e.target.value, p.qty)} aria-label="Tamaño">
+                    {sizes.map((s) => (
+                      <option key={s} value={s}>
+                        {s} cm
+                      </option>
+                    ))}
+                  </select>
+                  <div className="cli-qty">
+                    <button onClick={() => opciones(p, p.size, Math.max(1, p.qty - 1))} aria-label="Menos">
+                      −
+                    </button>
+                    <span>{p.qty}</span>
+                    <button onClick={() => opciones(p, p.size, Math.min(99, p.qty + 1))} aria-label="Más">
+                      +
+                    </button>
+                  </div>
+                </div>
+              )}
               <button className={`cli-b wide${p.toPrint ? ' on' : ''}`} onClick={() => togglePrint(p)}>
                 {p.toPrint ? '✓ Para imprimir' : 'Imprimir'}
               </button>

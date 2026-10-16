@@ -1,6 +1,6 @@
 import { redirect } from 'next/navigation';
 import { getClientEvent } from '@/lib/client';
-import { getPhotos, publicUrl, siteUrl, type PhotoRow } from '@/lib/server';
+import { getPhotos, printSizesOf, publicUrl, siteUrl, type PhotoRow } from '@/lib/server';
 import { clientLogout } from '../actions';
 import ClientPhotos from './ClientPhotos';
 
@@ -29,6 +29,8 @@ export default async function ClienteFotos() {
     name: p.original_name,
     hidden: !!p.hidden,
     toPrint: !!p.to_print,
+    size: p.print_size || printSizesOf(ev)[0],
+    qty: p.print_qty || 1,
   }));
   const visibles = photos.filter((p) => !p.hidden).length;
 
@@ -57,7 +59,7 @@ export default async function ClienteFotos() {
         Tocá <b>Ocultar</b> para que una foto deje de verse en la galería (podés volver a mostrarla cuando quieras).
         <b> Borrar</b> la elimina para siempre.
       </p>
-      <ClientPhotos photos={photos} eventName={ev.name} />
+      <ClientPhotos photos={photos} eventName={ev.name} sizes={printSizesOf(ev)} sentAt={ev.print_sent_at ?? null} />
     </main>
   );
 }

@@ -12,6 +12,8 @@ export type EventRow = {
   cover_path: string | null;
   theme: 'oscuro' | 'claro' | 'celeste';
   client_user?: string | null;
+  print_sizes?: string | null;
+  print_sent_at?: string | null;
   allow_download: boolean;
   allow_share: boolean;
   active: boolean;
@@ -29,6 +31,8 @@ export type PhotoRow = {
   original_name: string;
   hidden?: boolean;
   to_print?: boolean;
+  print_size?: string | null;
+  print_qty?: number;
   created_at: string;
 };
 
@@ -51,7 +55,7 @@ export function siteUrl() {
 }
 
 export const PHOTO_FIELDS =
-  'id,event_id,thumb_path,web_path,width,height,color,original_name,hidden,to_print,created_at';
+  'id,event_id,thumb_path,web_path,width,height,color,original_name,hidden,to_print,print_size,print_qty,created_at';
 
 export async function getEventBySlug(slug: string) {
   const { data } = await db().from('gv_events').select('*').eq('slug', slug).maybeSingle();
@@ -118,4 +122,37 @@ export async function broadcast(eventId: string, event: 'foto' | 'borrada' | 'ev
   } catch {
     // Si falla, los invitados igual reciben los cambios por el chequeo periódico.
   }
+}
+
+export const DEFAULT_PRINT_SIZES = ['10x15', '13x18', '15x21', '20x30'];
+
+export function printSizesOf(ev: { print_sizes?: string | null }) {
+  const list = (ev.print_sizes || '')
+    .split(',')
+    .map((s) => s.trim())
+    .filter(Boolean);
+  return list.length ? list : DEFAULT_PRINT_SIZES;
+}
+
+export type PrintItem = { id: string; name: string; thumb: string; size: string; qty: number };
+
+/** Pedido de impresión del cliente: fotos marcadas, con tamaño y cantidad. */
+export async function getPrintOrder(eventId: string, sizes: string[]) {
+  const { data } = await db()
+    .from('gv_photos')
+    .select('id,original_name,thumb_path,print_size,print_qty')
+    .eq('event_id', eventId)
+    .eq('to_print', true)
+    .order('original_name');
+  const items: PrintItem[] = (data ?? []).map((r) => ({
+    id: r.id as string,
+    name: r.original_name as string,
+    thumb: publicUrl(r.thumb_path as string),
+    size: (r.print_size as string) || sizes[0],
+    qty: (r.print_qty as number) || 1,
+  }));
+  const porTamano = new Map<string, number>();
+  for (const i of items) porTamano.set(i.size, (porTamano.get(i.size) || 0) + i.qty);
+  const copias = items.reduce((a, i) => a + i.qty, 0);
+  return { items, porTamano: [...porTamano.entries()], copias };
 }

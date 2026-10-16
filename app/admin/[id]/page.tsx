@@ -1,7 +1,7 @@
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import QRCode from 'qrcode';
-import { countPhotos, db, getPhotos, publicUrl, siteUrl, type EventRow } from '@/lib/server';
+import { countPhotos, db, getPhotos, getPrintOrder, printSizesOf, publicUrl, siteUrl, type EventRow } from '@/lib/server';
 import { deleteEvent, deletePhoto } from '../actions';
 import EventSettings from './EventSettings';
 import CopyButton from './CopyButton';
@@ -21,13 +21,8 @@ export default async function EventAdmin({ params }: { params: Promise<{ id: str
     getPhotos(ev.id, { limit: 300, includeHidden: true }),
     countPhotos(ev.id),
   ]);
-  const { data: printRows } = await db()
-    .from('gv_photos')
-    .select('original_name')
-    .eq('event_id', ev.id)
-    .eq('to_print', true)
-    .order('original_name');
-  const paraImprimir = (printRows ?? []).map((r) => r.original_name as string);
+  const pedido = await getPrintOrder(ev.id, printSizesOf(ev));
+  const listaTexto = pedido.items.map((i) => `${i.name} - ${i.size} x${i.qty}`).join('\n');
   const cmd = `node subir.mjs --evento ${ev.slug} --carpeta "RUTA\\A\\TU\\CARPETA"`;
 
   return (
@@ -44,6 +39,39 @@ export default async function EventAdmin({ params }: { params: Promise<{ id: str
           Ver galería ↗
         </a>
       </div>
+
+      {pedido.items.length > 0 && (
+        <section className="pn-card pedido" style={{ marginBottom: 18 }}>
+          <div className="pn-top" style={{ marginBottom: 14, alignItems: 'center' }}>
+            <div>
+              <h2 style={{ margin: 0 }}>Pedido de impresión del cliente</h2>
+              <p style={{ fontSize: 15, marginTop: 6 }}>
+                <b>{pedido.items.length}</b> fotos · <b>{pedido.copias}</b> copias —{' '}
+                {pedido.porTamano.map(([s, n]) => `${n} × ${s}`).join(' · ')}
+              </p>
+              <p style={{ fontSize: 13, color: 'var(--muted)' }}>
+                {ev.print_sent_at
+                  ? `Enviado por el cliente el ${new Date(ev.print_sent_at).toLocaleString('es-AR', { dateStyle: 'short', timeStyle: 'short', timeZone: 'America/Argentina/Buenos_Aires' })}`
+                  : 'El cliente todavía está eligiendo (no tocó "Enviar pedido")'}
+              </p>
+            </div>
+            <CopyButton text={listaTexto} label="Copiar lista" />
+          </div>
+          <div className="pedido-grid">
+            {pedido.items.map((i) => (
+              <div key={i.id} className="pedido-it">
+                <img src={i.thumb} alt="" loading="lazy" />
+                <div>
+                  <b>{i.name}</b>
+                  <span>
+                    {i.size} cm · {i.qty} {i.qty === 1 ? 'copia' : 'copias'}
+                  </span>
+                </div>
+              </div>
+            ))}
+          </div>
+        </section>
+      )}
 
       <div className="pn-two">
         <aside style={{ display: 'grid', gap: 18, alignContent: 'start' }}>
@@ -73,16 +101,6 @@ export default async function EventAdmin({ params }: { params: Promise<{ id: str
         </aside>
 
         <div style={{ display: 'grid', gap: 18, alignContent: 'start' }}>
-          {paraImprimir.length > 0 && (
-            <section className="pn-card" style={{ display: 'grid', gap: 10 }}>
-              <h2 style={{ margin: 0 }}>Para imprimir · {paraImprimir.length}</h2>
-              <p style={{ fontSize: 13, color: 'var(--muted)' }}>Fotos que eligió el cliente:</p>
-              <div className="code" style={{ whiteSpace: 'normal' }}>{paraImprimir.join(', ')}</div>
-              <div>
-                <CopyButton text={paraImprimir.join(', ')} label="Copiar lista" />
-              </div>
-            </section>
-          )}
 
           <section className="pn-card">
             <h2>Subir fotos</h2>

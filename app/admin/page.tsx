@@ -16,6 +16,16 @@ export default async function AdminHome() {
       return count ?? 0;
     })
   );
+  const prints = await Promise.all(
+    events.map(async (e) => {
+      const { count } = await sb
+        .from('gv_photos')
+        .select('id', { count: 'exact', head: true })
+        .eq('event_id', e.id)
+        .eq('to_print', true);
+      return count ?? 0;
+    })
+  );
 
   return (
     <main className="pn" data-theme="oscuro">
@@ -46,6 +56,7 @@ export default async function AdminHome() {
               <div className="pn-meta" style={{ marginTop: 8 }}>
                 <span className={`pn-tag${e.active ? ' on' : ''}`}>{e.active ? 'Visible' : 'Oculta'}</span>
                 <span>{counts[i]} fotos</span>
+                {prints[i] > 0 && <span className="pn-tag print">🖨 {prints[i]} para imprimir</span>}
                 <span>{new Date(e.created_at).toLocaleDateString('es-AR')}</span>
               </div>
             </Link>

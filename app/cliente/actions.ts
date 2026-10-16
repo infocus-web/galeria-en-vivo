@@ -4,7 +4,8 @@ import { cookies } from 'next/headers';
 import { redirect } from 'next/navigation';
 import { revalidatePath } from 'next/cache';
 import { CLIENT_COOKIE, findClientEvent, getClientEvent, signClient } from '@/lib/client';
-import { BUCKET, broadcast, db, toClient, type PhotoRow } from '@/lib/server';
+import { Resend } from 'resend';
+import { BUCKET, broadcast, db, getPrintOrder, printSizesOf, siteUrl, toClient, type PhotoRow } from '@/lib/server';
 
 export async function clientLogin(_: unknown, form: FormData) {
   const ev = await findClientEvent(String(form.get('user') || ''), String(form.get('pass') || ''));
@@ -33,7 +34,7 @@ async function ownPhoto(id: string) {
   if (!ev) redirect('/cliente');
   const { data } = await db()
     .from('gv_photos')
-    .select('id,event_id,thumb_path,web_path,width,height,color,original_name,hidden,to_print,created_at')
+    .select('id,event_id,thumb_path,web_path,width,height,color,original_name,hidden,to_print,print_size,print_qty,created_at')
     .eq('id', id)
     .eq('event_id', ev.id)
     .maybeSingle();
@@ -55,6 +56,60 @@ export async function setToPrint(id: string, toPrint: boolean) {
   if (!p) return;
   await db().from('gv_photos').update({ to_print: toPrint }).eq('id', id);
   revalidatePath('/cliente/fotos');
+}
+
+export async function setPrintOptions(id: string, size: string, qty: number) {
+  const ev = await getClientEvent();
+  if (!ev) redirect('/cliente');
+  const sizes = printSizesOf(ev);
+  const s = sizes.includes(size) ? size : sizes[0];
+  const q = Math.max(1, Math.min(99, Math.round(qty) || 1));
+  await db().from('gv_photos').update({ print_size: s, print_qty: q }).eq('id', id).eq('event_id', ev.id);
+}
+
+/** El cliente confirma el pedido: queda registrado y le llega un mail al fotógrafo. */
+export async function sendPrintOrder() {
+  const ev = await getClientEvent();
+  if (!ev) redirect('/cliente');
+  const { items, porTamano, copias } = await getPrintOrder(ev.id, printSizesOf(ev));
+  if (!items.length) return { ok: false, error: 'No marcaste ninguna foto para imprimir.' };
+
+  await db().from('gv_events').update({ print_sent_at: new Date().toISOString() }).eq('id', ev.id);
+
+  const to = process.env.PRINT_NOTIFY_EMAIL;
+  const key = process.env.RESEND_API_KEY;
+  if (to && key) {
+    const resumen = porTamano.map(([s, n]) => `${n} × ${s}`).join(' · ');
+    const filas = items
+      .map(
+        (i) =>
+          `<tr><td style="padding:6px"><img src="${i.thumb}" width="90" style="border-radius:4px;display:block"></td>` +
+          `<td style="padding:6px;font:14px Arial">${i.name}</td><td style="padding:6px;font:14px Arial">${i.size}</td>` +
+          `<td style="padding:6px;font:14px Arial;text-align:center">${i.qty}</td></tr>`
+      )
+      .join('');
+    try {
+      await new Resend(key).emails.send({
+        from: process.env.PRINT_FROM_EMAIL || 'Galería en vivo <galeria@halofineartlab.com>',
+        to: to.split(',').map((s) => s.trim()),
+        subject: `Pedido de impresión · ${ev.name} · ${copias} copias`,
+        text:
+          `${ev.name}: ${items.length} fotos, ${copias} copias (${resumen}).\n\n` +
+          items.map((i) => `${i.name} — ${i.size} × ${i.qty}`).join('\n') +
+          `\n\nPanel: ${siteUrl()}/admin/${ev.id}`,
+        html:
+          `<div style="font:15px Arial;color:#222"><h2 style="font-weight:400">Pedido de impresión · ${ev.name}</h2>` +
+          `<p><b>${items.length}</b> fotos · <b>${copias}</b> copias — ${resumen}</p>` +
+          `<table style="border-collapse:collapse"><tr style="text-align:left;color:#888;font:12px Arial">` +
+          `<th></th><th style="padding:6px">Foto</th><th style="padding:6px">Tamaño</th><th style="padding:6px">Cant.</th></tr>${filas}</table>` +
+          `<p style="margin-top:18px"><a href="${siteUrl()}/admin/${ev.id}">Ver en el panel</a></p></div>`,
+      });
+    } catch {
+      // si el mail falla, el pedido igual queda guardado y visible en el panel
+    }
+  }
+  revalidatePath('/cliente/fotos');
+  return { ok: true, error: null };
 }
 
 export async function deleteForever(id: string) {
