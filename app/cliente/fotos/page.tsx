@@ -1,0 +1,58 @@
+import { redirect } from 'next/navigation';
+import { getClientEvent } from '@/lib/client';
+import { getPhotos, publicUrl, siteUrl, type PhotoRow } from '@/lib/server';
+import { clientLogout } from '../actions';
+import ClientPhotos from './ClientPhotos';
+
+export const dynamic = 'force-dynamic';
+
+export default async function ClienteFotos() {
+  const ev = await getClientEvent();
+  if (!ev) redirect('/cliente');
+
+  const all: PhotoRow[] = [];
+  let before: string | undefined;
+  for (let i = 0; i < 5; i++) {
+    const page = await getPhotos(ev.id, { before, limit: 1000, includeHidden: true });
+    all.push(...page);
+    if (page.length < 1000) break;
+    before = page[page.length - 1].created_at;
+  }
+  const photos = all.map((p) => ({
+    id: p.id,
+    thumb: publicUrl(p.thumb_path),
+    w: p.width,
+    h: p.height,
+    color: p.color || '#ddd',
+    name: p.original_name,
+    hidden: !!p.hidden,
+  }));
+  const visibles = photos.filter((p) => !p.hidden).length;
+
+  return (
+    <main className="pn cli" data-theme={ev.theme}>
+      <div className="pn-top">
+        <div>
+          <h2 style={{ marginBottom: 6 }}>Tu galería</h2>
+          <h1>{ev.name}</h1>
+          <p style={{ color: 'var(--muted)', fontSize: 14, marginTop: 4 }}>
+            {visibles} visibles · {photos.length - visibles} ocultas
+          </p>
+        </div>
+        <div className="row">
+          <a className="btn ghost" href={`${siteUrl()}/e/${ev.slug}`} target="_blank" rel="noreferrer">
+            Ver galería ↗
+          </a>
+          <form action={clientLogout}>
+            <button className="btn ghost">Salir</button>
+          </form>
+        </div>
+      </div>
+      <p className="cli-help">
+        Tocá <b>Ocultar</b> para que una foto deje de verse en la galería (podés volver a mostrarla cuando quieras).
+        <b> Borrar</b> la elimina para siempre.
+      </p>
+      <ClientPhotos photos={photos} />
+    </main>
+  );
+}

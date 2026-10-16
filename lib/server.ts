@@ -11,6 +11,7 @@ export type EventRow = {
   logo_path: string | null;
   cover_path: string | null;
   theme: 'oscuro' | 'claro' | 'celeste';
+  client_user?: string | null;
   allow_download: boolean;
   allow_share: boolean;
   active: boolean;
@@ -26,6 +27,7 @@ export type PhotoRow = {
   height: number;
   color: string | null;
   original_name: string;
+  hidden?: boolean;
   created_at: string;
 };
 
@@ -48,7 +50,7 @@ export function siteUrl() {
 }
 
 export const PHOTO_FIELDS =
-  'id,event_id,thumb_path,web_path,width,height,color,original_name,created_at';
+  'id,event_id,thumb_path,web_path,width,height,color,original_name,hidden,created_at';
 
 export async function getEventBySlug(slug: string) {
   const { data } = await db().from('gv_events').select('*').eq('slug', slug).maybeSingle();
@@ -58,7 +60,7 @@ export async function getEventBySlug(slug: string) {
 /** Fotos más nuevas primero. `before` pagina hacia atrás, `after` trae solo las nuevas. */
 export async function getPhotos(
   eventId: string,
-  opts: { before?: string; after?: string; limit?: number } = {}
+  opts: { before?: string; after?: string; limit?: number; includeHidden?: boolean } = {}
 ) {
   let q = db()
     .from('gv_photos')
@@ -66,6 +68,8 @@ export async function getPhotos(
     .eq('event_id', eventId)
     .order('created_at', { ascending: false })
     .limit(opts.limit ?? 60);
+  // Las fotos ocultas por el cliente no llegan a los invitados
+  if (!opts.includeHidden) q = q.eq('hidden', false);
   if (opts.before) q = q.lt('created_at', opts.before);
   if (opts.after) q = q.gt('created_at', opts.after);
   const { data, error } = await q;

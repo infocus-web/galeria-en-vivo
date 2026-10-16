@@ -5,6 +5,7 @@ import { redirect } from 'next/navigation';
 import { revalidatePath } from 'next/cache';
 import { ADMIN_COOKIE, adminToken } from '@/lib/auth';
 import { BUCKET, broadcast, db } from '@/lib/server';
+import { hashClientPass } from '@/lib/client';
 
 /** Cada acción vuelve a chequear la sesión (no alcanza con el middleware). */
 async function requireAdmin() {
@@ -77,6 +78,12 @@ export async function updateEvent(id: string, _: unknown, form: FormData) {
     allow_share: form.get('allow_share') === 'on',
     active: form.get('active') === 'on',
   };
+  const clientUser = String(form.get('client_user') || '').trim();
+  const clientPass = String(form.get('client_pass') || '');
+  patch.client_user = clientUser || null;
+  if (!clientUser) patch.client_pass_hash = null;
+  else if (clientPass) patch.client_pass_hash = hashClientPass(clientPass, id);
+
   if (!patch.name) return { error: 'El nombre no puede quedar vacío.', ok: false };
 
   const logo = form.get('logo');

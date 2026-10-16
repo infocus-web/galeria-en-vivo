@@ -43,6 +43,17 @@ export default function EventSettings({
         </label>
       </div>
 
+      <div className="cols2">
+        <label>
+          Usuario del cliente (para ocultar o borrar fotos)
+          <input type="text" name="client_user" defaultValue={ev.client_user ?? ''} autoComplete="off" />
+        </label>
+        <label>
+          Clave del cliente {ev.client_user ? '(dejala vacía para no cambiarla)' : ''}
+          <input type="text" name="client_pass" defaultValue="" autoComplete="off" />
+        </label>
+      </div>
+
       <label>
         Portada (imagen cuadrada, reemplaza al título en la galería)
         <input type="file" name="cover" accept="image/*" />

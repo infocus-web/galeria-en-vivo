@@ -18,7 +18,7 @@ export default async function EventAdmin({ params }: { params: Promise<{ id: str
   const link = `${siteUrl()}/e/${ev.slug}`;
   const [qr, photos, total] = await Promise.all([
     QRCode.toString(link, { type: 'svg', margin: 1, errorCorrectionLevel: 'M' }),
-    getPhotos(ev.id, { limit: 300 }),
+    getPhotos(ev.id, { limit: 300, includeHidden: true }),
     countPhotos(ev.id),
   ]);
   const cmd = `node subir.mjs --evento ${ev.slug} --carpeta "RUTA\\A\\TU\\CARPETA"`;
@@ -90,9 +90,9 @@ export default async function EventAdmin({ params }: { params: Promise<{ id: str
             ) : (
               <div className="pn-photos">
                 {photos.map((p) => (
-                  <div className="pn-ph" key={p.id} style={{ background: p.color || undefined }}>
+                  <div className={`pn-ph${p.hidden ? ' oculta' : ''}`} key={p.id} style={{ background: p.color || undefined }}>
                     <img src={publicUrl(p.thumb_path)} alt="" loading="lazy" />
-                    <span>{p.original_name}</span>
+                    <span>{p.hidden ? `${p.original_name} · oculta` : p.original_name}</span>
                     <form action={deletePhoto}>
                       <input type="hidden" name="id" value={p.id} />
                       <button title="Quitar de la galería" aria-label="Quitar foto">
