@@ -34,6 +34,7 @@ export default function ClientPhotos({
 }) {
   const [sending, setSending] = useState(false);
   const [sentMsg, setSentMsg] = useState<string | null>(null);
+  const [confirm, setConfirm] = useState(false);
   const [, start] = useTransition();
   const [filtro, setFiltro] = useState<Filtro>('todas');
   const [open, setOpen] = useState<number | null>(null);
@@ -75,6 +76,7 @@ export default function ClientPhotos({
     setSending(true);
     const r = await sendPrintOrder();
     setSending(false);
+    setConfirm(false);
     setSentMsg(r.ok ? '¡Listo! Tu pedido le llegó al fotógrafo.' : r.error);
   };
 
@@ -91,6 +93,10 @@ export default function ClientPhotos({
   );
   const nPrint = list.filter((p) => p.toPrint).length;
   const nCopias = list.filter((p) => p.toPrint).reduce((a, p) => a + p.qty, 0);
+  const elegidas = list.filter((p) => p.toPrint);
+  const porTamano = sizes
+    .map((s) => [s, elegidas.filter((p) => p.size === s).reduce((a, p) => a + p.qty, 0)] as const)
+    .filter(([, n]) => n > 0);
   const closeViewer = useCallback(() => setOpen(null), []);
 
   if (!list.length) return <p style={{ color: 'var(--muted)' }}>Todavía no hay fotos.</p>;
@@ -131,7 +137,7 @@ export default function ClientPhotos({
                 Revisar
               </button>
             )}
-            <button className="cli-b on" onClick={enviar} disabled={sending}>
+            <button className="cli-b on" onClick={() => setConfirm(true)} disabled={sending}>
               {sending ? 'Enviando…' : sentAt ? 'Volver a enviar' : 'Enviar pedido al fotógrafo'}
             </button>
           </div>
@@ -211,6 +217,42 @@ export default function ClientPhotos({
             );
           }}
         />
+      )}
+      {confirm && (
+        <div className="cli-modal" role="dialog" aria-modal="true" onClick={() => !sending && setConfirm(false)}>
+          <div className="cli-modal-box" onClick={(e) => e.stopPropagation()}>
+            <h3>Revisá tu pedido</h3>
+            <p className="cli-modal-sum">
+              <b>{elegidas.length}</b> {elegidas.length === 1 ? 'foto' : 'fotos'} · <b>{nCopias}</b>{' '}
+              {nCopias === 1 ? 'copia' : 'copias'}
+            </p>
+            <div className="cli-modal-sizes">
+              {porTamano.map(([s, n]) => (
+                <span key={s}>
+                  {n} × {s} cm
+                </span>
+              ))}
+            </div>
+            <div className="cli-modal-list">
+              {elegidas.map((p) => (
+                <div key={p.id} className="cli-modal-row">
+                  <img src={p.thumb} alt="" />
+                  <span className="n">{p.name}</span>
+                  <span>{p.size} cm</span>
+                  <span className="q">× {p.qty}</span>
+                </div>
+              ))}
+            </div>
+            <div className="cli-modal-actions">
+              <button className="cli-b" onClick={() => setConfirm(false)} disabled={sending}>
+                Volver a editar
+              </button>
+              <button className="cli-b on" onClick={enviar} disabled={sending}>
+                {sending ? 'Enviando…' : 'Confirmar y enviar'}
+              </button>
+            </div>
+          </div>
+        </div>
       )}
     </>
   );
