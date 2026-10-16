@@ -409,11 +409,101 @@ function Lightbox({
     el.style.transform = `translate3d(${x}px, ${y}px, 0)`;
   };
 
+  // ───── Zoom: pellizcar con dos dedos, doble toque / doble clic, rueda del mouse ─────
+  const stage = useRef<HTMLDivElement>(null);
+  const zoomEl = useRef<HTMLDivElement>(null);
+  const z = useRef({ s: 1, x: 0, y: 0 });
+  const pinch = useRef<{ d: number; s: number; x: number; y: number; cx: number; cy: number } | null>(null);
+  const pan = useRef<{ px: number; py: number; x: number; y: number } | null>(null);
+  const lastTap = useRef<{ t: number; x: number; y: number } | null>(null);
+  const [zoomed, setZoomed] = useState(false);
+
+  const clampZ = () => {
+    const r = stage.current?.getBoundingClientRect();
+    const { s } = z.current;
+    if (!r) return;
+    const mx = ((s - 1) * r.width) / 2;
+    const my = ((s - 1) * r.height) / 2;
+    z.current.x = Math.max(-mx, Math.min(mx, z.current.x));
+    z.current.y = Math.max(-my, Math.min(my, z.current.y));
+  };
+  const applyZ = (anim = false) => {
+    const el = zoomEl.current;
+    if (!el) return;
+    clampZ();
+    const { s, x, y } = z.current;
+    el.style.transition = anim ? 'transform .3s cubic-bezier(0.23, 1, 0.32, 1)' : 'none';
+    el.style.transform = `translate3d(${x}px, ${y}px, 0) scale(${s})`;
+    setZoomed(s > 1.02);
+  };
+  /** Punto de pantalla → coordenadas relativas al centro del visor */
+  const rel = (cx: number, cy: number) => {
+    const r = stage.current!.getBoundingClientRect();
+    return { px: cx - r.left - r.width / 2, py: cy - r.top - r.height / 2 };
+  };
+  /** Cambia la escala manteniendo fijo el punto (px, py) */
+  const zoomAt = (s: number, px: number, py: number, base = z.current) => {
+    const ns = Math.max(1, Math.min(5, s));
+    z.current = { s: ns, x: px - (px - base.x) * (ns / base.s), y: py - (py - base.y) * (ns / base.s) };
+    if (ns === 1) z.current = { s: 1, x: 0, y: 0 };
+  };
+  const toggleZoom = (cx?: number, cy?: number) => {
+    if (z.current.s > 1.02) {
+      z.current = { s: 1, x: 0, y: 0 };
+    } else {
+      const { px, py } = cx === undefined ? { px: 0, py: 0 } : rel(cx, cy!);
+      zoomAt(2.5, px, py);
+    }
+    applyZ(true);
+  };
+
+  // Al cambiar de foto vuelve a tamaño normal
+  useEffect(() => {
+    z.current = { s: 1, x: 0, y: 0 };
+    applyZ();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [index]);
+
+  const dist = (t: React.TouchList) => Math.hypot(t[0].clientX - t[1].clientX, t[0].clientY - t[1].clientY);
+
   const onTouchStart = (e: React.TouchEvent) => {
+    if (e.touches.length === 2) {
+      touch.current = null;
+      pan.current = null;
+      setX(0);
+      const { px, py } = rel(
+        (e.touches[0].clientX + e.touches[1].clientX) / 2,
+        (e.touches[0].clientY + e.touches[1].clientY) / 2
+      );
+      pinch.current = { d: dist(e.touches), s: z.current.s, x: z.current.x, y: z.current.y, cx: px, cy: py };
+      return;
+    }
     if (e.touches.length !== 1) return;
-    touch.current = { x: e.touches[0].clientX, y: e.touches[0].clientY, t: Date.now() };
+    const t0 = e.touches[0];
+    if (z.current.s > 1.02) {
+      pan.current = { px: t0.clientX, py: t0.clientY, x: z.current.x, y: z.current.y };
+    }
+    touch.current = { x: t0.clientX, y: t0.clientY, t: Date.now() };
   };
   const onTouchMove = (e: React.TouchEvent) => {
+    if (pinch.current && e.touches.length === 2) {
+      const b = pinch.current;
+      const { px, py } = rel(
+        (e.touches[0].clientX + e.touches[1].clientX) / 2,
+        (e.touches[0].clientY + e.touches[1].clientY) / 2
+      );
+      zoomAt(b.s * (dist(e.touches) / b.d), b.cx, b.cy, { s: b.s, x: b.x, y: b.y });
+      z.current.x += px - b.cx;
+      z.current.y += py - b.cy;
+      applyZ();
+      return;
+    }
+    if (pan.current) {
+      z.current.x = pan.current.x + (e.touches[0].clientX - pan.current.px);
+      z.current.y = pan.current.y + (e.touches[0].clientY - pan.current.py);
+      applyZ();
+      return;
+    }
     if (!touch.current) return;
     const dx = e.touches[0].clientX - touch.current.x;
     const dy = e.touches[0].clientY - touch.current.y;
@@ -421,11 +511,36 @@ function Lightbox({
     else if (dy > 0) setX(0, dy);
   };
   const onTouchEnd = (e: React.TouchEvent) => {
-    if (!touch.current) return;
-    const dx = e.changedTouches[0].clientX - touch.current.x;
-    const dy = e.changedTouches[0].clientY - touch.current.y;
-    const fast = Date.now() - touch.current.t < 250;
+    if (pinch.current) {
+      if (e.touches.length < 2) {
+        pinch.current = null;
+        if (z.current.s < 1.05) z.current = { s: 1, x: 0, y: 0 };
+        applyZ(true);
+      }
+      return;
+    }
+    const tEnd = e.changedTouches[0];
+    const start = touch.current;
     touch.current = null;
+    const wasPan = pan.current;
+    pan.current = null;
+
+    // Doble toque: ampliar / volver
+    if (start && Date.now() - start.t < 250 && Math.hypot(tEnd.clientX - start.x, tEnd.clientY - start.y) < 12) {
+      const prev = lastTap.current;
+      if (prev && Date.now() - prev.t < 320 && Math.hypot(tEnd.clientX - prev.x, tEnd.clientY - prev.y) < 40) {
+        lastTap.current = null;
+        setX(0);
+        toggleZoom(tEnd.clientX, tEnd.clientY);
+        return;
+      }
+      lastTap.current = { t: Date.now(), x: tEnd.clientX, y: tEnd.clientY };
+    }
+    if (wasPan || !start) return;
+
+    const dx = tEnd.clientX - start.x;
+    const dy = tEnd.clientY - start.y;
+    const fast = Date.now() - start.t < 250;
     if (Math.abs(dx) > Math.abs(dy) && (Math.abs(dx) > 70 || (fast && Math.abs(dx) > 30))) {
       const d = dx < 0 ? 1 : -1;
       if (index + d >= 0 && index + d < photos.length) {
@@ -439,6 +554,36 @@ function Lightbox({
     }
     setX(0, 0, true);
   };
+
+  // Mouse: doble clic amplía, arrastrar mueve, rueda acerca/aleja
+  const drag = useRef<{ px: number; py: number; x: number; y: number } | null>(null);
+  const onMouseDown = (e: React.MouseEvent) => {
+    if (z.current.s <= 1.02) return;
+    e.preventDefault();
+    drag.current = { px: e.clientX, py: e.clientY, x: z.current.x, y: z.current.y };
+  };
+  const onMouseMove = (e: React.MouseEvent) => {
+    if (!drag.current) return;
+    z.current.x = drag.current.x + (e.clientX - drag.current.px);
+    z.current.y = drag.current.y + (e.clientY - drag.current.py);
+    applyZ();
+  };
+  const onMouseUp = () => {
+    drag.current = null;
+  };
+  useEffect(() => {
+    const el = stage.current;
+    if (!el) return;
+    const onWheel = (e: WheelEvent) => {
+      e.preventDefault();
+      const { px, py } = rel(e.clientX, e.clientY);
+      zoomAt(z.current.s * Math.exp(-e.deltaY * 0.0022), px, py);
+      applyZ();
+    };
+    el.addEventListener('wheel', onWheel, { passive: false });
+    return () => el.removeEventListener('wheel', onWheel);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   const fileName = `${eventName.replace(/[^\w\s-]/g, '').trim().replace(/\s+/g, '-') || 'foto'}-${p.name}.jpg`;
 
@@ -475,15 +620,35 @@ function Lightbox({
         <span className="lb-count">
           {index + 1} / {photos.length}
         </span>
-        <button className="lb-x" onClick={close} aria-label="Cerrar">
+        <div className="row" style={{ gap: 4 }}>
+          <button className="lb-x" onClick={() => toggleZoom()} aria-label={zoomed ? 'Achicar' : 'Ampliar'}>
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6">
+              <circle cx="11" cy="11" r="6.5" />
+              <path d={zoomed ? 'M8 11h6M16 16l4 4' : 'M8 11h6M11 8v6M16 16l4 4'} />
+            </svg>
+          </button>
+          <button className="lb-x" onClick={close} aria-label="Cerrar">
           <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6">
             <path d="M6 6l12 12M18 6L6 18" />
           </svg>
         </button>
+        </div>
       </div>
 
-      <div className="lb-stage" onTouchStart={onTouchStart} onTouchMove={onTouchMove} onTouchEnd={onTouchEnd}>
+      <div
+        className={`lb-stage${zoomed ? ' zoomed' : ''}`}
+        ref={stage}
+        onTouchStart={onTouchStart}
+        onTouchMove={onTouchMove}
+        onTouchEnd={onTouchEnd}
+        onDoubleClick={(e) => toggleZoom(e.clientX, e.clientY)}
+        onMouseDown={onMouseDown}
+        onMouseMove={onMouseMove}
+        onMouseUp={onMouseUp}
+        onMouseLeave={onMouseUp}
+      >
         <div className="lb-track" ref={track}>
+          <div className="lb-zoom" ref={zoomEl}>
           <img key={`t-${p.id}`} className="lb-img lb-thumb" src={p.thumb} alt="" draggable={false} />
           <img
             key={`w-${p.id}`}
@@ -493,15 +658,16 @@ function Lightbox({
             draggable={false}
             onLoad={() => setLoaded(true)}
           />
+          </div>
         </div>
-        {index > 0 && (
+        {!zoomed && index > 0 && (
           <button className="lb-nav lb-prev" onClick={() => go(-1)} aria-label="Anterior">
             <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6">
               <path d="M15 5l-7 7 7 7" />
             </svg>
           </button>
         )}
-        {index < photos.length - 1 && (
+        {!zoomed && index < photos.length - 1 && (
           <button className="lb-nav lb-next" onClick={() => go(1)} aria-label="Siguiente">
             <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6">
               <path d="M9 5l7 7-7 7" />
