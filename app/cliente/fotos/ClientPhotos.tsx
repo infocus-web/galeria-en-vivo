@@ -127,7 +127,7 @@ export default function ClientPhotos({
           <div className="row">
             {filtro !== 'imprimir' && (
               <button className="cli-b" onClick={() => setFiltro('imprimir')}>
-                Revisar
+                Revisar pedido
               </button>
             )}
             <button className="cli-b on" onClick={() => setReviewing(true)} disabled={sending}>
