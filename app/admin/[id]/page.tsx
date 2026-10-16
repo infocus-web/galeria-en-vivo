@@ -16,11 +16,18 @@ export default async function EventAdmin({ params }: { params: Promise<{ id: str
   const ev = data as EventRow;
 
   const link = `${siteUrl()}/e/${ev.slug}`;
-  const [qr, photos, total] = await Promise.all([
+  const [qr, total] = await Promise.all([
     QRCode.toString(link, { type: 'svg', margin: 1, errorCorrectionLevel: 'M' }),
-    getPhotos(ev.id, { limit: 300, includeHidden: true }),
     countPhotos(ev.id),
   ]);
+  // Todas las fotos del evento (de a 1000), las más nuevas primero
+  const photos: Awaited<ReturnType<typeof getPhotos>> = [];
+  for (let i = 0, before: string | undefined; i < 10; i++) {
+    const page = await getPhotos(ev.id, { limit: 1000, includeHidden: true, before });
+    photos.push(...page);
+    if (page.length < 1000) break;
+    before = page[page.length - 1].created_at;
+  }
   const pedido = await getPrintOrder(ev.id, printSizesOf(ev));
   const listaTexto = pedido.items.map((i) => `${i.name} - ${i.size} x${i.qty}`).join('\n');
   const cmd = `node subir.mjs --evento ${ev.slug} --carpeta "RUTA\\A\\TU\\CARPETA"`;
