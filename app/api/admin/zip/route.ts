@@ -1,0 +1,93 @@
+import { zipSync, strToU8 } from 'fflate';
+import { BUCKET, db, getPrintOrder, printSizesOf, type EventRow } from '@/lib/server';
+
+export const runtime = 'nodejs';
+export const dynamic = 'force-dynamic';
+export const maxDuration = 60;
+
+type Item = { id: string; name: string; size: string; qty: number };
+
+/**
+ * ZIP de un pedido de impresión, con una carpeta por tamaño.
+ *   /api/admin/zip?pedido=<id>   → pedido enviado por el cliente
+ *   /api/admin/zip?evento=<id>   → selección actual (todavía no enviada)
+ * Protegido por el middleware (sesión del panel).
+ */
+export async function GET(req: Request) {
+  const q = new URL(req.url).searchParams;
+  const sb = db();
+  let items: Item[] = [];
+  let nombre = 'pedido';
+  let eventName = '';
+
+  if (q.get('pedido')) {
+    const { data: o } = await sb.from('gv_print_orders').select('*').eq('id', q.get('pedido')!).maybeSingle();
+    if (!o) return new Response('Pedido no encontrado', { status: 404 });
+    const { data: ev } = await sb.from('gv_events').select('name').eq('id', o.event_id).maybeSingle();
+    eventName = (ev?.name as string) || '';
+    items = o.items as Item[];
+    nombre = `pedido-${o.number}`;
+  } else if (q.get('evento')) {
+    const { data: ev } = await sb.from('gv_events').select('*').eq('id', q.get('evento')!).maybeSingle();
+    if (!ev) return new Response('Evento no encontrado', { status: 404 });
+    eventName = (ev as EventRow).name;
+    items = (await getPrintOrder(ev.id, printSizesOf(ev as EventRow))).items;
+    nombre = 'seleccion-actual';
+  } else {
+    return new Response('Falta pedido o evento', { status: 400 });
+  }
+  if (!items.length) return new Response('El pedido no tiene fotos', { status: 404 });
+
+  // Rutas de las imágenes
+  const { data: photos } = await sb
+    .from('gv_photos')
+    .select('id,web_path')
+    .in(
+      'id',
+      items.map((i) => i.id)
+    );
+  const pathOf = new Map((photos ?? []).map((p) => [p.id as string, p.web_path as string]));
+
+  const files: Record<string, Uint8Array> = {};
+  const lineas: string[] = [];
+  const faltan: string[] = [];
+
+  // Descarga de a 6 en paralelo
+  for (let k = 0; k < items.length; k += 6) {
+    await Promise.all(
+      items.slice(k, k + 6).map(async (i) => {
+        const path = pathOf.get(i.id);
+        if (!path) return void faltan.push(i.name);
+        const { data } = await sb.storage.from(BUCKET).download(path);
+        if (!data) return void faltan.push(i.name);
+        const buf = new Uint8Array(await data.arrayBuffer());
+        const carpeta = `${i.size} cm`;
+        const archivo = i.qty > 1 ? `${i.name} (x${i.qty}).jpg` : `${i.name}.jpg`;
+        files[`${carpeta}/${archivo}`] = buf;
+        lineas.push(`${i.size}\t${i.name}\t${i.qty}`);
+      })
+    );
+  }
+
+  lineas.sort();
+  const resumen = new Map<string, number>();
+  for (const i of items) resumen.set(i.size, (resumen.get(i.size) || 0) + i.qty);
+  const txt =
+    `${eventName} — ${nombre}\r\n` +
+    `${items.length} fotos, ${items.reduce((a, i) => a + i.qty, 0)} copias\r\n` +
+    [...resumen.entries()].map(([s, n]) => `  ${s} cm: ${n} copias`).join('\r\n') +
+    `\r\n\r\nTAMAÑO\tFOTO\tCANTIDAD\r\n${lineas.join('\r\n')}\r\n` +
+    (faltan.length ? `\r\nNo se encontraron: ${faltan.join(', ')}\r\n` : '') +
+    `\r\nNota: son las versiones web (2048 px de lado mayor). Para imprimir en grande usá los originales con el mismo número.\r\n`;
+  files['LEEME - pedido.txt'] = strToU8(txt);
+
+  const zip = zipSync(files, { level: 0 }); // las JPG ya están comprimidas
+  const slug = eventName.normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[^\w]+/g, '-').replace(/^-|-$/g, '').toLowerCase();
+  return new Response(Buffer.from(zip), {
+    headers: {
+      'Content-Type': 'application/zip',
+      'Content-Disposition': `attachment; filename="${slug || 'evento'}-${nombre}.zip"`,
+      'Cache-Control': 'no-store',
+    },
+  });
+}

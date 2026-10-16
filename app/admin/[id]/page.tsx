@@ -64,6 +64,9 @@ export default async function EventAdmin({ params }: { params: Promise<{ id: str
                     </span>
                   </summary>
                   <div className="row" style={{ margin: '12px 0' }}>
+                    <a className="btn" href={`/api/admin/zip?pedido=${o.id}`}>
+                      Descargar ZIP
+                    </a>
                     <CopyButton text={texto} label="Copiar lista" />
                     <form action={setOrderStatus}>
                       <input type="hidden" name="id" value={o.id} />
@@ -97,7 +100,12 @@ export default async function EventAdmin({ params }: { params: Promise<{ id: str
 
       {pedido.items.length > 0 && (
         <section className="pn-card" style={{ marginBottom: 18 }}>
-          <h2>El cliente está eligiendo (todavía no envió)</h2>
+          <div className="row" style={{ justifyContent: 'space-between' }}>
+            <h2 style={{ margin: 0 }}>El cliente está eligiendo (todavía no envió)</h2>
+            <a className="btn ghost" href={`/api/admin/zip?evento=${ev.id}`}>
+              Descargar ZIP de la selección
+            </a>
+          </div>
           <p style={{ fontSize: 14 }}>
             {pedido.items.length} fotos · {pedido.copias} copias — {pedido.porTamano.map(([s, n]) => `${n} × ${s}`).join(' · ')}
           </p>

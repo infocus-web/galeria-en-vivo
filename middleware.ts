@@ -14,4 +14,4 @@ export async function middleware(req: NextRequest) {
   return NextResponse.redirect(url);
 }
 
-export const config = { matcher: ['/admin/:path*', '/api/qr/:path*'] };
+export const config = { matcher: ['/admin/:path*', '/api/qr/:path*', '/api/admin/:path*'] };
