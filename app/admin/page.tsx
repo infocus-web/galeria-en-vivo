@@ -18,8 +18,8 @@ export default async function AdminHome() {
   );
 
   return (
-    <main className="ad" data-theme="oscuro">
-      <div className="ad-top">
+    <main className="pn" data-theme="oscuro">
+      <div className="pn-top">
         <div>
           <h2 style={{ marginBottom: 6 }}>Panel</h2>
           <h1>Galerías en vivo</h1>
@@ -29,7 +29,7 @@ export default async function AdminHome() {
         </form>
       </div>
 
-      <section className="ad-card" style={{ marginBottom: 28 }}>
+      <section className="pn-card" style={{ marginBottom: 28 }}>
         <h2>Nuevo evento</h2>
         <NewEventForm />
       </section>
@@ -38,13 +38,13 @@ export default async function AdminHome() {
       {events.length === 0 ? (
         <p style={{ color: 'var(--muted)' }}>Todavía no creaste ningún evento.</p>
       ) : (
-        <div className="ad-grid">
+        <div className="pn-grid">
           {events.map((e, i) => (
-            <Link key={e.id} href={`/admin/${e.id}`} className="ad-card ad-ev">
+            <Link key={e.id} href={`/admin/${e.id}`} className="pn-card pn-ev">
               <b>{e.name}</b>
               {e.subtitle && <span style={{ color: 'var(--muted)', fontSize: 14 }}>{e.subtitle}</span>}
-              <div className="ad-meta" style={{ marginTop: 8 }}>
-                <span className={`ad-tag${e.active ? ' on' : ''}`}>{e.active ? 'Visible' : 'Oculta'}</span>
+              <div className="pn-meta" style={{ marginTop: 8 }}>
+                <span className={`pn-tag${e.active ? ' on' : ''}`}>{e.active ? 'Visible' : 'Oculta'}</span>
                 <span>{counts[i]} fotos</span>
                 <span>{new Date(e.created_at).toLocaleDateString('es-AR')}</span>
               </div>

@@ -7,7 +7,7 @@ export default function LoginPage() {
   const [state, action, pending] = useActionState(login, null);
   return (
     <main className="login">
-      <form action={action} className="ad-card f">
+      <form action={action} className="pn-card f">
         <h1 style={{ fontFamily: 'var(--serif)', fontWeight: 400, fontSize: 32 }}>Galería en vivo</h1>
         <label>
           Contraseña

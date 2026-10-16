@@ -23,8 +23,8 @@ export default async function EventAdmin({ params }: { params: Promise<{ id: str
   const cmd = `node subir.mjs --evento ${ev.slug} --carpeta "RUTA\\A\\TU\\CARPETA"`;
 
   return (
-    <main className="ad" data-theme="oscuro">
-      <div className="ad-top">
+    <main className="pn" data-theme="oscuro">
+      <div className="pn-top">
         <div>
           <Link href="/admin" style={{ color: 'var(--muted)', fontSize: 13, textDecoration: 'none' }}>
             ← Eventos
@@ -37,9 +37,9 @@ export default async function EventAdmin({ params }: { params: Promise<{ id: str
         </a>
       </div>
 
-      <div className="ad-two">
+      <div className="pn-two">
         <aside style={{ display: 'grid', gap: 18, alignContent: 'start' }}>
-          <section className="ad-card" style={{ display: 'grid', gap: 14 }}>
+          <section className="pn-card" style={{ display: 'grid', gap: 14 }}>
             <h2 style={{ margin: 0 }}>QR para los invitados</h2>
             <div className="qr-box" dangerouslySetInnerHTML={{ __html: qr }} />
             <p className="link">{link}</p>
@@ -54,7 +54,7 @@ export default async function EventAdmin({ params }: { params: Promise<{ id: str
             </div>
           </section>
 
-          <section className="ad-card" style={{ display: 'grid', gap: 10 }}>
+          <section className="pn-card" style={{ display: 'grid', gap: 10 }}>
             <h2 style={{ margin: 0 }}>Subir desde la notebook</h2>
             <p style={{ fontSize: 13, color: 'var(--muted)' }}>
               En la carpeta <code>uploader</code>, cambiá la ruta por la carpeta donde caen las fotos:
@@ -65,7 +65,7 @@ export default async function EventAdmin({ params }: { params: Promise<{ id: str
         </aside>
 
         <div style={{ display: 'grid', gap: 18, alignContent: 'start' }}>
-          <section className="ad-card">
+          <section className="pn-card">
             <h2>Opciones</h2>
             <EventSettings
               ev={ev}
@@ -74,7 +74,7 @@ export default async function EventAdmin({ params }: { params: Promise<{ id: str
             />
           </section>
 
-          <section className="ad-card">
+          <section className="pn-card">
             <h2>
               Fotos · {total}
               {total > photos.length ? ` (mostrando las últimas ${photos.length})` : ''}
@@ -82,9 +82,9 @@ export default async function EventAdmin({ params }: { params: Promise<{ id: str
             {photos.length === 0 ? (
               <p style={{ color: 'var(--muted)' }}>Todavía no hay fotos. Arrancá el script de subida.</p>
             ) : (
-              <div className="ad-photos">
+              <div className="pn-photos">
                 {photos.map((p) => (
-                  <div className="ad-ph" key={p.id} style={{ background: p.color || undefined }}>
+                  <div className="pn-ph" key={p.id} style={{ background: p.color || undefined }}>
                     <img src={publicUrl(p.thumb_path)} alt="" loading="lazy" />
                     <span>{p.original_name}</span>
                     <form action={deletePhoto}>
@@ -99,7 +99,7 @@ export default async function EventAdmin({ params }: { params: Promise<{ id: str
             )}
           </section>
 
-          <section className="ad-card" style={{ borderColor: 'rgba(255,123,123,.25)' }}>
+          <section className="pn-card" style={{ borderColor: 'rgba(255,123,123,.25)' }}>
             <h2>Borrar evento</h2>
             <form action={deleteEvent} className="f">
               <input type="hidden" name="id" value={ev.id} />
