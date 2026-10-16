@@ -1,8 +1,8 @@
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import QRCode from 'qrcode';
-import { countPhotos, db, getPhotos, getPrintOrder, printSizesOf, publicUrl, siteUrl, type EventRow } from '@/lib/server';
-import { deleteEvent, deletePhoto } from '../actions';
+import { countPhotos, db, fechaAR, getPhotos, getPrintOrder, getPrintOrders, printSizesOf, publicUrl, siteUrl, sizeSummary, type EventRow } from '@/lib/server';
+import { deleteEvent, deletePhoto, setOrderStatus } from '../actions';
 import EventSettings from './EventSettings';
 import CopyButton from './CopyButton';
 import WebUploader from './WebUploader';
@@ -28,8 +28,7 @@ export default async function EventAdmin({ params }: { params: Promise<{ id: str
     if (page.length < 1000) break;
     before = page[page.length - 1].created_at;
   }
-  const pedido = await getPrintOrder(ev.id, printSizesOf(ev));
-  const listaTexto = pedido.items.map((i) => `${i.name} - ${i.size} x${i.qty}`).join('\n');
+  const [pedido, pedidos] = await Promise.all([getPrintOrder(ev.id, printSizesOf(ev)), getPrintOrders(ev.id)]);
   const cmd = `node subir.mjs --evento ${ev.slug} --carpeta "RUTA\\A\\TU\\CARPETA"`;
 
   return (
@@ -47,36 +46,57 @@ export default async function EventAdmin({ params }: { params: Promise<{ id: str
         </a>
       </div>
 
-      {pedido.items.length > 0 && (
+      {pedidos.length > 0 && (
         <section className="pn-card pedido" style={{ marginBottom: 18 }}>
-          <div className="pn-top" style={{ marginBottom: 14, alignItems: 'center' }}>
-            <div>
-              <h2 style={{ margin: 0 }}>Pedido de impresión del cliente</h2>
-              <p style={{ fontSize: 15, marginTop: 6 }}>
-                <b>{pedido.items.length}</b> fotos · <b>{pedido.copias}</b> copias —{' '}
-                {pedido.porTamano.map(([s, n]) => `${n} × ${s}`).join(' · ')}
-              </p>
-              <p style={{ fontSize: 13, color: 'var(--muted)' }}>
-                {ev.print_sent_at
-                  ? `Enviado por el cliente el ${new Date(ev.print_sent_at).toLocaleString('es-AR', { dateStyle: 'short', timeStyle: 'short', timeZone: 'America/Argentina/Buenos_Aires' })}`
-                  : 'El cliente todavía está eligiendo (no tocó "Enviar pedido")'}
-              </p>
-            </div>
-            <CopyButton text={listaTexto} label="Copiar lista" />
+          <h2>Pedidos de impresión del cliente</h2>
+          <div style={{ display: 'grid', gap: 10 }}>
+            {pedidos.map((o, k) => {
+              const texto = o.items.map((i) => `${i.name} - ${i.size} x${i.qty}`).join('\n');
+              return (
+                <details key={o.id} className="pedido-o" open={k === 0 && o.status === 'pendiente'}>
+                  <summary>
+                    <b>Pedido #{o.number}</b>
+                    <span>
+                      {fechaAR(o.created_at)} · {o.total_photos} fotos · {o.total_copies} copias — {sizeSummary(o.items)}
+                    </span>
+                    <span className={`pn-tag ${o.status === 'impreso' ? 'on' : 'print'}`}>
+                      {o.status === 'impreso' ? '✓ Impreso' : 'Pendiente'}
+                    </span>
+                  </summary>
+                  <div className="row" style={{ margin: '12px 0' }}>
+                    <CopyButton text={texto} label="Copiar lista" />
+                    <form action={setOrderStatus}>
+                      <input type="hidden" name="id" value={o.id} />
+                      <input type="hidden" name="status" value={o.status === 'impreso' ? 'pendiente' : 'impreso'} />
+                      <button className="btn ghost">{o.status === 'impreso' ? 'Marcar pendiente' : 'Marcar como impreso'}</button>
+                    </form>
+                  </div>
+                  <div className="pedido-grid">
+                    {o.items.map((i) => (
+                      <div key={i.id} className="pedido-it">
+                        <img src={i.thumb} alt="" loading="lazy" />
+                        <div>
+                          <b>{i.name}</b>
+                          <span>
+                            {i.size} cm · {i.qty} {i.qty === 1 ? 'copia' : 'copias'}
+                          </span>
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                </details>
+              );
+            })}
           </div>
-          <div className="pedido-grid">
-            {pedido.items.map((i) => (
-              <div key={i.id} className="pedido-it">
-                <img src={i.thumb} alt="" loading="lazy" />
-                <div>
-                  <b>{i.name}</b>
-                  <span>
-                    {i.size} cm · {i.qty} {i.qty === 1 ? 'copia' : 'copias'}
-                  </span>
-                </div>
-              </div>
-            ))}
-          </div>
+        </section>
+      )}
+
+      {pedido.items.length > 0 && (
+        <section className="pn-card" style={{ marginBottom: 18 }}>
+          <h2>El cliente está eligiendo (todavía no envió)</h2>
+          <p style={{ fontSize: 14 }}>
+            {pedido.items.length} fotos · {pedido.copias} copias — {pedido.porTamano.map(([s, n]) => `${n} × ${s}`).join(' · ')}
+          </p>
         </section>
       )}
 

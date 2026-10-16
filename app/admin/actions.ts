@@ -157,3 +157,11 @@ export async function deleteEvent(form: FormData) {
   await broadcast(id, 'evento', { active: false, allowDownload: false, allowShare: false });
   redirect('/admin');
 }
+
+export async function setOrderStatus(form: FormData) {
+  await requireAdmin();
+  const id = String(form.get('id'));
+  const status = form.get('status') === 'impreso' ? 'impreso' : 'pendiente';
+  const { data } = await db().from('gv_print_orders').update({ status }).eq('id', id).select('event_id').maybeSingle();
+  if (data) revalidatePath(`/admin/${data.event_id}`);
+}

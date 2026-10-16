@@ -50,3 +50,28 @@ alter table public.gv_photos enable row level security;
 insert into storage.buckets (id, name, public)
 values ('galeria-vivo', 'galeria-vivo', true)
 on conflict (id) do update set public = true;
+
+-- Agregados después (ya aplicados en Supabase)
+alter table public.gv_events add column if not exists client_user text;
+alter table public.gv_events add column if not exists client_pass_hash text;
+alter table public.gv_events add column if not exists print_sizes text not null default '10x15,13x18,15x21,20x30';
+alter table public.gv_events add column if not exists print_sent_at timestamptz;
+alter table public.gv_events add column if not exists sort_order text not null default 'desc' check (sort_order in ('asc','desc'));
+alter table public.gv_photos add column if not exists hidden boolean not null default false;
+alter table public.gv_photos add column if not exists to_print boolean not null default false;
+alter table public.gv_photos add column if not exists print_size text;
+alter table public.gv_photos add column if not exists print_qty int not null default 1 check (print_qty between 1 and 99);
+
+-- Pedidos de impresión enviados por el cliente (registro histórico)
+create table if not exists public.gv_print_orders (
+  id uuid primary key default gen_random_uuid(),
+  event_id uuid not null references public.gv_events(id) on delete cascade,
+  number int not null,
+  items jsonb not null,
+  total_photos int not null,
+  total_copies int not null,
+  status text not null default 'pendiente' check (status in ('pendiente','impreso')),
+  created_at timestamptz not null default now(),
+  unique (event_id, number)
+);
+alter table public.gv_print_orders enable row level security;

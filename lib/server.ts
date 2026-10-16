@@ -157,3 +157,36 @@ export async function getPrintOrder(eventId: string, sizes: string[]) {
   const copias = items.reduce((a, i) => a + i.qty, 0);
   return { items, porTamano: [...porTamano.entries()], copias };
 }
+
+export type PrintOrder = {
+  id: string;
+  number: number;
+  items: { id: string; name: string; thumb: string; size: string; qty: number }[];
+  total_photos: number;
+  total_copies: number;
+  status: 'pendiente' | 'impreso';
+  created_at: string;
+};
+
+export async function getPrintOrders(eventId: string) {
+  const { data } = await db()
+    .from('gv_print_orders')
+    .select('*')
+    .eq('event_id', eventId)
+    .order('number', { ascending: false });
+  return (data ?? []) as PrintOrder[];
+}
+
+export function sizeSummary(items: { size: string; qty: number }[]) {
+  const m = new Map<string, number>();
+  for (const i of items) m.set(i.size, (m.get(i.size) || 0) + i.qty);
+  return [...m.entries()].map(([s, n]) => `${n} × ${s}`).join(' · ');
+}
+
+export function fechaAR(iso: string) {
+  return new Date(iso).toLocaleString('es-AR', {
+    dateStyle: 'short',
+    timeStyle: 'short',
+    timeZone: 'America/Argentina/Buenos_Aires',
+  });
+}

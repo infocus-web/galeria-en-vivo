@@ -418,3 +418,19 @@ a { color: inherit; }
 .cli-modal-row .q { font-weight: 600; min-width: 32px; text-align: right; }
 .cli-modal-actions { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; padding-top: 4px; }
 .cli-modal-actions .cli-b { padding: 12px; font-size: 14px; }
+
+.cli-ok { padding: 12px 16px; margin-bottom: 16px; border-radius: 12px; background: #e7f4ec; color: #22663e; font-size: 14px; }
+.cli-hist { margin-top: 36px; display: grid; gap: 8px; }
+.cli-hist h2 { margin-bottom: 4px; }
+.cli-hist-it { background: #fff; border: 1px solid var(--line); border-radius: 12px; padding: 12px 16px; }
+.cli-hist-it summary { display: flex; flex-wrap: wrap; gap: 6px 12px; align-items: center; cursor: pointer; font-size: 14px; }
+.cli-hist-it summary span { color: var(--muted); }
+.cli-hist-list { display: grid; gap: 6px; margin-top: 12px; border-top: 1px solid var(--line); padding-top: 10px; }
+.cli-st { font-size: 12px; padding: 2px 10px; border-radius: 999px; background: var(--bg-2); color: var(--accent) !important; margin-left: auto; }
+.cli-st.impreso { background: #e7f4ec; color: #22663e !important; }
+
+.pedido-o { background: var(--bg); border-radius: 12px; padding: 12px 14px; }
+.pedido-o summary { display: flex; flex-wrap: wrap; gap: 6px 12px; align-items: center; cursor: pointer; font-size: 14px; }
+.pedido-o summary span { color: var(--muted); }
+.pedido-o summary .pn-tag { margin-left: auto; }
+.pedido-o .pedido-it { background: var(--bg-2); }

@@ -25,16 +25,14 @@ export default function ClientPhotos({
   photos,
   eventName,
   sizes,
-  sentAt,
 }: {
   photos: P[];
   eventName: string;
   sizes: string[];
-  sentAt: string | null;
 }) {
   const [sending, setSending] = useState(false);
   const [sentMsg, setSentMsg] = useState<string | null>(null);
-  const [confirm, setConfirm] = useState(false);
+  const [reviewing, setReviewing] = useState(false);
   const [, start] = useTransition();
   const [filtro, setFiltro] = useState<Filtro>('todas');
   const [open, setOpen] = useState<number | null>(null);
@@ -76,8 +74,9 @@ export default function ClientPhotos({
     setSending(true);
     const r = await sendPrintOrder();
     setSending(false);
-    setConfirm(false);
-    setSentMsg(r.ok ? '¡Listo! Tu pedido le llegó al fotógrafo.' : r.error);
+    setReviewing(false);
+    setSentMsg(r.ok ? `¡Listo! El pedido #${r.number} le llegó al fotógrafo. Lo ves abajo en «Pedidos enviados».` : r.error);
+    if (r.ok) setFiltro('todas');
   };
 
   const borrar = (p: P) => {
@@ -118,18 +117,12 @@ export default function ClientPhotos({
         ))}
       </div>
 
+      {sentMsg && nPrint === 0 && <p className="cli-ok">{sentMsg}</p>}
       {nPrint > 0 && (
         <div className="cli-order">
           <div>
             <b>{nPrint}</b> {nPrint === 1 ? 'foto' : 'fotos'} · <b>{nCopias}</b> {nCopias === 1 ? 'copia' : 'copias'} para
             imprimir
-            {sentAt && !sentMsg && (
-              <span className="cli-sent">
-                {' '}
-                · enviado el {new Date(sentAt).toLocaleString('es-AR', { dateStyle: 'short', timeStyle: 'short' })}
-              </span>
-            )}
-            {sentMsg && <span className="cli-sent"> · {sentMsg}</span>}
           </div>
           <div className="row">
             {filtro !== 'imprimir' && (
@@ -137,8 +130,8 @@ export default function ClientPhotos({
                 Revisar
               </button>
             )}
-            <button className="cli-b on" onClick={() => setConfirm(true)} disabled={sending}>
-              {sending ? 'Enviando…' : sentAt ? 'Volver a enviar' : 'Enviar pedido al fotógrafo'}
+            <button className="cli-b on" onClick={() => setReviewing(true)} disabled={sending}>
+              Enviar pedido al fotógrafo
             </button>
           </div>
         </div>
@@ -218,8 +211,8 @@ export default function ClientPhotos({
           }}
         />
       )}
-      {confirm && (
-        <div className="cli-modal" role="dialog" aria-modal="true" onClick={() => !sending && setConfirm(false)}>
+      {reviewing && (
+        <div className="cli-modal" role="dialog" aria-modal="true" onClick={() => !sending && setReviewing(false)}>
           <div className="cli-modal-box" onClick={(e) => e.stopPropagation()}>
             <h3>Revisá tu pedido</h3>
             <p className="cli-modal-sum">
@@ -244,7 +237,7 @@ export default function ClientPhotos({
               ))}
             </div>
             <div className="cli-modal-actions">
-              <button className="cli-b" onClick={() => setConfirm(false)} disabled={sending}>
+              <button className="cli-b" onClick={() => setReviewing(false)} disabled={sending}>
                 Volver a editar
               </button>
               <button className="cli-b on" onClick={enviar} disabled={sending}>

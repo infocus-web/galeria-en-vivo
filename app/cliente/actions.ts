@@ -72,9 +72,34 @@ export async function sendPrintOrder() {
   const ev = await getClientEvent();
   if (!ev) redirect('/cliente');
   const { items, porTamano, copias } = await getPrintOrder(ev.id, printSizesOf(ev));
-  if (!items.length) return { ok: false, error: 'No marcaste ninguna foto para imprimir.' };
+  if (!items.length) return { ok: false, error: 'No marcaste ninguna foto para imprimir.', number: 0 };
 
-  await db().from('gv_events').update({ print_sent_at: new Date().toISOString() }).eq('id', ev.id);
+  // Guardar el pedido como registro (número correlativo por evento)
+  const sb = db();
+  const { data: last } = await sb
+    .from('gv_print_orders')
+    .select('number')
+    .eq('event_id', ev.id)
+    .order('number', { ascending: false })
+    .limit(1)
+    .maybeSingle();
+  const number = ((last?.number as number) || 0) + 1;
+  const { error: insErr } = await sb.from('gv_print_orders').insert({
+    event_id: ev.id,
+    number,
+    items: items.map((i) => ({ id: i.id, name: i.name, thumb: i.thumb, size: i.size, qty: i.qty })),
+    total_photos: items.length,
+    total_copies: copias,
+  });
+  if (insErr) return { ok: false, error: 'No se pudo guardar el pedido. Probá de nuevo.', number: 0 };
+
+  // Vaciar la selección para que pueda armar un pedido nuevo
+  await sb
+    .from('gv_photos')
+    .update({ to_print: false, print_size: null, print_qty: 1 })
+    .eq('event_id', ev.id)
+    .eq('to_print', true);
+  await sb.from('gv_events').update({ print_sent_at: new Date().toISOString() }).eq('id', ev.id);
 
   const to = process.env.PRINT_NOTIFY_EMAIL;
   const key = process.env.RESEND_API_KEY;
@@ -92,13 +117,13 @@ export async function sendPrintOrder() {
       await new Resend(key).emails.send({
         from: process.env.PRINT_FROM_EMAIL || 'Galería en vivo <galeria@halofineartlab.com>',
         to: to.split(',').map((s) => s.trim()),
-        subject: `Pedido de impresión · ${ev.name} · ${copias} copias`,
+        subject: `Pedido #${number} de impresión · ${ev.name} · ${copias} copias`,
         text:
           `${ev.name}: ${items.length} fotos, ${copias} copias (${resumen}).\n\n` +
           items.map((i) => `${i.name} — ${i.size} × ${i.qty}`).join('\n') +
           `\n\nPanel: ${siteUrl()}/admin/${ev.id}`,
         html:
-          `<div style="font:15px Arial;color:#222"><h2 style="font-weight:400">Pedido de impresión · ${ev.name}</h2>` +
+          `<div style="font:15px Arial;color:#222"><h2 style="font-weight:400">Pedido #${number} de impresión · ${ev.name}</h2>` +
           `<p><b>${items.length}</b> fotos · <b>${copias}</b> copias — ${resumen}</p>` +
           `<table style="border-collapse:collapse"><tr style="text-align:left;color:#888;font:12px Arial">` +
           `<th></th><th style="padding:6px">Foto</th><th style="padding:6px">Tamaño</th><th style="padding:6px">Cant.</th></tr>${filas}</table>` +
@@ -109,7 +134,7 @@ export async function sendPrintOrder() {
     }
   }
   revalidatePath('/cliente/fotos');
-  return { ok: true, error: null };
+  return { ok: true, error: null, number };
 }
 
 export async function deleteForever(id: string) {
