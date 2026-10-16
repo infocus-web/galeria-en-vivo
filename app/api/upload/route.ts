@@ -1,5 +1,7 @@
 import { timingSafeEqual, randomUUID } from 'node:crypto';
 import { NextResponse } from 'next/server';
+import { cookies } from 'next/headers';
+import { ADMIN_COOKIE, adminToken } from '@/lib/auth';
 import { BUCKET, broadcast, db, getEventBySlug, publicUrl } from '@/lib/server';
 
 export const runtime = 'nodejs';
@@ -10,8 +12,11 @@ export const maxDuration = 30;
  * Endpoint que usa el script de la notebook (uploader/subir.mjs).
  * Se autentica con la contraseña del panel: la notebook no necesita claves de Supabase.
  */
-function authorized(req: Request) {
+async function authorized(req: Request) {
   const pass = process.env.ADMIN_PASSWORD || '';
+  // Desde el panel admin (sesión iniciada) o desde el script con la contraseña
+  const c = (await cookies()).get(ADMIN_COOKIE)?.value;
+  if (pass && c && c === (await adminToken())) return true;
   const got = (req.headers.get('authorization') || '').replace(/^Bearer\s+/i, '');
   if (!pass || !got) return false;
   const a = Buffer.from(pass);
@@ -23,7 +28,7 @@ const deny = () => NextResponse.json({ error: 'Contraseña incorrecta' }, { stat
 
 /** Datos del evento + números de cámara que ya están subidos (para no repetir). */
 export async function GET(req: Request) {
-  if (!authorized(req)) return deny();
+  if (!(await authorized(req))) return deny();
   const slug = new URL(req.url).searchParams.get('evento') || '';
   const ev = await getEventBySlug(slug);
   if (!ev) return NextResponse.json({ error: `No existe el evento "${slug}"` }, { status: 404 });
@@ -44,7 +49,7 @@ export async function GET(req: Request) {
 
 /** Recibe una foto ya achicada (web + miniatura) y la publica. */
 export async function POST(req: Request) {
-  if (!authorized(req)) return deny();
+  if (!(await authorized(req))) return deny();
   const form = await req.formData();
   const slug = String(form.get('evento') || '');
   const name = String(form.get('name') || '').trim().toUpperCase();
@@ -71,10 +76,11 @@ export async function POST(req: Request) {
 
   const id = randomUUID();
   const webPath = `${ev.id}/${id}.jpg`;
-  const thumbPath = `${ev.id}/${id}_t.webp`;
+  const thumbType = thumb.type === 'image/jpeg' ? 'image/jpeg' : 'image/webp';
+  const thumbPath = `${ev.id}/${id}_t.${thumbType === 'image/jpeg' ? 'jpg' : 'webp'}`;
   const up = (path: string, file: File, type: string) =>
     sb.storage.from(BUCKET).upload(path, file, { contentType: type, cacheControl: '31536000', upsert: false });
-  const [a, b] = await Promise.all([up(webPath, web, 'image/jpeg'), up(thumbPath, thumb, 'image/webp')]);
+  const [a, b] = await Promise.all([up(webPath, web, 'image/jpeg'), up(thumbPath, thumb, thumbType)]);
   if (a.error || b.error) {
     await sb.storage.from(BUCKET).remove([webPath, thumbPath]);
     return NextResponse.json({ error: (a.error || b.error)!.message }, { status: 502 });

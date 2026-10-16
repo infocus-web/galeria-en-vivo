@@ -5,6 +5,7 @@ import { countPhotos, db, getPhotos, publicUrl, siteUrl, type EventRow } from '@
 import { deleteEvent, deletePhoto } from '../actions';
 import EventSettings from './EventSettings';
 import CopyButton from './CopyButton';
+import WebUploader from './WebUploader';
 
 export const dynamic = 'force-dynamic';
 
@@ -55,7 +56,7 @@ export default async function EventAdmin({ params }: { params: Promise<{ id: str
           </section>
 
           <section className="pn-card" style={{ display: 'grid', gap: 10 }}>
-            <h2 style={{ margin: 0 }}>Subir desde la notebook</h2>
+            <h2 style={{ margin: 0 }}>Subida automática (notebook)</h2>
             <p style={{ fontSize: 13, color: 'var(--muted)' }}>
               En la carpeta <code>uploader</code>, cambiá la ruta por la carpeta donde caen las fotos:
             </p>
@@ -65,6 +66,11 @@ export default async function EventAdmin({ params }: { params: Promise<{ id: str
         </aside>
 
         <div style={{ display: 'grid', gap: 18, alignContent: 'start' }}>
+          <section className="pn-card">
+            <h2>Subir fotos</h2>
+            <WebUploader slug={ev.slug} />
+          </section>
+
           <section className="pn-card">
             <h2>Opciones</h2>
             <EventSettings

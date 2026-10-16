@@ -286,6 +286,20 @@ a { color: inherit; }
   background: rgba(0,0,0,.6); color: #fff; padding: 2px 6px; border-radius: 4px;
 }
 .err { color: #ff7b7b; font-size: 13px; }
+.drop {
+  display: grid; gap: 6px; place-items: center; text-align: center;
+  padding: 34px 20px; border: 1.5px dashed var(--line); border-radius: 12px;
+  background: var(--bg); color: var(--muted); font-size: 13px; cursor: pointer;
+  transition: border-color .2s, background .2s, transform .15s;
+}
+.drop strong { color: var(--fg); font-size: 16px; font-weight: 500; }
+.drop:hover, .drop.over { border-color: var(--accent); background: rgba(201,168,106,.06); }
+.drop:active { transform: scale(.99); }
+.up-list { display: grid; gap: 4px; max-height: 260px; overflow: auto; font-size: 13px; }
+.up-row { display: flex; justify-content: space-between; gap: 12px; padding: 6px 10px; border-radius: 6px; background: var(--bg); }
+.up-row.ok span:last-child { color: #6fcf8f; }
+.up-row.error span:last-child { color: #ff7b7b; }
+.up-row.repetida span:last-child, .up-row.espera span:last-child { color: var(--muted); }
 
 .login { min-height: 100dvh; display: grid; place-items: center; padding: 20px; }
 .login .pn-card { width: 100%; max-width: 360px; }
