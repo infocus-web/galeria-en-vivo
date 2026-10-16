@@ -1,0 +1,151 @@
+'use server';
+
+import { cookies } from 'next/headers';
+import { redirect } from 'next/navigation';
+import { revalidatePath } from 'next/cache';
+import { ADMIN_COOKIE, adminToken } from '@/lib/auth';
+import { BUCKET, broadcast, db } from '@/lib/server';
+
+/** Cada acción vuelve a chequear la sesión (no alcanza con el middleware). */
+async function requireAdmin() {
+  const c = (await cookies()).get(ADMIN_COOKIE)?.value;
+  if (!process.env.ADMIN_PASSWORD || c !== (await adminToken())) redirect('/admin/login');
+}
+
+export async function login(_: unknown, form: FormData) {
+  const pass = String(form.get('password') || '');
+  if (!process.env.ADMIN_PASSWORD) return { error: 'Falta configurar ADMIN_PASSWORD en Vercel.' };
+  if (pass !== process.env.ADMIN_PASSWORD) {
+    await new Promise((r) => setTimeout(r, 800));
+    return { error: 'Contraseña incorrecta.' };
+  }
+  (await cookies()).set(ADMIN_COOKIE, await adminToken(), {
+    httpOnly: true,
+    secure: process.env.NODE_ENV === 'production',
+    sameSite: 'lax',
+    path: '/',
+    maxAge: 60 * 60 * 24 * 30,
+  });
+  redirect('/admin');
+}
+
+export async function logout() {
+  (await cookies()).delete(ADMIN_COOKIE);
+  redirect('/admin/login');
+}
+
+function slugify(s: string) {
+  return s
+    .normalize('NFD')
+    .replace(/[̀-ͯ]/g, '')
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, '-')
+    .replace(/^-+|-+$/g, '')
+    .slice(0, 50);
+}
+
+function randomSuffix() {
+  const abc = 'abcdefghjkmnpqrstuvwxyz23456789';
+  return Array.from(crypto.getRandomValues(new Uint8Array(5)), (b) => abc[b % abc.length]).join('');
+}
+
+export async function createEvent(_: unknown, form: FormData) {
+  await requireAdmin();
+  const name = String(form.get('name') || '').trim();
+  const subtitle = String(form.get('subtitle') || '').trim() || null;
+  if (!name) return { error: 'Poné el nombre del evento.' };
+
+  // Sufijo al azar: el link no se puede adivinar aunque sepan el nombre del evento
+  const slug = `${slugify(name) || 'evento'}-${randomSuffix()}`;
+  const { data, error } = await db()
+    .from('gv_events')
+    .insert({ name, subtitle, slug, theme: String(form.get('theme') || 'oscuro') })
+    .select('id')
+    .single();
+  if (error) return { error: error.message };
+  redirect(`/admin/${data.id}`);
+}
+
+export async function updateEvent(id: string, _: unknown, form: FormData) {
+  await requireAdmin();
+  const sb = db();
+  const patch: Record<string, unknown> = {
+    name: String(form.get('name') || '').trim(),
+    subtitle: String(form.get('subtitle') || '').trim() || null,
+    theme: ['claro', 'celeste'].includes(String(form.get('theme'))) ? String(form.get('theme')) : 'oscuro',
+    allow_download: form.get('allow_download') === 'on',
+    allow_share: form.get('allow_share') === 'on',
+    active: form.get('active') === 'on',
+  };
+  if (!patch.name) return { error: 'El nombre no puede quedar vacío.', ok: false };
+
+  const logo = form.get('logo');
+  if (logo instanceof File && logo.size > 0) {
+    if (!logo.type.startsWith('image/')) return { error: 'El logo tiene que ser una imagen (PNG, SVG, JPG).', ok: false };
+    const ext = (logo.name.split('.').pop() || 'png').toLowerCase().replace(/[^a-z0-9]/g, '');
+    const path = `logos/${id}-${Date.now()}.${ext}`;
+    const { error } = await sb.storage
+      .from(BUCKET)
+      .upload(path, logo, { contentType: logo.type, cacheControl: '31536000', upsert: false });
+    if (error) return { error: `No se pudo subir el logo: ${error.message}`, ok: false };
+    patch.logo_path = path;
+  } else if (form.get('remove_logo') === 'on') {
+    patch.logo_path = null;
+  }
+
+  const cover = form.get('cover');
+  if (cover instanceof File && cover.size > 0) {
+    if (!cover.type.startsWith('image/')) return { error: 'La portada tiene que ser una imagen.', ok: false };
+    const path = `portadas/${id}-${Date.now()}.${(cover.name.split('.').pop() || 'jpg').toLowerCase().replace(/[^a-z0-9]/g, '')}`;
+    const { error } = await sb.storage
+      .from(BUCKET)
+      .upload(path, cover, { contentType: cover.type, cacheControl: '31536000', upsert: false });
+    if (error) return { error: `No se pudo subir la portada: ${error.message}`, ok: false };
+    patch.cover_path = path;
+  } else if (form.get('remove_cover') === 'on') {
+    patch.cover_path = null;
+  }
+
+  const { error } = await sb.from('gv_events').update(patch).eq('id', id);
+  if (error) return { error: error.message, ok: false };
+
+  await broadcast(id, 'evento', {
+    allowDownload: patch.allow_download,
+    allowShare: patch.allow_share,
+    active: patch.active,
+  });
+  revalidatePath(`/admin/${id}`);
+  return { error: null, ok: true };
+}
+
+export async function deletePhoto(form: FormData) {
+  await requireAdmin();
+  const id = String(form.get('id'));
+  const sb = db();
+  const { data } = await sb.from('gv_photos').select('event_id,thumb_path,web_path').eq('id', id).maybeSingle();
+  if (!data) return;
+  await sb.from('gv_photos').delete().eq('id', id);
+  await sb.storage.from(BUCKET).remove([data.thumb_path, data.web_path]);
+  await broadcast(data.event_id, 'borrada', { id });
+  revalidatePath(`/admin/${data.event_id}`);
+}
+
+export async function deleteEvent(form: FormData) {
+  await requireAdmin();
+  const id = String(form.get('id'));
+  if (form.get('confirm') !== 'BORRAR') return;
+  const sb = db();
+  const { data: ev } = await sb.from('gv_events').select('logo_path').eq('id', id).maybeSingle();
+
+  // Borra los archivos de a tandas
+  for (;;) {
+    const { data: photos } = await sb.from('gv_photos').select('id,thumb_path,web_path').eq('event_id', id).limit(500);
+    if (!photos?.length) break;
+    await sb.storage.from(BUCKET).remove(photos.flatMap((p) => [p.thumb_path, p.web_path]));
+    await sb.from('gv_photos').delete().in('id', photos.map((p) => p.id));
+  }
+  if (ev?.logo_path) await sb.storage.from(BUCKET).remove([ev.logo_path]);
+  await sb.from('gv_events').delete().eq('id', id);
+  await broadcast(id, 'evento', { active: false, allowDownload: false, allowShare: false });
+  redirect('/admin');
+}

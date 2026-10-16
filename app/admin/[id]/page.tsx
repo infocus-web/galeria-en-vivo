@@ -1,0 +1,119 @@
+import Link from 'next/link';
+import { notFound } from 'next/navigation';
+import QRCode from 'qrcode';
+import { countPhotos, db, getPhotos, publicUrl, siteUrl, type EventRow } from '@/lib/server';
+import { deleteEvent, deletePhoto } from '../actions';
+import EventSettings from './EventSettings';
+import CopyButton from './CopyButton';
+
+export const dynamic = 'force-dynamic';
+
+export default async function EventAdmin({ params }: { params: Promise<{ id: string }> }) {
+  const { id } = await params;
+  const { data } = await db().from('gv_events').select('*').eq('id', id).maybeSingle();
+  if (!data) notFound();
+  const ev = data as EventRow;
+
+  const link = `${siteUrl()}/e/${ev.slug}`;
+  const [qr, photos, total] = await Promise.all([
+    QRCode.toString(link, { type: 'svg', margin: 1, errorCorrectionLevel: 'M' }),
+    getPhotos(ev.id, { limit: 300 }),
+    countPhotos(ev.id),
+  ]);
+  const cmd = `node subir.mjs --evento ${ev.slug} --carpeta "RUTA\\A\\TU\\CARPETA"`;
+
+  return (
+    <main className="ad" data-theme="oscuro">
+      <div className="ad-top">
+        <div>
+          <Link href="/admin" style={{ color: 'var(--muted)', fontSize: 13, textDecoration: 'none' }}>
+            ← Eventos
+          </Link>
+          <h1 style={{ marginTop: 6 }}>{ev.name}</h1>
+          {ev.subtitle && <p style={{ color: 'var(--muted)' }}>{ev.subtitle}</p>}
+        </div>
+        <a className="btn ghost" href={link} target="_blank" rel="noreferrer">
+          Ver galería ↗
+        </a>
+      </div>
+
+      <div className="ad-two">
+        <aside style={{ display: 'grid', gap: 18, alignContent: 'start' }}>
+          <section className="ad-card" style={{ display: 'grid', gap: 14 }}>
+            <h2 style={{ margin: 0 }}>QR para los invitados</h2>
+            <div className="qr-box" dangerouslySetInnerHTML={{ __html: qr }} />
+            <p className="link">{link}</p>
+            <div className="row">
+              <CopyButton text={link} label="Copiar link" />
+              <a className="btn ghost" href={`/api/qr/${ev.slug}`} download={`qr-${ev.slug}.png`}>
+                QR en PNG
+              </a>
+              <Link className="btn ghost" href={`/admin/${ev.id}/cartel`}>
+                Cartel A5
+              </Link>
+            </div>
+          </section>
+
+          <section className="ad-card" style={{ display: 'grid', gap: 10 }}>
+            <h2 style={{ margin: 0 }}>Subir desde la notebook</h2>
+            <p style={{ fontSize: 13, color: 'var(--muted)' }}>
+              En la carpeta <code>uploader</code>, cambiá la ruta por la carpeta donde caen las fotos:
+            </p>
+            <div className="code">{cmd}</div>
+            <CopyButton text={cmd} label="Copiar comando" />
+          </section>
+        </aside>
+
+        <div style={{ display: 'grid', gap: 18, alignContent: 'start' }}>
+          <section className="ad-card">
+            <h2>Opciones</h2>
+            <EventSettings
+              ev={ev}
+              logoUrl={ev.logo_path ? publicUrl(ev.logo_path) : null}
+              coverUrl={ev.cover_path ? publicUrl(ev.cover_path) : null}
+            />
+          </section>
+
+          <section className="ad-card">
+            <h2>
+              Fotos · {total}
+              {total > photos.length ? ` (mostrando las últimas ${photos.length})` : ''}
+            </h2>
+            {photos.length === 0 ? (
+              <p style={{ color: 'var(--muted)' }}>Todavía no hay fotos. Arrancá el script de subida.</p>
+            ) : (
+              <div className="ad-photos">
+                {photos.map((p) => (
+                  <div className="ad-ph" key={p.id} style={{ background: p.color || undefined }}>
+                    <img src={publicUrl(p.thumb_path)} alt="" loading="lazy" />
+                    <span>{p.original_name}</span>
+                    <form action={deletePhoto}>
+                      <input type="hidden" name="id" value={p.id} />
+                      <button title="Quitar de la galería" aria-label="Quitar foto">
+                        ✕
+                      </button>
+                    </form>
+                  </div>
+                ))}
+              </div>
+            )}
+          </section>
+
+          <section className="ad-card" style={{ borderColor: 'rgba(255,123,123,.25)' }}>
+            <h2>Borrar evento</h2>
+            <form action={deleteEvent} className="f">
+              <input type="hidden" name="id" value={ev.id} />
+              <label>
+                Borra el evento y todas sus fotos para siempre. Escribí BORRAR para confirmar.
+                <input type="text" name="confirm" pattern="BORRAR" required autoComplete="off" />
+              </label>
+              <div>
+                <button className="btn danger">Borrar evento</button>
+              </div>
+            </form>
+          </section>
+        </div>
+      </div>
+    </main>
+  );
+}

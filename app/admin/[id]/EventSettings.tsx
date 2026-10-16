@@ -1,0 +1,93 @@
+'use client';
+
+import { useActionState } from 'react';
+import { updateEvent } from '../actions';
+import type { EventRow } from '@/lib/server';
+
+export default function EventSettings({
+  ev,
+  logoUrl,
+  coverUrl,
+}: {
+  ev: EventRow;
+  logoUrl: string | null;
+  coverUrl: string | null;
+}) {
+  const [state, action, pending] = useActionState(updateEvent.bind(null, ev.id), null);
+
+  return (
+    <form action={action} className="f">
+      <div className="cols2">
+        <label>
+          Nombre
+          <input type="text" name="name" defaultValue={ev.name} required maxLength={80} />
+        </label>
+        <label>
+          Subtítulo
+          <input type="text" name="subtitle" defaultValue={ev.subtitle ?? ''} maxLength={120} />
+        </label>
+      </div>
+
+      <div className="cols2">
+        <label>
+          Estilo
+          <select name="theme" defaultValue={ev.theme}>
+            <option value="oscuro">Oscuro</option>
+            <option value="claro">Claro</option>
+            <option value="celeste">Celeste</option>
+          </select>
+        </label>
+        <label>
+          Logo del evento o cliente (PNG/SVG)
+          <input type="file" name="logo" accept="image/*" />
+        </label>
+      </div>
+
+      <label>
+        Portada (imagen cuadrada, reemplaza al título en la galería)
+        <input type="file" name="cover" accept="image/*" />
+      </label>
+      {coverUrl && (
+        <div className="row">
+          <img src={coverUrl} alt="" style={{ height: 90, borderRadius: 6 }} />
+          <label className="chk">
+            <input type="checkbox" name="remove_cover" /> Quitar portada
+          </label>
+        </div>
+      )}
+
+      {logoUrl && (
+        <div className="row">
+          <img src={logoUrl} alt="" style={{ maxHeight: 48, maxWidth: 160, objectFit: 'contain' }} />
+          <label className="chk">
+            <input type="checkbox" name="remove_logo" /> Quitar logo
+          </label>
+        </div>
+      )}
+
+      <div style={{ display: 'grid', gap: 10, paddingTop: 4 }}>
+        <label className="chk">
+          <input type="checkbox" name="active" defaultChecked={ev.active} /> Galería visible para los invitados
+        </label>
+        <label className="chk">
+          <input type="checkbox" name="allow_download" defaultChecked={ev.allow_download} /> Permitir descargar
+        </label>
+        <label className="chk">
+          <input type="checkbox" name="allow_share" defaultChecked={ev.allow_share} /> Permitir compartir
+        </label>
+        <p style={{ fontSize: 12, color: 'var(--muted)' }}>
+          Con descargar y compartir apagados, la galería queda en modo «solo ver». Los cambios llegan al instante a
+          quien la tenga abierta.
+        </p>
+      </div>
+
+      <div className="row">
+        <button className="btn" disabled={pending}>
+          {pending ? 'Guardando…' : 'Guardar'}
+        </button>
+        {state?.ok && <span style={{ color: '#6fcf8f', fontSize: 13 }}>Guardado</span>}
+        {state?.error && <span className="err">{state.error}</span>}
+      </div>
+    </form>
+  );
+}

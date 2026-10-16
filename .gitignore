@@ -1,0 +1,12 @@
+node_modules
+.next
+.env
+.env.local
+.env*.local
+uploader/.env
+uploader/node_modules
+*.tsbuildinfo
+next-env.d.ts
+.vercel
+.subidas.json
+graphify-out
