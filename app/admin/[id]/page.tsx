@@ -86,7 +86,7 @@ export default async function EventAdmin({ params }: { params: Promise<{ id: str
 
           <section className="pn-card">
             <h2>Subir fotos</h2>
-            <WebUploader slug={ev.slug} />
+            <WebUploader slug={ev.slug} total={total} />
           </section>
 
           <section className="pn-card">

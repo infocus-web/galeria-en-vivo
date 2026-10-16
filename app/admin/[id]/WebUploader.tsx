@@ -53,7 +53,7 @@ async function preparar(file: File) {
   return { webBlob, miniBlob, w: web.width, h: web.height, color };
 }
 
-export default function WebUploader({ slug }: { slug: string }) {
+export default function WebUploader({ slug, total }: { slug: string; total: number }) {
   const router = useRouter();
   const [items, setItems] = useState<Item[]>([]);
   const [over, setOver] = useState(false);
@@ -61,6 +61,7 @@ export default function WebUploader({ slug }: { slug: string }) {
   const cola = useRef<{ key: string; file: File; name: string }[]>([]);
   const activos = useRef(0);
   const input = useRef<HTMLInputElement>(null);
+  const hechas = useRef(0);
 
   const set = (key: string, patch: Partial<Item>) =>
     setItems((prev) => prev.map((i) => (i.key === key ? { ...i, ...patch } : i)));
@@ -104,7 +105,8 @@ export default function WebUploader({ slug }: { slug: string }) {
       activos.current++;
       subir(t).finally(() => {
         activos.current--;
-        if (!cola.current.length && activos.current === 0) router.refresh();
+        hechas.current++;
+        if ((!cola.current.length && activos.current === 0) || hechas.current % 20 === 0) router.refresh();
         siguiente();
       });
     }
@@ -124,7 +126,7 @@ export default function WebUploader({ slug }: { slug: string }) {
       nuevos.push({ key, name, status: 'espera' });
       cola.current.push({ key, file, name });
     }
-    setItems((prev) => [...nuevos, ...prev].slice(0, 300));
+    setItems((prev) => [...nuevos, ...prev]);
     siguiente();
   };
 
@@ -165,11 +167,20 @@ export default function WebUploader({ slug }: { slug: string }) {
           }}
         />
       </div>
+      <div className="up-total">
+        <b>{total}</b> {total === 1 ? 'foto' : 'fotos'} en la galería
+        {pend > 0 && <span> · subiendo {ok} de {ok + pend}</span>}
+      </div>
+      {pend > 0 && (
+        <div className="up-bar" aria-hidden>
+          <div style={{ width: `${Math.round((ok / Math.max(1, ok + pend)) * 100)}%` }} />
+        </div>
+      )}
       {items.length > 0 && (
         <>
           <p style={{ fontSize: 13, color: 'var(--muted)' }}>
-            {ok} subidas{pend ? ` · ${pend} en proceso` : ''}
-            {rep ? ` · ${rep} repetidas (no se suben)` : ''}
+            En esta tanda: {ok} subidas{pend ? ` · ${pend} en proceso` : ''}
+            {rep ? ` · ${rep} ya estaban (no se repiten)` : ''}
             {err ? ` · ${err} con error` : ''}
           </p>
           <div className="up-list">
@@ -186,6 +197,9 @@ export default function WebUploader({ slug }: { slug: string }) {
               </div>
             ))}
           </div>
+          {items.length > 40 && (
+            <p style={{ fontSize: 12, color: 'var(--muted)' }}>Mostrando las últimas 40 de {items.length}.</p>
+          )}
         </>
       )}
     </div>
