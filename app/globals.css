@@ -472,3 +472,23 @@ a { color: inherit; }
 .lb-mini.danger { color: #ff8f8f; }
 .cli-modal-row { grid-template-columns: 52px 1fr auto auto 28px; }
 .cli-modal-x { width: 28px; height: 28px; border-radius: 50%; color: #b03a2e; background: #fdecea; font-size: 12px; }
+
+/* ── Vigencia del álbum ── */
+.alb { border: 1px solid var(--line); border-radius: 14px; padding: 16px 18px; margin: 0 0 18px; display: grid; gap: 10px; background: rgba(91,134,189,.05); }
+.alb h3 { margin: 0; font-weight: 500; font-size: 17px; }
+.alb p { margin: 0; font-size: 14px; line-height: 1.5; }
+.alb.activo { padding: 12px 16px; }
+.alb.activo h3 { font-size: 15px; }
+.alb.por_vencer { border-color: rgba(232,170,80,.55); background: rgba(232,170,80,.08); }
+.alb.vencido { border-color: rgba(255,123,123,.45); background: rgba(255,123,123,.07); }
+.alb-pay, .alb-dl { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.alb-note { font-size: 12px; color: var(--muted); }
+.alb-pagos { margin-top: 12px; font-size: 13px; color: var(--muted); display: grid; gap: 4px; }
+.pn-tag.alb-por_vencer { color: #e8b56a; border-color: rgba(232,170,80,.45); }
+.pn-tag.alb-vencido, .pn-tag.alb-archivado { color: #ff7b7b; border-color: rgba(255,123,123,.4); }
+.pn-date { background: transparent; color: inherit; border: 1px solid var(--line); border-radius: 8px; padding: 7px 10px; font: inherit; }
+.g-fin { min-height: 100svh; display: grid; place-content: center; justify-items: center; text-align: center; gap: 14px; padding: 32px 16px; }
+.g-fin-cover { width: min(78vw, 380px); border-radius: 8px; box-shadow: 0 10px 40px rgba(0,0,0,.12); }
+.g-fin-title { font-weight: 300; font-size: 32px; margin: 0; }
+.g-fin-msg { font-size: 18px; margin: 8px 0 0; color: var(--accent); }
+.g-fin-sub { font-size: 14px; margin: 0; color: var(--muted); }

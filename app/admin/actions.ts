@@ -79,6 +79,12 @@ export async function updateEvent(id: string, _: unknown, form: FormData) {
     allow_share: form.get('allow_share') === 'on',
     active: form.get('active') === 'on',
   };
+  const email = String(form.get('client_email') || '').trim();
+  patch.client_email = /^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email) ? email : null;
+  const pm = parseInt(String(form.get('price_month') || ''), 10);
+  const py = parseInt(String(form.get('price_year') || ''), 10);
+  if (pm > 0) patch.price_month = pm;
+  if (py > 0) patch.price_year = py;
   const clientUser = String(form.get('client_user') || '').trim();
   const clientPass = String(form.get('client_pass') || '');
   patch.client_user = clientUser || null;
@@ -171,4 +177,23 @@ export async function deleteOrder(form: FormData) {
   const id = String(form.get('id'));
   const { data } = await db().from('gv_print_orders').delete().eq('id', id).select('event_id').maybeSingle();
   if (data) revalidatePath(`/admin/${data.event_id}`);
+}
+
+/** Extiende el álbum a mano (pago en efectivo, cortesía, etc.) o fija una fecha de vencimiento. */
+export async function extendEvent(form: FormData) {
+  await requireAdmin();
+  const id = String(form.get('id'));
+  const fecha = String(form.get('fecha') || '');
+  const months = parseInt(String(form.get('months') || '0'), 10);
+  const sb = db();
+  if (/^\d{4}-\d{2}-\d{2}$/.test(fecha)) {
+    // fin del día en Argentina
+    await sb.from('gv_events').update({ expires_at: `${fecha}T23:59:00-03:00`, reminders_sent: [] }).eq('id', id).is('archived_at', null);
+  } else if (months > 0 && months <= 36) {
+    const { extendAlbum } = await import('@/lib/album');
+    await extendAlbum(id, months);
+    await sb.from('gv_payments').insert({ event_id: id, plan: 'manual', months, amount: 0, status: 'manual', applied: true });
+  }
+  revalidatePath(`/admin/${id}`);
+  revalidatePath('/admin');
 }

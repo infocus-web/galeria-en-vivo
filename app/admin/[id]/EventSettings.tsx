@@ -61,6 +61,23 @@ export default function EventSettings({
         </label>
       </div>
 
+      <div className="cols2">
+        <label>
+          Mail del cliente (avisos de vencimiento)
+          <input type="email" name="client_email" defaultValue={ev.client_email ?? ''} autoComplete="off" />
+        </label>
+        <div className="cols2">
+          <label>
+            Renovación por mes ($)
+            <input type="number" name="price_month" min={1} defaultValue={ev.price_month ?? 5000} />
+          </label>
+          <label>
+            Renovación por año ($)
+            <input type="number" name="price_year" min={1} defaultValue={ev.price_year ?? 45000} />
+          </label>
+        </div>
+      </div>
+
       <label>
         Portada (imagen cuadrada, reemplaza al título en la galería)
         <input type="file" name="cover" accept="image/*" />

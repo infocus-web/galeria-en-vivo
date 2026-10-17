@@ -5,6 +5,7 @@ import { redirect } from 'next/navigation';
 import { revalidatePath } from 'next/cache';
 import { CLIENT_COOKIE, findClientEvent, getClientEvent, signClient } from '@/lib/client';
 import { Resend } from 'resend';
+import { PLANES, albumStatus, planPrice } from '@/lib/album';
 import { BUCKET, broadcast, db, getPrintOrder, printSizesOf, siteUrl, toClient, type PhotoRow } from '@/lib/server';
 
 export async function clientLogin(_: unknown, form: FormData) {
@@ -144,4 +145,53 @@ export async function deleteForever(id: string) {
   await db().storage.from(BUCKET).remove([p.thumb_path, p.web_path]);
   await broadcast(p.event_id, 'borrada', { id });
   revalidatePath('/cliente/fotos');
+}
+
+/** Arma el cobro en Mercado Pago y devuelve el link de pago. */
+export async function startRenewal(plan: 'mes' | 'anio') {
+  const ev = await getClientEvent();
+  if (!ev) return { url: null, error: 'Tu sesión venció. Volvé a entrar.' };
+  if (albumStatus(ev).estado === 'archivado') return { url: null, error: 'Este álbum ya fue borrado.' };
+  const token = process.env.MP_ACCESS_TOKEN;
+  if (!token) return { url: null, error: 'El pago online todavía no está habilitado. Escribile al fotógrafo.' };
+  const p = PLANES[plan] ? plan : 'mes';
+  const amount = planPrice(ev, p);
+
+  const sb = db();
+  const { data: row, error } = await sb
+    .from('gv_payments')
+    .insert({ event_id: ev.id, plan: p, months: PLANES[p].months, amount })
+    .select('id')
+    .single();
+  if (error || !row) return { url: null, error: 'No se pudo iniciar el pago. Probá de nuevo.' };
+
+  const base = siteUrl();
+  const r = await fetch('https://api.mercadopago.com/checkout/preferences', {
+    method: 'POST',
+    headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
+    body: JSON.stringify({
+      items: [
+        {
+          id: `album-${p}`,
+          title: `Álbum online «${ev.name}» · ${PLANES[p].label}`,
+          quantity: 1,
+          unit_price: amount,
+          currency_id: 'ARS',
+        },
+      ],
+      external_reference: row.id,
+      notification_url: `${base}/api/pago/webhook`,
+      back_urls: {
+        success: `${base}/cliente/fotos?pago=ok`,
+        pending: `${base}/cliente/fotos?pago=pendiente`,
+        failure: `${base}/cliente/fotos?pago=error`,
+      },
+      auto_return: 'approved',
+      statement_descriptor: 'GALERIA FOTOS',
+    }),
+  });
+  if (!r.ok) return { url: null, error: 'Mercado Pago no respondió. Probá de nuevo en un rato.' };
+  const pref = (await r.json()) as { id: string; init_point: string };
+  await sb.from('gv_payments').update({ mp_preference_id: pref.id }).eq('id', row.id);
+  return { url: pref.init_point, error: null };
 }

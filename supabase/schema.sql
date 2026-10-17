@@ -75,3 +75,25 @@ create table if not exists public.gv_print_orders (
   unique (event_id, number)
 );
 alter table public.gv_print_orders enable row level security;
+
+-- Vigencia del álbum (60 días incluidos, renovación por Mercado Pago, 30 días de gracia)
+alter table public.gv_events add column if not exists expires_at timestamptz default (now() + interval '60 days');
+alter table public.gv_events add column if not exists grace_days int not null default 30;
+alter table public.gv_events add column if not exists price_month int not null default 5000;
+alter table public.gv_events add column if not exists price_year int not null default 45000;
+alter table public.gv_events add column if not exists client_email text;
+alter table public.gv_events add column if not exists reminders_sent text[] not null default '{}';
+alter table public.gv_events add column if not exists archived_at timestamptz;
+create table if not exists public.gv_payments (
+  id uuid primary key default gen_random_uuid(),
+  event_id uuid not null references public.gv_events(id) on delete cascade,
+  plan text not null check (plan in ('mes','anio','manual')),
+  months int not null,
+  amount int not null,
+  status text not null default 'pendiente',
+  mp_preference_id text,
+  mp_payment_id text unique,
+  applied boolean not null default false,
+  created_at timestamptz not null default now()
+);
+alter table public.gv_payments enable row level security;

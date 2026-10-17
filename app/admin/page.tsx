@@ -2,6 +2,7 @@ import Link from 'next/link';
 import { db, type EventRow } from '@/lib/server';
 import { logout } from './actions';
 import NewEventForm from './NewEventForm';
+import { albumStatus } from '@/lib/album';
 
 export const dynamic = 'force-dynamic';
 
@@ -56,6 +57,12 @@ export default async function AdminHome() {
               <div className="pn-meta" style={{ marginTop: 8 }}>
                 <span className={`pn-tag${e.active ? ' on' : ''}`}>{e.active ? 'Visible' : 'Oculta'}</span>
                 <span>{counts[i]} fotos</span>
+                {(() => {
+                  const st = albumStatus(e);
+                  if (st.estado === 'archivado') return <span className="pn-tag alb-archivado">Borrado</span>;
+                  if (st.estado === 'vencido') return <span className="pn-tag alb-vencido">Vencido · se borra en {st.diasBorrado} d</span>;
+                  return <span className={`pn-tag alb-${st.estado}`}>Vence en {st.dias} d</span>;
+                })()}
                 {prints[i] > 0 && <span className="pn-tag print">🖨 {prints[i]} {prints[i] === 1 ? 'pedido' : 'pedidos'} para imprimir</span>}
                 <span>{new Date(e.created_at).toLocaleDateString('es-AR')}</span>
               </div>

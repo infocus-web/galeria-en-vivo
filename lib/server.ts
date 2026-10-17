@@ -19,6 +19,13 @@ export type EventRow = {
   allow_share: boolean;
   active: boolean;
   created_at: string;
+  expires_at?: string | null;
+  grace_days?: number;
+  price_month?: number;
+  price_year?: number;
+  client_email?: string | null;
+  reminders_sent?: string[];
+  archived_at?: string | null;
 };
 
 export type PhotoRow = {

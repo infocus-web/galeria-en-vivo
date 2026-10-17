@@ -2,7 +2,8 @@ import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import QRCode from 'qrcode';
 import { countPhotos, db, fechaAR, getPhotos, getPrintOrder, getPrintOrders, printSizesOf, publicUrl, siteUrl, sizeSummary, type EventRow } from '@/lib/server';
-import { deleteEvent, deleteOrder, deletePhoto, setOrderStatus } from '../actions';
+import { deleteEvent, deleteOrder, deletePhoto, extendEvent, setOrderStatus } from '../actions';
+import { albumStatus, fechaLarga, pesos } from '@/lib/album';
 import EventSettings from './EventSettings';
 import CopyButton from './CopyButton';
 import WebUploader from './WebUploader';
@@ -29,6 +30,15 @@ export default async function EventAdmin({ params }: { params: Promise<{ id: str
     before = page[page.length - 1].created_at;
   }
   const [pedido, pedidos] = await Promise.all([getPrintOrder(ev.id, printSizesOf(ev)), getPrintOrders(ev.id)]);
+  const st = albumStatus(ev);
+  const { data: pagos } = await db()
+    .from('gv_payments')
+    .select('*')
+    .eq('event_id', ev.id)
+    .in('status', ['aprobado', 'manual'])
+    .order('created_at', { ascending: false })
+    .limit(20);
+  const ESTADO = { activo: 'Online', por_vencer: 'Por vencer', vencido: 'Vencido (en gracia)', archivado: 'Borrado' };
   const cmd = `node subir.mjs --evento ${ev.slug} --carpeta "RUTA\\A\\TU\\CARPETA"`;
 
   return (
@@ -140,6 +150,50 @@ export default async function EventAdmin({ params }: { params: Promise<{ id: str
         </aside>
 
         <div style={{ display: 'grid', gap: 18, alignContent: 'start' }}>
+
+          <section className="pn-card">
+            <div className="row" style={{ justifyContent: 'space-between' }}>
+              <h2 style={{ margin: 0 }}>Álbum online</h2>
+              <span className={`pn-tag alb-${st.estado}`}>{ESTADO[st.estado]}</span>
+            </div>
+            <p style={{ fontSize: 14, marginTop: 10 }}>
+              {st.estado === 'archivado'
+                ? `Las fotos se borraron el ${fechaAR(ev.archived_at!)}.`
+                : st.estado === 'vencido'
+                  ? `Venció el ${fechaLarga(st.vence)}. Las fotos se borran el ${fechaLarga(st.borra)} (en ${st.diasBorrado} días).`
+                  : `Vence el ${fechaLarga(st.vence)} (en ${st.dias} días). Si no renueva, se borra el ${fechaLarga(st.borra)}.`}
+            </p>
+            {st.estado !== 'archivado' && (
+              <div className="row" style={{ marginTop: 10 }}>
+                {[1, 12].map((m) => (
+                  <form key={m} action={extendEvent}>
+                    <input type="hidden" name="id" value={ev.id} />
+                    <input type="hidden" name="months" value={m} />
+                    <button className="btn ghost">Extender {m === 1 ? '1 mes' : '1 año'}</button>
+                  </form>
+                ))}
+                <form action={extendEvent} className="row">
+                  <input type="hidden" name="id" value={ev.id} />
+                  <input type="date" name="fecha" required className="pn-date" />
+                  <button className="btn ghost">Fijar fecha</button>
+                </form>
+              </div>
+            )}
+            {!!pagos?.length && (
+              <div className="alb-pagos">
+                {pagos.map((p) => (
+                  <div key={p.id}>
+                    {fechaAR(p.created_at)} · {p.plan === 'manual' ? `Extensión manual ${p.months} ${p.months === 1 ? 'mes' : 'meses'}` : `Mercado Pago ${p.plan === 'anio' ? '1 año' : '1 mes'} · ${pesos(p.amount)}`}
+                  </div>
+                ))}
+              </div>
+            )}
+            {!ev.client_email && (
+              <p style={{ fontSize: 12, color: 'var(--muted)', marginTop: 10 }}>
+                Cargá el mail del cliente en Opciones para que le lleguen los avisos (si no, te llegan solo a vos).
+              </p>
+            )}
+          </section>
 
           <section className="pn-card">
             <h2>Subir fotos</h2>

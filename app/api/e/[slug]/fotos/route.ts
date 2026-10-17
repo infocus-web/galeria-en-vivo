@@ -1,5 +1,6 @@
 import { NextResponse } from 'next/server';
 import { getEventBySlug, getPhotos, toClient } from '@/lib/server';
+import { albumStatus } from '@/lib/album';
 
 export const dynamic = 'force-dynamic';
 
@@ -10,7 +11,7 @@ export async function GET(req: Request, { params }: { params: Promise<{ slug: st
   const after = new URL(req.url).searchParams.get('after') || undefined;
 
   const ev = await getEventBySlug(slug);
-  if (!ev || !ev.active) return NextResponse.json({ error: 'no disponible' }, { status: 404 });
+  if (!ev || !ev.active || ['vencido', 'archivado'].includes(albumStatus(ev).estado)) return NextResponse.json({ error: 'no disponible' }, { status: 404 });
 
   const [nuevas, recientes] = await Promise.all([
     getPhotos(ev.id, { after, limit: 200 }),

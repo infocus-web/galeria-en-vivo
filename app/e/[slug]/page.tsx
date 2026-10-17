@@ -1,6 +1,7 @@
 import type { Metadata } from 'next';
 import { getEventBySlug, getPhotos, publicUrl, toClient, type PhotoRow } from '@/lib/server';
 import Gallery from './Gallery';
+import { albumStatus } from '@/lib/album';
 
 export const dynamic = 'force-dynamic';
 
@@ -44,6 +45,21 @@ export default async function EventPage({ params }: Props) {
         <div className="g-empty" style={{ paddingTop: '30vh' }}>
           Esta galería no está disponible.
         </div>
+      </main>
+    );
+  }
+
+  const st = albumStatus(ev);
+  if (st.estado === 'vencido' || st.estado === 'archivado') {
+    return (
+      <main className="g-wrap g-fin" data-theme={ev.theme}>
+        {ev.cover_path ? (
+          <img className="g-fin-cover" src={publicUrl(ev.cover_path)} alt={ev.name} />
+        ) : (
+          <h1 className="g-fin-title">{ev.name}</h1>
+        )}
+        <p className="g-fin-msg">Este álbum online finalizó.</p>
+        <p className="g-fin-sub">Gracias por acompañarnos.</p>
       </main>
     );
   }
