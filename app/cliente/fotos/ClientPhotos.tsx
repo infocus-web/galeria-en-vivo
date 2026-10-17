@@ -154,6 +154,12 @@ export default function ClientPhotos({
             <figcaption>
               {p.toPrint && (
                 <div className="cli-opts">
+                  <div className="cli-opts-head">
+                    <span>🖨 En tu pedido</span>
+                    <button className="cli-quitar" onClick={() => togglePrint(p)}>
+                      ✕ Quitar
+                    </button>
+                  </div>
                   <select value={p.size} onChange={(e) => opciones(p, e.target.value, p.qty)} aria-label="Tamaño">
                     {sizes.map((s) => (
                       <option key={s} value={s}>
@@ -172,9 +178,11 @@ export default function ClientPhotos({
                   </div>
                 </div>
               )}
-              <button className={`cli-b wide${p.toPrint ? ' on' : ''}`} onClick={() => togglePrint(p)}>
-                {p.toPrint ? '✓ Para imprimir' : 'Imprimir'}
-              </button>
+              {!p.toPrint && (
+                <button className="cli-b print" onClick={() => togglePrint(p)} title="Agregar al pedido de impresión">
+                  🖨 Imprimir
+                </button>
+              )}
               <button className="cli-b" onClick={() => toggleHidden(p)}>
                 {p.hidden ? 'Mostrar' : 'Ocultar'}
               </button>
@@ -200,8 +208,8 @@ export default function ClientPhotos({
             if (!p) return null;
             return (
               <>
-                <button className={`lb-btn${p.toPrint ? ' main' : ''}`} onClick={() => togglePrint(p)}>
-                  {p.toPrint ? '✓ Para imprimir' : 'Imprimir'}
+                <button className="lb-btn" onClick={() => togglePrint(p)}>
+                  {p.toPrint ? '✕ Quitar de imprimir' : '🖨 Imprimir'}
                 </button>
                 <button className="lb-btn" onClick={() => toggleHidden(p)}>
                   {p.hidden ? 'Mostrar' : 'Ocultar'}

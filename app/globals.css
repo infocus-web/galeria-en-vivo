@@ -362,7 +362,7 @@ a { color: inherit; }
   position: absolute; top: 8px; left: 8px; font-size: 11px; font-weight: 600; letter-spacing: .06em;
   background: rgba(0,0,0,.65); color: #fff; padding: 3px 8px; border-radius: 999px;
 }
-.cli-ph figcaption { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+.cli-ph figcaption { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 6px; }
 .cli-b.wide { grid-column: 1 / -1; }
 .cli-b.on { background: var(--accent); color: #fff; border-color: var(--accent); }
 .cli-badge.pr { left: auto; right: 8px; background: var(--accent); }
@@ -434,3 +434,17 @@ a { color: inherit; }
 .pedido-o summary span { color: var(--muted); }
 .pedido-o summary .pn-tag { margin-left: auto; }
 .pedido-o .pedido-it { background: var(--bg-2); }
+
+/* Imprimir: un tercio del ancho; cuando está marcada se reemplaza por el recuadro del pedido */
+.cli-b.print { font-size: 12px; padding: 9px 4px; }
+.cli-ph:has(.cli-opts) figcaption { grid-template-columns: 1fr 1fr; }
+.cli-opts { grid-column: 1 / -1; display: grid; grid-template-columns: 1fr auto; gap: 6px;
+  padding: 8px; border-radius: 10px; background: var(--bg-2); border: 1.5px solid var(--accent); }
+.cli-opts-head { grid-column: 1 / -1; display: flex; align-items: center; justify-content: space-between; font-size: 13px; font-weight: 600; color: var(--accent); }
+.cli-quitar {
+  font-size: 13px; font-weight: 600; color: #b03a2e; background: #fff;
+  border: 1px solid rgba(176,58,46,.35); border-radius: 999px; padding: 5px 12px;
+  transition: background .2s, transform .15s;
+}
+.cli-quitar:hover { background: #fdecea; }
+.cli-quitar:active { transform: scale(.95); }
