@@ -372,7 +372,9 @@ export function Lightbox({
   extra?: (p: ClientPhoto) => React.ReactNode;
 }) {
   const p = photos[index];
-  const [loaded, setLoaded] = useState(false);
+  // id de la foto cuya versión HD ya terminó de cargar (así no se pisa al cambiar rápido de foto)
+  const [loadedId, setLoadedId] = useState<string | null>(null);
+  const loaded = loadedId === p?.id;
   const [toast, setToast] = useState<string | null>(null);
   const [sharing, setSharing] = useState(false);
   const track = useRef<HTMLDivElement>(null);
@@ -412,8 +414,7 @@ export function Lightbox({
 
   // Precarga la anterior y la siguiente
   useEffect(() => {
-    setLoaded(false);
-    [photos[index - 1], photos[index + 1]].forEach((n) => {
+    [photos[index + 1], photos[index - 1], photos[index + 2]].forEach((n) => {
       if (n) new Image().src = n.web;
     });
   }, [index, photos]);
@@ -678,10 +679,17 @@ export function Lightbox({
             src={p.web}
             alt=""
             draggable={false}
-            onLoad={() => setLoaded(true)}
+            fetchPriority="high"
+            decoding="async"
+            ref={(el) => {
+              // si ya estaba en caché, el evento load puede haber pasado antes
+              if (el?.complete && el.naturalWidth) setLoadedId(p.id);
+            }}
+            onLoad={() => setLoadedId(p.id)}
           />
           </div>
         </div>
+        {!loaded && <span className="lb-loading" aria-label="Cargando en HD" />}
         {!zoomed && index > 0 && (
           <button className="lb-nav lb-prev" onClick={() => go(-1)} aria-label="Anterior">
             <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6">
