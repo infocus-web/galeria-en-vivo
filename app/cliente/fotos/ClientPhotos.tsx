@@ -75,7 +75,7 @@ export default function ClientPhotos({
     const r = await sendPrintOrder();
     setSending(false);
     setReviewing(false);
-    setSentMsg(r.ok ? `¡Listo! El pedido #${r.number} le llegó al fotógrafo. Lo ves abajo en «Pedidos enviados».` : r.error);
+    setSentMsg(r.ok ? `¡Listo! El pedido #${r.number} llegó al laboratorio. Lo ves abajo en «Pedidos enviados».` : r.error);
     if (r.ok) setFiltro('todas');
   };
 
@@ -104,7 +104,7 @@ export default function ClientPhotos({
     ['todas', 'Todas'],
     ['visibles', 'Visibles'],
     ['ocultas', 'Ocultas'],
-    ['imprimir', `Para imprimir${nPrint ? ` (${nPrint})` : ''}`],
+    ['imprimir', `Seleccionadas${nPrint ? ` (${nPrint})` : ''}`],
   ];
 
   return (
@@ -131,7 +131,7 @@ export default function ClientPhotos({
               </button>
             )}
             <button className="cli-b on" onClick={() => setReviewing(true)} disabled={sending}>
-              Enviar pedido al fotógrafo
+              Enviar al laboratorio
             </button>
           </div>
         </div>
@@ -149,55 +149,20 @@ export default function ClientPhotos({
             >
               <img src={p.thumb} alt="" loading="lazy" />
               {p.hidden && <span className="cli-badge">Oculta</span>}
-              {p.toPrint && <span className="cli-badge pr">Imprimir</span>}
-            </button>
-            <figcaption>
               {p.toPrint && (
-                <div className="cli-opts">
-                  <div className="cli-opts-head">
-                    <span>🖨 En tu pedido</span>
-                    <button className="cli-quitar" onClick={() => togglePrint(p)}>
-                      ✕ Quitar
-                    </button>
-                  </div>
-                  <select value={p.size} onChange={(e) => opciones(p, e.target.value, p.qty)} aria-label="Tamaño">
-                    {sizes.map((s) => (
-                      <option key={s} value={s}>
-                        {s} cm
-                      </option>
-                    ))}
-                  </select>
-                  <div className="cli-qty">
-                    <button onClick={() => opciones(p, p.size, Math.max(1, p.qty - 1))} aria-label="Menos">
-                      −
-                    </button>
-                    <span>{p.qty}</span>
-                    <button onClick={() => opciones(p, p.size, Math.min(99, p.qty + 1))} aria-label="Más">
-                      +
-                    </button>
-                  </div>
-                </div>
+                <span className="cli-badge pr">
+                  ✓ {p.size} × {p.qty}
+                </span>
               )}
-              {!p.toPrint && (
-                <button className="cli-b print" onClick={() => togglePrint(p)} title="Agregar al pedido de impresión">
-                  🖨 Imprimir
-                </button>
-              )}
-              <button className="cli-b" onClick={() => toggleHidden(p)}>
-                {p.hidden ? 'Mostrar' : 'Ocultar'}
-              </button>
-              <button className="cli-b danger" onClick={() => borrar(p)}>
-                Borrar
-              </button>
-            </figcaption>
+            </button>
           </figure>
         ))}
       </div>
 
-      {open !== null && shown[open] && (
+      {open !== null && shown[Math.min(open, shown.length - 1)] && (
         <Lightbox
           photos={shown}
-          index={open}
+          index={Math.min(open, shown.length - 1)}
           setIndex={setOpen}
           onClose={closeViewer}
           allowDownload={false}
@@ -207,14 +172,41 @@ export default function ClientPhotos({
             const p = list.find((x) => x.id === cp.id);
             if (!p) return null;
             return (
-              <>
-                <button className="lb-btn" onClick={() => togglePrint(p)}>
-                  {p.toPrint ? '✕ Quitar de imprimir' : '🖨 Imprimir'}
-                </button>
-                <button className="lb-btn" onClick={() => toggleHidden(p)}>
-                  {p.hidden ? 'Mostrar' : 'Ocultar'}
-                </button>
-              </>
+              <div className="lb-cli">
+                <div className="lb-cli-print">
+                  <button className={`lb-sel${p.toPrint ? ' quitar' : ''}`} onClick={() => togglePrint(p)}>
+                    {p.toPrint ? '✕ Quitar selección' : 'Seleccionar para imprimir'}
+                  </button>
+                  {p.toPrint && (
+                    <>
+                      <select value={p.size} onChange={(e) => opciones(p, e.target.value, p.qty)} aria-label="Tamaño">
+                        {sizes.map((s) => (
+                          <option key={s} value={s}>
+                            {s} cm
+                          </option>
+                        ))}
+                      </select>
+                      <div className="lb-qty">
+                        <button onClick={() => opciones(p, p.size, Math.max(1, p.qty - 1))} aria-label="Menos">
+                          −
+                        </button>
+                        <span>{p.qty}</span>
+                        <button onClick={() => opciones(p, p.size, Math.min(99, p.qty + 1))} aria-label="Más">
+                          +
+                        </button>
+                      </div>
+                    </>
+                  )}
+                </div>
+                <div className="lb-cli-more">
+                  <button className="lb-mini" onClick={() => toggleHidden(p)}>
+                    {p.hidden ? 'Mostrar en la galería' : 'Ocultar de la galería'}
+                  </button>
+                  <button className="lb-mini danger" onClick={() => borrar(p)}>
+                    Borrar
+                  </button>
+                </div>
+              </div>
             );
           }}
         />
@@ -222,7 +214,7 @@ export default function ClientPhotos({
       {reviewing && (
         <div className="cli-modal" role="dialog" aria-modal="true" onClick={() => !sending && setReviewing(false)}>
           <div className="cli-modal-box" onClick={(e) => e.stopPropagation()}>
-            <h3>Revisá tu pedido</h3>
+            <h3>Vista previa del pedido</h3>
             <p className="cli-modal-sum">
               <b>{elegidas.length}</b> {elegidas.length === 1 ? 'foto' : 'fotos'} · <b>{nCopias}</b>{' '}
               {nCopias === 1 ? 'copia' : 'copias'}
@@ -241,6 +233,9 @@ export default function ClientPhotos({
                   <span className="n">{p.name}</span>
                   <span>{p.size} cm</span>
                   <span className="q">× {p.qty}</span>
+                  <button className="cli-modal-x" onClick={() => togglePrint(p)} aria-label={`Quitar ${p.name}`}>
+                    ✕
+                  </button>
                 </div>
               ))}
             </div>

@@ -59,10 +59,9 @@ export default async function ClienteFotos() {
         </div>
       </div>
       <p className="cli-help">
-        Tocá una foto para verla grande y hacer zoom. Marcá <b>Imprimir</b> en las que quieras en papel.
-        <br />
-        Tocá <b>Ocultar</b> para que una foto deje de verse en la galería (podés volver a mostrarla cuando quieras).
-        <b> Borrar</b> la elimina para siempre.
+        Tocá una foto para verla grande. Ahí podés <b>seleccionarla para imprimir</b> (con tamaño y cantidad),
+        ocultarla de la galería o borrarla. Cuando termines, tocá <b>Enviar al laboratorio</b>: vas a ver una vista previa
+        antes de confirmar.
       </p>
       <ClientPhotos photos={photos} eventName={ev.name} sizes={printSizesOf(ev)} />
 
