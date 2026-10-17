@@ -474,7 +474,8 @@ a { color: inherit; }
 .cli-modal-x { width: 28px; height: 28px; border-radius: 50%; color: #b03a2e; background: #fdecea; font-size: 12px; }
 
 /* ── Vigencia del álbum ── */
-.alb { border: 1px solid var(--line); border-radius: 14px; padding: 16px 18px; margin: 0 0 18px; display: grid; gap: 10px; background: rgba(91,134,189,.05); }
+.cli > .alb { margin: 0 auto 22px; }
+.alb { border: 1px solid var(--line); border-radius: 14px; padding: 18px 20px; margin: 0 auto 22px; display: grid; gap: 10px; background: rgba(91,134,189,.05); }
 .alb h3 { margin: 0; font-weight: 500; font-size: 17px; }
 .alb p { margin: 0; font-size: 14px; line-height: 1.5; }
 .alb.activo { padding: 12px 16px; }
@@ -497,3 +498,7 @@ a { color: inherit; }
 .alb-opt h4 { margin: 0; font-size: 15px; font-weight: 600; }
 .alb-tag { justify-self: start; font-size: 11px; letter-spacing: .04em; text-transform: uppercase; padding: 2px 8px; border-radius: 999px; border: 1px solid var(--line); color: var(--muted); }
 .alb-tag.gratis { color: #2e9a5b; border-color: rgba(46,154,91,.4); }
+
+/* Grilla del panel del cliente: todas las miniaturas del mismo tamaño, filas parejas */
+.cli-grid { align-items: start; }
+.cli-grid .cli-img { aspect-ratio: 1 / 1 !important; max-height: none; height: auto; }
