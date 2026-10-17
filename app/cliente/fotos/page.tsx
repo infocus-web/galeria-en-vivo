@@ -83,30 +83,45 @@ export default async function ClienteFotos({
       <p className="err">El pago no se completó. Podés intentarlo de nuevo.</p>
     ) : null;
 
+  const hasta = vencido ? fechaLarga(st.borra) : fechaLarga(st.vence);
   const album = (
     <section className={`alb ${st.estado}`}>
       {vencido ? (
         <>
           <h3>Tu álbum venció el {fechaLarga(st.vence)}</h3>
           <p>
-            Los invitados ya no lo ven. Tus fotos se guardan hasta el <b>{fechaLarga(st.borra)}</b> (quedan{' '}
-            {st.diasBorrado} {st.diasBorrado === 1 ? 'día' : 'días'}). Renovalo y vuelve a estar online al instante, o
-            descargá todas las fotos.
+            Los invitados ya no lo ven, pero <b>tus fotos siguen guardadas hasta el {fechaLarga(st.borra)}</b> (quedan{' '}
+            {st.diasBorrado} {st.diasBorrado === 1 ? 'día' : 'días'}). Elegí una de estas dos opciones:
           </p>
         </>
       ) : (
         <>
-          <h3>
-            {st.dias === 1 ? 'Tu álbum vence mañana' : `Tu álbum está online ${st.dias} días más`}
-          </h3>
+          <h3>{st.dias === 1 ? 'Tu álbum vence mañana' : `Tu álbum está online ${st.dias} días más`}</h3>
           <p>
-            Vence el <b>{fechaLarga(st.vence)}</b>. Podés extenderlo por {mes} al mes o {anio} al año, o descargar todas las
-            fotos antes de esa fecha.
+            Vence el <b>{fechaLarga(st.vence)}</b>. Antes de esa fecha podés elegir:
           </p>
         </>
       )}
-      <Renovar mes={mes} anio={anio} />
-      <DescargarTodo total={photos.length} slug={ev.slug} />
+      <div className="alb-opts">
+        <div className="alb-opt">
+          <span className="alb-tag gratis">Sin costo</span>
+          <h4>Descargar todas tus fotos en HD</h4>
+          <p>
+            Si no querés pagar nada, bajá todas las fotos en alta definición y guardalas en tu computadora o celular.
+            Hacelo antes del <b>{hasta}</b>.
+          </p>
+          <DescargarTodo total={photos.length} slug={ev.slug} />
+        </div>
+        <div className="alb-opt">
+          <span className="alb-tag">Opcional</span>
+          <h4>Mantener el álbum online</h4>
+          <p>
+            Si querés que los invitados lo sigan viendo con el QR, renovalo por {mes} al mes o {anio} al año.
+            {vencido ? ' Vuelve a estar online al instante.' : ''}
+          </p>
+          <Renovar mes={mes} anio={anio} />
+        </div>
+      </div>
     </section>
   );
 

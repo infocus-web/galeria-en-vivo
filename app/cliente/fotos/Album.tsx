@@ -89,12 +89,12 @@ export function DescargarTodo({ total, slug }: { total: number; slug: string }) 
 
   return (
     <div className="alb-dl">
-      <button className="cli-b" onClick={bajar} disabled={busy}>
-        {busy ? 'Descargando…' : `Descargar todas las fotos (${total})`}
+      <button className="cli-b on" onClick={bajar} disabled={busy}>
+        {busy ? 'Descargando…' : `Descargar mis ${total} fotos en HD`}
       </button>
       <span className="alb-note">
         {msg ??
-          `Calidad web (2048 px).${partes > 1 ? ` Se bajan en ${partes} archivos ZIP.` : ''} Mejor desde una computadora.`}
+          `Gratis · HD 2048 px.${partes > 1 ? ` Se bajan en ${partes} archivos ZIP.` : ''} Mejor desde una computadora.`}
       </span>
     </div>
   );

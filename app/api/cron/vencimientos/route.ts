@@ -39,14 +39,14 @@ export async function GET(req: Request) {
       subject = `Último aviso: tus fotos se borran el ${fechaLarga(st.borra)}`;
       parrafos = [
         `Tu álbum <b>${ev.name}</b> venció y las fotos se van a borrar definitivamente el <b>${fechaLarga(st.borra)}</b>.`,
-        `Todavía podés renovarlo (${precios}) o descargar todas tus fotos desde tu panel.`,
+        `Si no querés pagar, entrá a tu panel y <b>descargá gratis todas tus fotos en HD</b> antes de esa fecha. Si preferís que siga online, podés renovarlo (${precios}).`,
       ];
     } else if (st.dias <= 0 && !sent.has('vencido')) {
       key = 'vencido';
       subject = `Tu álbum «${ev.name}» venció`;
       parrafos = [
         `La galería online de <b>${ev.name}</b> ya no está visible para los invitados.`,
-        `Tus fotos se guardan hasta el <b>${fechaLarga(st.borra)}</b>. Hasta esa fecha podés renovar el álbum (${precios}) y vuelve a estar online al instante, o descargar todas las fotos.`,
+        `Tus fotos se guardan hasta el <b>${fechaLarga(st.borra)}</b>. Hasta esa fecha podés <b>descargarlas gratis en HD</b> desde tu panel, sin pagar nada. Si preferís que vuelva a estar online, podés renovarlo (${precios}).`,
       ];
     } else {
       for (const d of [1, 7, 15]) {
@@ -55,7 +55,7 @@ export async function GET(req: Request) {
           subject = d === 1 ? `Tu álbum «${ev.name}» vence mañana` : `Tu álbum «${ev.name}» vence en ${d} días`;
           parrafos = [
             `La galería online de <b>${ev.name}</b> vence el <b>${fechaLarga(st.vence)}</b>.`,
-            `Si querés que siga online podés renovarla por ${precios}. Si no, antes de esa fecha descargá todas tus fotos desde tu panel.`,
+            `Si no querés pagar nada, entrá a tu panel y <b>descargá gratis todas tus fotos en HD</b> antes de esa fecha. Si querés que siga online para los invitados, podés renovarla por ${precios}.`,
           ];
           break;
         }

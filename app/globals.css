@@ -492,3 +492,8 @@ a { color: inherit; }
 .g-fin-title { font-weight: 300; font-size: 32px; margin: 0; }
 .g-fin-msg { font-size: 18px; margin: 8px 0 0; color: var(--accent); }
 .g-fin-sub { font-size: 14px; margin: 0; color: var(--muted); }
+.alb-opts { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 12px; }
+.alb-opt { border: 1px solid var(--line); border-radius: 12px; padding: 14px; display: grid; gap: 8px; align-content: start; background: rgba(127,127,127,.06); }
+.alb-opt h4 { margin: 0; font-size: 15px; font-weight: 600; }
+.alb-tag { justify-self: start; font-size: 11px; letter-spacing: .04em; text-transform: uppercase; padding: 2px 8px; border-radius: 999px; border: 1px solid var(--line); color: var(--muted); }
+.alb-tag.gratis { color: #2e9a5b; border-color: rgba(46,154,91,.4); }

@@ -124,7 +124,7 @@ export async function mailCliente(ev: EventRow, subject: string, parrafos: strin
     `<h2 style="font-weight:400">${ev.name}</h2>` +
     parrafos.map((p) => `<p>${p}</p>`).join('') +
     `<p style="margin:22px 0"><a href="${link}" style="background:#4a8fb8;color:#fff;padding:12px 20px;border-radius:999px;text-decoration:none">Entrar a mi galería</a></p>` +
-    `<p style="color:#888;font-size:13px">Entrá con tu usuario y clave. Desde ahí podés renovar o descargar todas tus fotos.</p></div>`;
+    `<p style="color:#888;font-size:13px">Entrá con tu usuario y clave. Desde ahí podés descargar gratis todas tus fotos en HD o renovar el álbum.</p></div>`;
   try {
     await m.emails.send({
       from: FROM(),
