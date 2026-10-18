@@ -646,3 +646,15 @@ a { color: inherit; }
 .cp-foto span { position: absolute; right: 8px; bottom: 8px; width: 32px; height: 32px; border-radius: 50%; display: grid; place-items: center; background: rgba(14,13,12,.6); color: #fff; backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px); }
 .cp-detalle { max-width: 520px; margin: 28px auto 0; display: grid; gap: 10px; }
 @media (prefers-reduced-motion: reduce) { .cp-caja { animation: none; } }
+
+/* Cambiar clave (panel del cliente) */
+.cc { position: relative; }
+.cc-pop {
+  position: absolute; right: 0; top: calc(100% + 8px); z-index: 40; width: min(320px, calc(100vw - 32px));
+  padding: 18px; border-radius: 16px; background: var(--bg-2); border: 1px solid var(--line);
+  box-shadow: 0 18px 50px rgba(0,0,0,.28); transform-origin: top right;
+  animation: ccEntra .18s var(--ease);
+}
+@keyframes ccEntra { from { opacity: 0; transform: scale(.96); } }
+.cc-ok { display: grid; gap: 12px; font-size: 14px; line-height: 1.5; }
+@media (prefers-reduced-motion: reduce) { .cc-pop { animation: none; } }

@@ -3,6 +3,7 @@ import { getClientEvent } from '@/lib/client';
 import { fechaAR, getPhotos, getPrintOrders, printSizesOf, publicUrl, siteUrl, sizeSummary, type PhotoRow } from '@/lib/server';
 import { clientLogout } from '../actions';
 import ClientPhotos from './ClientPhotos';
+import CambiarClave from './CambiarClave';
 import { DescargarTodo, Renovar } from './Album';
 import { albumStatus, applyMpPayment, fechaLarga, pesos } from '@/lib/album';
 
@@ -139,6 +140,7 @@ export default async function ClienteFotos({
           <a className="btn ghost" href={`${siteUrl()}/e/${ev.slug}`} target="_blank" rel="noreferrer">
             Ver galería ↗
           </a>
+          <CambiarClave />
           <form action={clientLogout}>
             <button className="btn ghost">Salir</button>
           </form>
