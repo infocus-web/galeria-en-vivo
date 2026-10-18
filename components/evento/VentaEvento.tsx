@@ -1,0 +1,178 @@
+'use client';
+
+import { useActionState, useState } from 'react';
+import { guardarVenta } from '@/app/admin/actions';
+import type { Precio } from '@/lib/server';
+
+type Modo = 'ver' | 'libre' | 'venta';
+
+const MODOS: { id: Modo; titulo: string; texto: string }[] = [
+  { id: 'libre', titulo: 'Descarga libre', texto: 'Los invitados bajan las fotos gratis.' },
+  { id: 'venta', titulo: 'Venta', texto: 'Ven las fotos con marca de agua y las compran.' },
+  { id: 'ver', titulo: 'Solo ver', texto: 'Miran la galería, sin descargar.' },
+];
+
+// Precios de partida para no arrancar de cero (el fotógrafo los cambia)
+const SUGERIDO = { foto: 2500, paquetes: [{ cantidad: 5, precio: 10000 }, { cantidad: 10, precio: 17000 }], todas: 35000 };
+
+export default function VentaEvento({
+  eventId,
+  modo: modoInicial,
+  precios,
+  tamanos,
+  conFotos,
+}: {
+  eventId: string;
+  modo: Modo;
+  precios: Precio[];
+  tamanos: string[];
+  conFotos: boolean;
+}) {
+  const [estado, accion, pending] = useActionState(guardarVenta.bind(null, eventId), null);
+  const [modo, setModo] = useState<Modo>(modoInicial);
+  const nuevo = precios.length === 0;
+  const pFoto = precios.find((p) => p.tipo === 'foto')?.precio ?? (nuevo ? SUGERIDO.foto : 0);
+  const [foto, setFoto] = useState(pFoto ? String(pFoto) : '');
+  const [paquetes, setPaquetes] = useState(() => {
+    const ps = precios.filter((p) => p.tipo === 'paquete').map((p) => ({ cantidad: String(p.cantidad), precio: String(p.precio) }));
+    if (ps.length) return ps;
+    return nuevo ? SUGERIDO.paquetes.map((p) => ({ cantidad: String(p.cantidad), precio: String(p.precio) })) : [];
+  });
+  const pTodas = precios.find((p) => p.tipo === 'todas')?.precio ?? (nuevo ? SUGERIDO.todas : 0);
+  const [todas, setTodas] = useState(pTodas ? String(pTodas) : '');
+
+  const ventaBloqueada = conFotos && modoInicial !== 'venta';
+  const fotoN = parseInt(foto, 10) || 0;
+
+  return (
+    <form action={accion} className="f vt">
+      <div className="vt-modos" role="radiogroup" aria-label="Modo del evento">
+        {MODOS.map((m) => {
+          const bloq = m.id === 'venta' && ventaBloqueada;
+          return (
+            <label key={m.id} className={`vt-modo${modo === m.id ? ' on' : ''}${bloq ? ' bloq' : ''}`}>
+              <input type="radio" name="modo" value={m.id} checked={modo === m.id} disabled={bloq} onChange={() => setModo(m.id)} />
+              <b>{m.titulo}</b>
+              <span>{bloq ? 'Para vender, creá un evento nuevo antes de subir fotos.' : m.texto}</span>
+            </label>
+          );
+        })}
+      </div>
+
+      {modo === 'venta' && (
+        <div className="vt-precios">
+          <div className="vt-fila">
+            <div>
+              <b>Foto digital</b>
+              <span>Cada foto en alta, se descarga al pagar</span>
+            </div>
+            <PrecioInput name="precio_foto" value={foto} onChange={setFoto} />
+          </div>
+
+          <div className="vt-grupo">
+            <div className="vt-grupo-cab">
+              <div>
+                <b>Paquetes</b>
+                <span>Elegís cuántas fotos y el precio. El invitado arma el suyo.</span>
+              </div>
+              <button type="button" className="btn ghost vt-chico" onClick={() => setPaquetes((p) => [...p, { cantidad: '', precio: '' }])}>
+                Agregar paquete
+              </button>
+            </div>
+            {paquetes.map((p, i) => {
+              const c = parseInt(p.cantidad, 10) || 0;
+              const pr = parseInt(p.precio, 10) || 0;
+              const ahorro = fotoN && c && pr ? Math.round((1 - pr / (fotoN * c)) * 100) : 0;
+              return (
+                <div className="vt-fila vt-paquete" key={i}>
+                  <label className="vt-cant">
+                    <input
+                      type="number"
+                      name="paquete_cant"
+                      min={2}
+                      max={500}
+                      value={p.cantidad}
+                      onChange={(e) => setPaquetes((ps) => ps.map((x, k) => (k === i ? { ...x, cantidad: e.target.value } : x)))}
+                      aria-label="Cantidad de fotos del paquete"
+                    />
+                    <span>fotos</span>
+                  </label>
+                  {ahorro > 0 && <span className="vt-ahorro">{ahorro}% menos que sueltas</span>}
+                  <PrecioInput
+                    name="paquete_precio"
+                    value={p.precio}
+                    onChange={(v) => setPaquetes((ps) => ps.map((x, k) => (k === i ? { ...x, precio: v } : x)))}
+                  />
+                  <button type="button" className="vt-quitar" onClick={() => setPaquetes((ps) => ps.filter((_, k) => k !== i))} aria-label="Quitar paquete">
+                    ✕
+                  </button>
+                </div>
+              );
+            })}
+          </div>
+
+          <div className="vt-fila">
+            <div>
+              <b>Todas las fotos</b>
+              <span>Todo el evento por un precio fijo</span>
+            </div>
+            <PrecioInput name="precio_todas" value={todas} onChange={setTodas} />
+          </div>
+
+          <div className="vt-grupo">
+            <div className="vt-grupo-cab">
+              <div>
+                <b>Copias impresas</b>
+                <span>Precio por copia. Las imprimís y entregás vos. Dejá vacío lo que no ofrecés.</span>
+              </div>
+            </div>
+            <div className="vt-copias">
+              {tamanos.map((t) => {
+                const pr = precios.find((p) => p.tipo === 'copia' && p.tamano === t)?.precio;
+                return (
+                  <label key={t} className="vt-copia">
+                    <span>{t} cm</span>
+                    <PrecioInput name={`copia_${t}`} defaultValue={pr ? String(pr) : ''} />
+                  </label>
+                );
+              })}
+            </div>
+          </div>
+
+          <p className="vt-nota">
+            Cobrás por Mercado Pago, directo en tu cuenta. Los invitados ven las fotos con marca de agua y, al pagar, las descargan en
+            alta. {nuevo && 'Te dejamos precios de ejemplo: cambialos por los tuyos.'}
+          </p>
+        </div>
+      )}
+
+      <div className="row">
+        <button className="btn" disabled={pending}>
+          {pending ? 'Guardando…' : 'Guardar'}
+        </button>
+        {estado?.ok && !pending && <span className="es-ok">Guardado</span>}
+        {estado?.error && (
+          <span className="err" role="alert">
+            {estado.error}
+          </span>
+        )}
+      </div>
+    </form>
+  );
+}
+
+function PrecioInput({ name, value, defaultValue, onChange }: { name: string; value?: string; defaultValue?: string; onChange?: (v: string) => void }) {
+  return (
+    <span className="vt-precio">
+      <span aria-hidden>$</span>
+      <input
+        type="text"
+        inputMode="numeric"
+        name={name}
+        placeholder="—"
+        {...(onChange ? { value, onChange: (e: React.ChangeEvent<HTMLInputElement>) => onChange(e.target.value.replace(/\D/g, '')) } : { defaultValue })}
+        aria-label="Precio en pesos"
+      />
+    </span>
+  );
+}

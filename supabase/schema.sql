@@ -105,3 +105,19 @@ create index if not exists gv_events_fotografo_idx on public.gv_events (fotograf
 -- Los eventos anteriores quedaron asignados a Infocus Producciones (de8d8d51-…).
 -- proteger_campos_fotografo(): ahora también deja pasar a la service role
 --   if public.es_admin() or auth.role() = 'service_role' then return new; end if;
+
+-- Etapa 3 (venta de fotos), tanda 1: modo del evento y precios
+alter table public.gv_events add column if not exists modo text not null default 'libre'; -- check (modo in ('ver','libre','venta'))
+create table if not exists public.gv_precios (
+  id uuid primary key default gen_random_uuid(),
+  event_id uuid not null references public.gv_events(id) on delete cascade,
+  tipo text not null check (tipo in ('foto', 'paquete', 'todas', 'copia')),
+  cantidad int check (cantidad is null or cantidad between 2 and 500), -- solo para 'paquete'
+  tamano text,                                                         -- solo para 'copia'
+  precio int not null check (precio >= 0),
+  created_at timestamptz not null default now(),
+  check ((tipo = 'paquete') = (cantidad is not null)),
+  check ((tipo = 'copia') = (tamano is not null))
+);
+create unique index if not exists gv_precios_unico on public.gv_precios (event_id, tipo, coalesce(cantidad, 0), coalesce(tamano, ''));
+alter table public.gv_precios enable row level security;

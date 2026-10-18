@@ -27,7 +27,17 @@ export type EventRow = {
   reminders_sent?: string[];
   archived_at?: string | null;
   fotografo_id?: string | null;
+  /** 'ver' solo mirar · 'libre' descarga libre · 'venta' se compran */
+  modo?: 'ver' | 'libre' | 'venta';
 };
+
+export type Precio = { id: string; tipo: 'foto' | 'paquete' | 'todas' | 'copia'; cantidad: number | null; tamano: string | null; precio: number };
+
+export async function getPrecios(eventId: string) {
+  const { data } = await db().from('gv_precios').select('id,tipo,cantidad,tamano,precio').eq('event_id', eventId);
+  const orden = { foto: 0, paquete: 1, todas: 2, copia: 3 } as const;
+  return ((data ?? []) as Precio[]).sort((a, b) => orden[a.tipo] - orden[b.tipo] || (a.cantidad ?? 0) - (b.cantidad ?? 0));
+}
 
 export type PhotoRow = {
   id: string;
