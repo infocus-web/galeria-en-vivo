@@ -69,7 +69,7 @@ export default function VentaEvento({
             'El dueño de este evento todavía no conectó Mercado Pago: los invitados ven los precios pero no pueden pagar.'
           ) : (
             <>
-              Para cobrar, conectá tu cuenta de Mercado Pago en <a href="/panel/estudio#mercadopago">Mi estudio</a>. Mientras tanto los
+              Para cobrar, conectá tu cuenta de Mercado Pago en <a href="/panel/estudio#mercadopago" target="_blank" rel="noreferrer">Mi estudio ↗</a>. Mientras tanto los
               invitados ven los precios pero no pueden pagar.
             </>
           )}
