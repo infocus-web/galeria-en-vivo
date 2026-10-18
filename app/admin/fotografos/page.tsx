@@ -91,6 +91,9 @@ export default async function Fotografos() {
                 <span className="pn-tag">{f.plan === 'pro' ? 'Pro' : 'Gratis'}</span>
               </div>
               <div className="row ft-acc">
+                <Link className="btn ghost" href={`/admin/fotografos/${f.id}/ver`}>
+                  Ver como fotógrafo
+                </Link>
                 {f.estado !== 'aprobado' && (
                   <Boton id={f.id} campo="estado" valor="aprobado" clase="">
                     {f.estado === 'pendiente' ? 'Aprobar' : 'Reactivar'}
