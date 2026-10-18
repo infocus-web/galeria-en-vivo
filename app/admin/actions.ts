@@ -349,13 +349,28 @@ export async function guardarVenta(eventId: string, _: EstadoVenta, form: FormDa
     if (caro) return { error: `El paquete de ${caro.cantidad} fotos sale igual o más caro que comprarlas sueltas. Bajale el precio.` };
   }
 
+  // Copias impresas: pedido mínimo y cómo se entregan
+  const hayCopias = filas.some((f) => f.tipo === 'copia');
+  const minimo = parseInt(String(form.get('copias_minimo') ?? ''), 10);
+  const retiro = form.get('copias_retiro') === 'on';
+  const lugar = String(form.get('copias_retiro_lugar') ?? '').trim().slice(0, 200);
+  const envio = pesos(form.get('copias_envio'));
+  if (modo === 'venta' && hayCopias && !retiro && !envio)
+    return { error: 'Para vender copias impresas elegí cómo se entregan: retiro gratis, envío a domicilio o las dos.' };
+
   await sb.from('gv_precios').delete().eq('event_id', eventId);
   if (filas.length) {
     const { error } = await sb.from('gv_precios').insert(filas);
     if (error) return { error: 'No se pudieron guardar los precios. Probá de nuevo.' };
   }
   // En venta, nadie descarga gratis; en solo ver, tampoco
-  const patch: Record<string, unknown> = { modo };
+  const patch: Record<string, unknown> = {
+    modo,
+    copias_minimo: Number.isFinite(minimo) && minimo > 1 ? Math.min(minimo, 500) : null,
+    copias_retiro: retiro || !envio,
+    copias_retiro_lugar: lugar || null,
+    copias_envio: envio,
+  };
   if (modo !== 'libre') patch.allow_download = false;
   const { data: act } = await sb.from('gv_events').update(patch).eq('id', eventId).select('allow_download,allow_share,active').single();
   // La galería abierta reemplaza todos los valores con lo que llega: se manda el estado completo

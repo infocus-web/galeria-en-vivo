@@ -1,7 +1,7 @@
 'use server';
 
 import { crearPreferencia, origen, tokenDe } from '@/lib/mp';
-import { comisionDe, cotizar, type Copia } from '@/lib/precios';
+import { comisionDe, cotizar, totalCopias, type Copia } from '@/lib/precios';
 import { db, getEventBySlug, getPrecios } from '@/lib/server';
 import { comisionPct } from '@/lib/ventas';
 
@@ -13,6 +13,9 @@ export type PedidoCompra = {
   nombre: string;
   email: string;
   whatsapp: string;
+  /** Solo si hay copias impresas */
+  entrega?: 'retiro' | 'envio' | null;
+  direccion?: string;
 };
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
@@ -62,7 +65,23 @@ export async function iniciarCompra(p: PedidoCompra): Promise<{ url: string | nu
     return { url: null, error: 'Alguna foto del carrito ya no está disponible. Recargá la página y revisalo.' };
   if (todas && !precios.some((x) => x.tipo === 'todas')) return { url: null, error: 'Este evento no vende todas las fotos juntas.' };
 
-  const c = cotizar(precios, fotosOk.length, copias, todas);
+  // Copias impresas: pedido mínimo y forma de entrega
+  let entrega: 'retiro' | 'envio' | null = null;
+  let direccion: string | null = null;
+  if (copias.length) {
+    const n = totalCopias(copias);
+    if (ev.copias_minimo && n < ev.copias_minimo)
+      return { url: null, error: `El pedido mínimo es de ${ev.copias_minimo} copias impresas: sumá ${ev.copias_minimo - n} más o sacalas del carrito.` };
+    const puedeRetiro = ev.copias_retiro !== false || !ev.copias_envio;
+    entrega = p.entrega === 'envio' && ev.copias_envio ? 'envio' : p.entrega === 'retiro' && puedeRetiro ? 'retiro' : null;
+    if (!entrega) return { url: null, error: 'Elegí cómo recibir las copias impresas.' };
+    if (entrega === 'envio') {
+      direccion = String(p.direccion || '').trim().slice(0, 300);
+      if (direccion.length < 8) return { url: null, error: 'Escribí la dirección de envío completa (calle, número y localidad).' };
+    }
+  }
+
+  const c = cotizar(precios, fotosOk.length, copias, todas, entrega === 'envio' ? ev.copias_envio ?? null : null);
   if (c.total <= 0 || !c.lineas.length) return { url: null, error: 'No se pudo calcular el precio. Recargá la página.' };
 
   const token = await tokenDe(ev.fotografo_id);
@@ -81,6 +100,8 @@ export async function iniciarCompra(p: PedidoCompra): Promise<{ url: string | nu
       todas: c.todas,
       fotos: c.todas ? [] : fotosOk,
       copias,
+      entrega,
+      direccion,
       total: c.total,
       comision,
     })

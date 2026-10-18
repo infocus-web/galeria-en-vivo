@@ -23,6 +23,7 @@ export default function VentaEvento({
   conFotos,
   mpConectado,
   admin,
+  entrega,
 }: {
   eventId: string;
   modo: Modo;
@@ -31,6 +32,8 @@ export default function VentaEvento({
   conFotos: boolean;
   mpConectado: boolean;
   admin: boolean;
+  /** Pedido mínimo de copias y formas de entrega */
+  entrega: { minimo: number | null; retiro: boolean; lugar: string | null; envio: number | null };
 }) {
   const [estado, accion, pending] = useActionState(guardarVenta.bind(null, eventId), null);
   const [modo, setModo] = useState<Modo>(modoInicial);
@@ -44,6 +47,7 @@ export default function VentaEvento({
   });
   const pTodas = precios.find((p) => p.tipo === 'todas')?.precio ?? (nuevo ? SUGERIDO.todas : 0);
   const [todas, setTodas] = useState(pTodas ? String(pTodas) : '');
+  const [retiro, setRetiro] = useState(entrega.retiro);
 
   const ventaBloqueada = conFotos && modoInicial !== 'venta';
   const fotoN = parseInt(foto, 10) || 0;
@@ -153,6 +157,45 @@ export default function VentaEvento({
                   </label>
                 );
               })}
+            </div>
+
+            <div className="vt-entrega">
+              <label className="vt-minimo">
+                <span>
+                  <b>Pedido mínimo</b>
+                  <small>Para que no te pidan una sola copia. Vacío = sin mínimo.</small>
+                </span>
+                <span className="vt-cant">
+                  <input type="number" name="copias_minimo" min={2} max={500} defaultValue={entrega.minimo ?? ''} placeholder="—" aria-label="Mínimo de copias por pedido" />
+                  <span>copias</span>
+                </span>
+              </label>
+
+              <label className="vt-opc">
+                <input type="checkbox" name="copias_retiro" checked={retiro} onChange={(e) => setRetiro(e.target.checked)} />
+                <span>
+                  <b>Retiro gratis</b>
+                  <small>El invitado las busca. Indicá dónde y cuándo.</small>
+                </span>
+              </label>
+              {retiro && (
+                <input
+                  type="text"
+                  name="copias_retiro_lugar"
+                  className="vt-lugar"
+                  defaultValue={entrega.lugar ?? ''}
+                  placeholder="Ej.: en el estudio, Av. Siempreviva 742, de lunes a viernes de 10 a 18"
+                  maxLength={200}
+                />
+              )}
+
+              <div className="vt-fila vt-envio">
+                <div>
+                  <b>Envío a domicilio</b>
+                  <span>Se suma una vez por pedido. Vacío = no hacés envíos.</span>
+                </div>
+                <PrecioInput name="copias_envio" defaultValue={entrega.envio ? String(entrega.envio) : ''} />
+              </div>
             </div>
           </div>
 

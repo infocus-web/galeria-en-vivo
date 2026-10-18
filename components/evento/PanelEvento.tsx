@@ -206,7 +206,11 @@ export default async function PanelEvento({ ev, admin }: { ev: EventRow; admin: 
 
           <section className="pn-card">
             <h2>Venta de fotos</h2>
-            <VentaEvento eventId={ev.id} modo={ev.modo ?? 'libre'} precios={precios} tamanos={printSizesOf(ev)} conFotos={total > 0} mpConectado={mp.conectado} admin={admin} />
+            <VentaEvento eventId={ev.id} modo={ev.modo ?? 'libre'} precios={precios} tamanos={printSizesOf(ev)} conFotos={total > 0}
+              mpConectado={mp.conectado}
+              admin={admin}
+              entrega={{ minimo: ev.copias_minimo ?? null, retiro: ev.copias_retiro ?? true, lugar: ev.copias_retiro_lugar ?? null, envio: ev.copias_envio ?? null }}
+            />
           </section>
 
           <section className="pn-card">

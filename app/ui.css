@@ -550,3 +550,17 @@ html:not([data-modo='noche']) .pn.cli .alb-tag.gratis { color: #1f6538; }
 /* Subida automática: olvidar la carpeta recordada */
 .pn .cv-olvidar { font: inherit; font-size: 13px; color: var(--muted); background: none; border: 0; padding: 8px 4px; cursor: pointer; text-decoration: underline; text-underline-offset: 3px; }
 @media (hover: hover) and (pointer: fine) { .pn .cv-olvidar:hover { color: var(--fg); } }
+
+/* Copias impresas: tamaños sin cortar, mínimo y entrega */
+.vt-copia { font-family: inherit !important; }
+.vt-copia > span:first-child { white-space: nowrap; font-weight: 500; color: var(--fg); }
+.vt-entrega { display: grid; gap: 8px; margin-top: 4px; padding-top: 12px; border-top: 1px solid var(--line); }
+.vt .vt-minimo, .vt .vt-opc { display: flex !important; align-items: center; justify-content: space-between; gap: 12px !important; padding: 10px 12px; border-radius: 12px; background: var(--card); border: 1px solid var(--line); cursor: pointer; }
+.vt .vt-opc { justify-content: flex-start; }
+.vt .vt-opc input { width: 18px; height: 18px; flex: none; accent-color: var(--boton); }
+.vt-minimo > span:first-child, .vt-opc > span { display: grid; gap: 2px; min-width: 0; }
+.vt-minimo b, .vt-opc b { font-size: 14px; font-weight: 600; color: var(--fg); }
+.vt-minimo small, .vt-opc small { font-size: 12.5px; color: var(--muted); }
+.vt .vt-lugar { margin-left: 30px; width: calc(100% - 30px); }
+.vt-grupo .vt-envio { padding: 10px 12px; }
+.pn .vs-entrega { font-size: 13px; color: var(--fg-2); overflow-wrap: anywhere; }

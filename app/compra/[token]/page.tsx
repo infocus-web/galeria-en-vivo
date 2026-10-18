@@ -24,10 +24,10 @@ export default async function Compra({ params, searchParams }: Props) {
 
   const sb = db();
   const [{ data: evData }, { data: f }] = await Promise.all([
-    sb.from('gv_events').select('slug,name,theme,logo_path').eq('id', v.event_id).maybeSingle(),
+    sb.from('gv_events').select('slug,name,theme,logo_path,copias_retiro_lugar').eq('id', v.event_id).maybeSingle(),
     v.fotografo_id ? sb.from('fotografos').select('nombre,whatsapp').eq('id', v.fotografo_id).maybeSingle() : Promise.resolve({ data: null }),
   ]);
-  const ev = evData as Pick<EventRow, 'slug' | 'name' | 'theme' | 'logo_path'> | null;
+  const ev = evData as Pick<EventRow, 'slug' | 'name' | 'theme' | 'logo_path' | 'copias_retiro_lugar'> | null;
   const estudio = (f?.nombre as string) || 'el fotógrafo';
   const wa = ((f?.whatsapp as string | null) || '').replace(/\D/g, '');
   const waLink = wa ? `https://wa.me/${wa.startsWith('54') ? wa : `549${wa.replace(/^0/, '')}`}` : null;
@@ -88,7 +88,13 @@ export default async function Compra({ params, searchParams }: Props) {
             <p className="cp-copias">
               {v.estado_copias === 'entregado'
                 ? `Tus copias impresas ya fueron entregadas.`
-                : `${estudio} está preparando ${copias === 1 ? 'tu copia impresa' : `tus ${copias} copias impresas`} y te va a escribir para coordinar la entrega.`}
+                : `${estudio} está preparando ${copias === 1 ? 'tu copia impresa' : `tus ${copias} copias impresas`}. ${
+                    v.entrega === 'envio'
+                      ? `Te las envía a ${v.direccion}.`
+                      : ev?.copias_retiro_lugar
+                        ? `Las retirás en: ${ev.copias_retiro_lugar}.`
+                        : 'Te va a escribir para coordinar dónde retirarlas.'
+                  }`}
               {waLink && v.estado_copias !== 'entregado' && (
                 <>
                   {' '}
