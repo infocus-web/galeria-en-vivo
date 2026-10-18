@@ -78,7 +78,21 @@ export default function EventSettings({
           </span>
         </label>
       </div>
-      {clave && <p className="clave-aviso">Anotala o copiala ahora: al guardar se guarda cifrada y después no se puede ver.</p>}
+      {clave && (
+        <div className="clave-aviso">
+          <span>
+            Anotala o copiala, y tocá <b>Guardar</b> para activarla. Después queda cifrada y no se puede ver.
+          </span>
+          <span className="row">
+            {/* Envía todo el formulario de Opciones, igual que el Guardar de abajo */}
+            <button className="btn" disabled={pending}>
+              {pending ? 'Guardando…' : 'Guardar'}
+            </button>
+            {state?.ok && !pending && <span className="es-ok">Guardada: ya puede entrar</span>}
+            {state?.error && !pending && <span className="err">{state.error}</span>}
+          </span>
+        </div>
+      )}
       {(ev.client_user || clave) && (
         <div className="acceso-cli">
           <span>
