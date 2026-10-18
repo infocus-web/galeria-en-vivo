@@ -1,20 +1,19 @@
 import Link from 'next/link';
-import { notFound } from 'next/navigation';
 import QRCode from 'qrcode';
 import { countPhotos, db, fechaAR, getPhotos, getPrintOrder, getPrintOrders, printSizesOf, publicUrl, siteUrl, sizeSummary, type EventRow } from '@/lib/server';
-import { deleteEvent, deleteOrder, deletePhoto, extendEvent, setOrderStatus } from '../actions';
+import { deleteEvent, deleteOrder, deletePhoto, extendEvent, setOrderStatus } from '@/app/admin/actions';
 import { albumStatus, fechaLarga, pesos } from '@/lib/album';
 import EventSettings from './EventSettings';
 import CopyButton from './CopyButton';
 import WebUploader from './WebUploader';
 
-export const dynamic = 'force-dynamic';
-
-export default async function EventAdmin({ params }: { params: Promise<{ id: string }> }) {
-  const { id } = await params;
-  const { data } = await db().from('gv_events').select('*').eq('id', id).maybeSingle();
-  if (!data) notFound();
-  const ev = data as EventRow;
+/**
+ * Panel de un evento: lo usan /admin/[id] (admin) y /panel/eventos/[id] (fotógrafo dueño).
+ * El acceso se chequea antes, en la página, y otra vez en cada acción.
+ * Extender el álbum, los pagos y el script de la notebook quedan solo para el admin.
+ */
+export default async function PanelEvento({ ev, admin }: { ev: EventRow; admin: boolean }) {
+  const base = admin ? `/admin/${ev.id}` : `/panel/eventos/${ev.id}`;
 
   const link = `${siteUrl()}/e/${ev.slug}`;
   const [qr, total] = await Promise.all([
@@ -31,7 +30,7 @@ export default async function EventAdmin({ params }: { params: Promise<{ id: str
   }
   const [pedido, pedidos] = await Promise.all([getPrintOrder(ev.id, printSizesOf(ev)), getPrintOrders(ev.id)]);
   const st = albumStatus(ev);
-  const { data: pagos } = await db()
+  const { data: pagos } = !admin ? { data: null } : await db()
     .from('gv_payments')
     .select('*')
     .eq('event_id', ev.id)
@@ -45,7 +44,7 @@ export default async function EventAdmin({ params }: { params: Promise<{ id: str
     <main className="pn" data-theme="oscuro">
       <div className="pn-top">
         <div>
-          <Link href="/admin" style={{ color: 'var(--muted)', fontSize: 13, textDecoration: 'none' }}>
+          <Link href={admin ? '/admin' : '/panel'} style={{ color: 'var(--muted)', fontSize: 13, textDecoration: 'none' }}>
             ← Eventos
           </Link>
           <h1 style={{ marginTop: 6 }}>{ev.name}</h1>
@@ -133,12 +132,13 @@ export default async function EventAdmin({ params }: { params: Promise<{ id: str
               <a className="btn ghost" href={`/api/qr/${ev.slug}`} download={`qr-${ev.slug}.png`}>
                 QR en PNG
               </a>
-              <Link className="btn ghost" href={`/admin/${ev.id}/cartel`}>
+              <Link className="btn ghost" href={`${base}/cartel`}>
                 Cartel A5
               </Link>
             </div>
           </section>
 
+          {admin && (
           <section className="pn-card" style={{ display: 'grid', gap: 10 }}>
             <h2 style={{ margin: 0 }}>Subida automática (notebook)</h2>
             <p style={{ fontSize: 13, color: 'var(--muted)' }}>
@@ -147,6 +147,7 @@ export default async function EventAdmin({ params }: { params: Promise<{ id: str
             <div className="code">{cmd}</div>
             <CopyButton text={cmd} label="Copiar comando" />
           </section>
+          )}
         </aside>
 
         <div style={{ display: 'grid', gap: 18, alignContent: 'start' }}>
@@ -163,7 +164,7 @@ export default async function EventAdmin({ params }: { params: Promise<{ id: str
                   ? `Venció el ${fechaLarga(st.vence)}. Las fotos se borran el ${fechaLarga(st.borra)} (en ${st.diasBorrado} días).`
                   : `Vence el ${fechaLarga(st.vence)} (en ${st.dias} días). Si no renueva, se borra el ${fechaLarga(st.borra)}.`}
             </p>
-            {st.estado !== 'archivado' && (
+            {admin && st.estado !== 'archivado' && (
               <div className="row" style={{ marginTop: 10 }}>
                 {[1, 12].map((m) => (
                   <form key={m} action={extendEvent}>
@@ -204,6 +205,7 @@ export default async function EventAdmin({ params }: { params: Promise<{ id: str
             <h2>Opciones</h2>
             <EventSettings
               ev={ev}
+              admin={admin}
               logoUrl={ev.logo_path ? publicUrl(ev.logo_path) : null}
               coverUrl={ev.cover_path ? publicUrl(ev.cover_path) : null}
             />
@@ -215,7 +217,7 @@ export default async function EventAdmin({ params }: { params: Promise<{ id: str
               {total > photos.length ? ` (mostrando las últimas ${photos.length})` : ''}
             </h2>
             {photos.length === 0 ? (
-              <p style={{ color: 'var(--muted)' }}>Todavía no hay fotos. Arrancá el script de subida.</p>
+              <p style={{ color: 'var(--muted)' }}>Todavía no hay fotos. Subilas desde «Subir fotos».</p>
             ) : (
               <div className="pn-photos">
                 {photos.map((p) => (

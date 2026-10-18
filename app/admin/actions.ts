@@ -4,13 +4,25 @@ import { cookies } from 'next/headers';
 import { redirect } from 'next/navigation';
 import { revalidatePath } from 'next/cache';
 import { ADMIN_COOKIE, adminToken } from '@/lib/auth';
-import { BUCKET, broadcast, db } from '@/lib/server';
+import { BUCKET, broadcast, db, siteUrl } from '@/lib/server';
 import { hashClientPass } from '@/lib/client';
+import { esAdmin, fotografoActual, panelEvento, requireAccesoEvento } from '@/lib/acceso';
 
 /** Cada acción vuelve a chequear la sesión (no alcanza con el middleware). */
 async function requireAdmin() {
-  const c = (await cookies()).get(ADMIN_COOKIE)?.value;
-  if (!process.env.ADMIN_PASSWORD || c !== (await adminToken())) redirect('/admin/login');
+  if (!(await esAdmin())) redirect('/admin/login');
+}
+
+/** Refresca el panel del evento en las dos direcciones (admin y fotógrafo). */
+function revalidarEvento(id: string) {
+  revalidatePath(`/admin/${id}`);
+  revalidatePath(`/panel/eventos/${id}`);
+}
+
+/** Fotógrafo de Infocus (el admin de la plataforma): dueño de los eventos que se crean desde /admin. */
+async function fotografoDelAdmin() {
+  const { data } = await db().from('admins').select('user_id').limit(1).maybeSingle();
+  return (data?.user_id as string | undefined) ?? null;
 }
 
 export async function login(_: unknown, form: FormData) {
@@ -51,7 +63,10 @@ function randomSuffix() {
 }
 
 export async function createEvent(_: unknown, form: FormData) {
-  await requireAdmin();
+  // Desde /admin (contraseña) o un fotógrafo aprobado desde su panel
+  const admin = await esAdmin();
+  const fotografo = admin ? null : await fotografoActual();
+  if (!admin && fotografo?.estado !== 'aprobado') return { error: 'Tu cuenta todavía no está aprobada para crear eventos.' };
   const name = String(form.get('name') || '').trim();
   const subtitle = String(form.get('subtitle') || '').trim() || null;
   if (!name) return { error: 'Poné el nombre del evento.' };
@@ -60,15 +75,21 @@ export async function createEvent(_: unknown, form: FormData) {
   const slug = `${slugify(name) || 'evento'}-${randomSuffix()}`;
   const { data, error } = await db()
     .from('gv_events')
-    .insert({ name, subtitle, slug, theme: String(form.get('theme') || 'oscuro') })
+    .insert({
+      name,
+      subtitle,
+      slug,
+      theme: String(form.get('theme') || 'oscuro'),
+      fotografo_id: fotografo ? fotografo.id : await fotografoDelAdmin(),
+    })
     .select('id')
     .single();
   if (error) return { error: error.message };
-  redirect(`/admin/${data.id}`);
+  redirect(panelEvento(data.id, admin));
 }
 
 export async function updateEvent(id: string, _: unknown, form: FormData) {
-  await requireAdmin();
+  const { admin } = await requireAccesoEvento(id);
   const sb = db();
   const patch: Record<string, unknown> = {
     name: String(form.get('name') || '').trim(),
@@ -83,8 +104,9 @@ export async function updateEvent(id: string, _: unknown, form: FormData) {
   patch.client_email = /^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email) ? email : null;
   const pm = parseInt(String(form.get('price_month') || ''), 10);
   const py = parseInt(String(form.get('price_year') || ''), 10);
-  if (pm > 0) patch.price_month = pm;
-  if (py > 0) patch.price_year = py;
+  // Los precios de renovación los define solo el admin (todavía no está decidido para la plataforma)
+  if (admin && pm > 0) patch.price_month = pm;
+  if (admin && py > 0) patch.price_year = py;
   const clientUser = String(form.get('client_user') || '').trim();
   const clientPass = String(form.get('client_pass') || '');
   patch.client_user = clientUser || null;
@@ -128,25 +150,25 @@ export async function updateEvent(id: string, _: unknown, form: FormData) {
     allowShare: patch.allow_share,
     active: patch.active,
   });
-  revalidatePath(`/admin/${id}`);
+  revalidarEvento(id);
   return { error: null, ok: true };
 }
 
 export async function deletePhoto(form: FormData) {
-  await requireAdmin();
   const id = String(form.get('id'));
   const sb = db();
   const { data } = await sb.from('gv_photos').select('event_id,thumb_path,web_path').eq('id', id).maybeSingle();
   if (!data) return;
+  await requireAccesoEvento(data.event_id);
   await sb.from('gv_photos').delete().eq('id', id);
   await sb.storage.from(BUCKET).remove([data.thumb_path, data.web_path]);
   await broadcast(data.event_id, 'borrada', { id });
-  revalidatePath(`/admin/${data.event_id}`);
+  revalidarEvento(data.event_id);
 }
 
 export async function deleteEvent(form: FormData) {
-  await requireAdmin();
   const id = String(form.get('id'));
+  const { admin } = await requireAccesoEvento(id);
   if (form.get('confirm') !== 'BORRAR') return;
   const sb = db();
   const { data: ev } = await sb.from('gv_events').select('logo_path').eq('id', id).maybeSingle();
@@ -161,22 +183,32 @@ export async function deleteEvent(form: FormData) {
   if (ev?.logo_path) await sb.storage.from(BUCKET).remove([ev.logo_path]);
   await sb.from('gv_events').delete().eq('id', id);
   await broadcast(id, 'evento', { active: false, allowDownload: false, allowShare: false });
-  redirect('/admin');
+  redirect(admin ? '/admin' : '/panel');
+}
+
+/** Evento al que pertenece un pedido, después de chequear el acceso. */
+async function eventoDelPedido(id: string) {
+  const { data } = await db().from('gv_print_orders').select('event_id').eq('id', id).maybeSingle();
+  if (!data) return null;
+  await requireAccesoEvento(data.event_id);
+  return data.event_id as string;
 }
 
 export async function setOrderStatus(form: FormData) {
-  await requireAdmin();
   const id = String(form.get('id'));
+  const eventId = await eventoDelPedido(id);
+  if (!eventId) return;
   const status = form.get('status') === 'impreso' ? 'impreso' : 'pendiente';
-  const { data } = await db().from('gv_print_orders').update({ status }).eq('id', id).select('event_id').maybeSingle();
-  if (data) revalidatePath(`/admin/${data.event_id}`);
+  await db().from('gv_print_orders').update({ status }).eq('id', id);
+  revalidarEvento(eventId);
 }
 
 export async function deleteOrder(form: FormData) {
-  await requireAdmin();
   const id = String(form.get('id'));
-  const { data } = await db().from('gv_print_orders').delete().eq('id', id).select('event_id').maybeSingle();
-  if (data) revalidatePath(`/admin/${data.event_id}`);
+  const eventId = await eventoDelPedido(id);
+  if (!eventId) return;
+  await db().from('gv_print_orders').delete().eq('id', id);
+  revalidarEvento(eventId);
 }
 
 /** Extiende el álbum a mano (pago en efectivo, cortesía, etc.) o fija una fecha de vencimiento. */
@@ -195,5 +227,46 @@ export async function extendEvent(form: FormData) {
     await sb.from('gv_payments').insert({ event_id: id, plan: 'manual', months, amount: 0, status: 'manual', applied: true });
   }
   revalidatePath(`/admin/${id}`);
+  revalidatePath('/admin');
+}
+
+/** Aprobar, suspender o cambiar de plan a un fotógrafo. Con la service role el trigger proteger_campos_fotografo lo deja pasar. */
+export async function cambiarFotografo(form: FormData) {
+  await requireAdmin();
+  const id = String(form.get('id'));
+  const estado = String(form.get('estado') || '');
+  const plan = String(form.get('plan') || '');
+  const patch: Record<string, string> = {};
+  if (['pendiente', 'aprobado', 'suspendido'].includes(estado)) patch.estado = estado;
+  if (['gratis', 'pro'].includes(plan)) patch.plan = plan;
+  if (!Object.keys(patch).length) return;
+
+  const sb = db();
+  const { data: antes } = await sb.from('fotografos').select('estado,email,nombre').eq('id', id).maybeSingle();
+  if (!antes) return;
+  await sb.from('fotografos').update(patch).eq('id', id);
+
+  // Aviso por mail la primera vez que se aprueba la cuenta
+  const key = process.env.RESEND_API_KEY;
+  if (patch.estado === 'aprobado' && antes.estado === 'pendiente' && key) {
+    const panel = `${siteUrl()}/panel`;
+    const nombre = String(antes.nombre).replace(/[<>&"]/g, (c) => `&#${c.charCodeAt(0)};`);
+    try {
+      const { Resend } = await import('resend');
+      await new Resend(key).emails.send({
+        from: process.env.PRINT_FROM_EMAIL || 'Galería en vivo <galeria@halofineartlab.com>',
+        to: [antes.email as string],
+        subject: 'Tu cuenta de Fotos en vivo está aprobada',
+        text: `Hola ${antes.nombre}:\n\nYa podés crear tus eventos y compartir las fotos en vivo con tus invitados.\n\nEntrá a tu panel: ${panel}`,
+        html:
+          `<div style="font:15px Arial;color:#222"><p>Hola ${nombre}:</p>` +
+          `<p>Ya podés crear tus eventos y compartir las fotos en vivo con tus invitados.</p>` +
+          `<p style="margin-top:18px"><a href="${panel}">Entrar a mi panel</a></p></div>`,
+      });
+    } catch {
+      // si el mail falla, la cuenta igual queda aprobada
+    }
+  }
+  revalidatePath('/admin/fotografos');
   revalidatePath('/admin');
 }

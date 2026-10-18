@@ -1,5 +1,6 @@
 import type { Metadata, Viewport } from 'next';
 import './globals.css';
+import './plataforma.css';
 
 export const metadata: Metadata = {
   title: 'Galería en vivo',

@@ -1,15 +1,17 @@
 'use client';
 
 import { useActionState } from 'react';
-import { updateEvent } from '../actions';
+import { updateEvent } from '@/app/admin/actions';
 import type { EventRow } from '@/lib/server';
 
 export default function EventSettings({
   ev,
+  admin,
   logoUrl,
   coverUrl,
 }: {
   ev: EventRow;
+  admin: boolean;
   logoUrl: string | null;
   coverUrl: string | null;
 }) {
@@ -66,6 +68,7 @@ export default function EventSettings({
           Mail del cliente (avisos de vencimiento)
           <input type="email" name="client_email" defaultValue={ev.client_email ?? ''} autoComplete="off" />
         </label>
+        {admin && (
         <div className="cols2">
           <label>
             Renovación por mes ($)
@@ -76,6 +79,7 @@ export default function EventSettings({
             <input type="number" name="price_year" min={1} defaultValue={ev.price_year ?? 45000} />
           </label>
         </div>
+        )}
       </div>
 
       <label>

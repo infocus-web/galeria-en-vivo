@@ -1,23 +1,17 @@
 import Link from 'next/link';
-import { notFound } from 'next/navigation';
 import QRCode from 'qrcode';
-import { db, publicUrl, siteUrl, type EventRow } from '@/lib/server';
+import { publicUrl, siteUrl, type EventRow } from '@/lib/server';
 import PrintButton from './PrintButton';
 
-export const dynamic = 'force-dynamic';
-
-export default async function Cartel({ params }: { params: Promise<{ id: string }> }) {
-  const { id } = await params;
-  const { data } = await db().from('gv_events').select('*').eq('id', id).maybeSingle();
-  if (!data) notFound();
-  const ev = data as EventRow;
+/** Cartel A5 con el QR. Lo usan /admin/[id]/cartel y /panel/eventos/[id]/cartel. */
+export default async function Cartel({ ev, volver }: { ev: EventRow; volver: string }) {
   const link = `${siteUrl()}/e/${ev.slug}`;
   const qr = await QRCode.toString(link, { type: 'svg', margin: 0, errorCorrectionLevel: 'M', color: { dark: '#1a1917', light: '#fbfaf7' } });
 
   return (
     <main className="cartel-page">
       <div className="row no-print" style={{ justifyContent: 'center' }}>
-        <Link className="btn ghost" href={`/admin/${ev.id}`} style={{ color: '#1a1917', borderColor: '#bbb' }}>
+        <Link className="btn ghost" href={volver} style={{ color: '#1a1917', borderColor: '#bbb' }}>
           ← Volver
         </Link>
         <PrintButton />

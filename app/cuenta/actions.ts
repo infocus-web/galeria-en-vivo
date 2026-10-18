@@ -1,0 +1,63 @@
+'use server';
+
+import { headers } from 'next/headers';
+import { redirect } from 'next/navigation';
+import { supabaseSesion } from '@/lib/supabase/server';
+
+export type EstadoCuenta = { error?: string; ok?: string } | null;
+
+// Supabase identifica cada error con un código fijo; los textos en inglés pueden cambiar.
+const MENSAJES: Record<string, string> = {
+  user_already_exists: 'Ya hay una cuenta con ese mail. Probá ingresar.',
+  email_exists: 'Ya hay una cuenta con ese mail. Probá ingresar.',
+  invalid_credentials: 'El mail o la contraseña no coinciden.',
+  email_not_confirmed: 'Todavía no confirmaste tu mail. Revisá tu casilla (y la carpeta de spam).',
+  weak_password: 'La contraseña es muy débil. Usá al menos 8 caracteres.',
+  over_email_send_rate_limit: 'Hubo demasiados intentos seguidos. Esperá unos minutos y probá de nuevo.',
+  over_request_rate_limit: 'Hubo demasiados intentos seguidos. Esperá unos minutos y probá de nuevo.',
+};
+
+const traducir = (e: { code?: string }) => (e.code && MENSAJES[e.code]) || 'Algo salió mal. Probá de nuevo en un momento.';
+const texto = (f: FormData, k: string) => String(f.get(k) ?? '').trim();
+
+async function urlDelSitio() {
+  const h = await headers();
+  const host = h.get('x-forwarded-host') ?? h.get('host');
+  return `${h.get('x-forwarded-proto') ?? 'https'}://${host}`;
+}
+
+export async function registrarse(_: EstadoCuenta, f: FormData): Promise<EstadoCuenta> {
+  const nombre = texto(f, 'nombre');
+  const email = texto(f, 'email').toLowerCase();
+  const whatsapp = texto(f, 'whatsapp');
+  const password = String(f.get('password') ?? '');
+
+  if (!nombre) return { error: 'Poné el nombre de tu estudio.' };
+  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return { error: 'Revisá el mail: no parece válido.' };
+  if (password.length < 8) return { error: 'La contraseña tiene que tener al menos 8 caracteres.' };
+
+  // El trigger crear_fotografo_al_registrarse crea la fila en fotografos (estado pendiente)
+  const { data, error } = await (await supabaseSesion()).auth.signUp({
+    email,
+    password,
+    options: { data: { nombre, whatsapp }, emailRedirectTo: `${await urlDelSitio()}/auth/callback` },
+  });
+  if (error) return { error: traducir(error) };
+  if (data.session) redirect('/panel');
+  return { ok: `Te mandamos un mail a ${email}. Abrilo y tocá el link para confirmar la cuenta.` };
+}
+
+export async function ingresar(_: EstadoCuenta, f: FormData): Promise<EstadoCuenta> {
+  const email = texto(f, 'email').toLowerCase();
+  const password = String(f.get('password') ?? '');
+  if (!email || !password) return { error: 'Completá el mail y la contraseña.' };
+
+  const { error } = await (await supabaseSesion()).auth.signInWithPassword({ email, password });
+  if (error) return { error: traducir(error) };
+  redirect('/panel');
+}
+
+export async function salir() {
+  await (await supabaseSesion()).auth.signOut();
+  redirect('/ingresar');
+}

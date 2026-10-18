@@ -2,31 +2,19 @@ import Link from 'next/link';
 import { db, type EventRow } from '@/lib/server';
 import { logout } from './actions';
 import NewEventForm from './NewEventForm';
-import { albumStatus } from '@/lib/album';
+import ListaEventos from '@/components/evento/ListaEventos';
 
 export const dynamic = 'force-dynamic';
 
 export default async function AdminHome() {
   const sb = db();
-  const { data } = await sb.from('gv_events').select('*').order('created_at', { ascending: false });
+  const [{ data }, { data: fots }, { count: pendientes }] = await Promise.all([
+    sb.from('gv_events').select('*').order('created_at', { ascending: false }),
+    sb.from('fotografos').select('id,nombre'),
+    sb.from('fotografos').select('id', { count: 'exact', head: true }).eq('estado', 'pendiente'),
+  ]);
   const events = (data ?? []) as EventRow[];
-
-  const counts = await Promise.all(
-    events.map(async (e) => {
-      const { count } = await sb.from('gv_photos').select('id', { count: 'exact', head: true }).eq('event_id', e.id);
-      return count ?? 0;
-    })
-  );
-  const prints = await Promise.all(
-    events.map(async (e) => {
-      const { count } = await sb
-        .from('gv_print_orders')
-        .select('id', { count: 'exact', head: true })
-        .eq('event_id', e.id)
-        .eq('status', 'pendiente');
-      return count ?? 0;
-    })
-  );
+  const nombres = new Map((fots ?? []).map((f) => [f.id as string, f.nombre as string]));
 
   return (
     <main className="pn" data-theme="oscuro">
@@ -35,9 +23,15 @@ export default async function AdminHome() {
           <h2 style={{ marginBottom: 6 }}>Panel</h2>
           <h1>Galerías en vivo</h1>
         </div>
-        <form action={logout}>
-          <button className="btn ghost">Salir</button>
-        </form>
+        <div className="row">
+          <Link className="btn ghost" href="/admin/fotografos">
+            Fotógrafos
+            {!!pendientes && <span className="pn-badge">{pendientes}</span>}
+          </Link>
+          <form action={logout}>
+            <button className="btn ghost">Salir</button>
+          </form>
+        </div>
       </div>
 
       <section className="pn-card" style={{ marginBottom: 28 }}>
@@ -49,26 +43,7 @@ export default async function AdminHome() {
       {events.length === 0 ? (
         <p style={{ color: 'var(--muted)' }}>Todavía no creaste ningún evento.</p>
       ) : (
-        <div className="pn-grid">
-          {events.map((e, i) => (
-            <Link key={e.id} href={`/admin/${e.id}`} className="pn-card pn-ev">
-              <b>{e.name}</b>
-              {e.subtitle && <span style={{ color: 'var(--muted)', fontSize: 14 }}>{e.subtitle}</span>}
-              <div className="pn-meta" style={{ marginTop: 8 }}>
-                <span className={`pn-tag${e.active ? ' on' : ''}`}>{e.active ? 'Visible' : 'Oculta'}</span>
-                <span>{counts[i]} fotos</span>
-                {(() => {
-                  const st = albumStatus(e);
-                  if (st.estado === 'archivado') return <span className="pn-tag alb-archivado">Borrado</span>;
-                  if (st.estado === 'vencido') return <span className="pn-tag alb-vencido">Vencido · se borra en {st.diasBorrado} d</span>;
-                  return <span className={`pn-tag alb-${st.estado}`}>Vence en {st.dias} d</span>;
-                })()}
-                {prints[i] > 0 && <span className="pn-tag print">🖨 {prints[i]} {prints[i] === 1 ? 'pedido' : 'pedidos'} para imprimir</span>}
-                <span>{new Date(e.created_at).toLocaleDateString('es-AR')}</span>
-              </div>
-            </Link>
-          ))}
-        </div>
+        <ListaEventos events={events} hrefBase="/admin" fotografos={nombres} />
       )}
     </main>
   );

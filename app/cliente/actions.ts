@@ -69,6 +69,23 @@ export async function setPrintOptions(id: string, size: string, qty: number) {
 }
 
 /** El cliente confirma el pedido: queda registrado y le llega un mail al fotógrafo. */
+/**
+ * A quién avisar de un pedido: al fotógrafo dueño del evento, con link a su panel.
+ * Los eventos de Infocus (el admin de la plataforma) o sin fotógrafo siguen yendo a PRINT_NOTIFY_EMAIL y /admin.
+ */
+async function destinoPedido(eventId: string, fotografoId?: string | null) {
+  const sb = db();
+  if (fotografoId) {
+    const [{ data: f }, { data: adm }] = await Promise.all([
+      sb.from('fotografos').select('email').eq('id', fotografoId).maybeSingle(),
+      sb.from('admins').select('user_id').eq('user_id', fotografoId).maybeSingle(),
+    ]);
+    if (f?.email && !adm) return { to: [f.email as string], panel: `${siteUrl()}/panel/eventos/${eventId}` };
+  }
+  const to = (process.env.PRINT_NOTIFY_EMAIL || '').split(',').map((s) => s.trim()).filter(Boolean);
+  return { to: to.length ? to : null, panel: `${siteUrl()}/admin/${eventId}` };
+}
+
 export async function sendPrintOrder() {
   const ev = await getClientEvent();
   if (!ev) redirect('/cliente');
@@ -102,7 +119,7 @@ export async function sendPrintOrder() {
     .eq('to_print', true);
   await sb.from('gv_events').update({ print_sent_at: new Date().toISOString() }).eq('id', ev.id);
 
-  const to = process.env.PRINT_NOTIFY_EMAIL;
+  const { to, panel } = await destinoPedido(ev.id, ev.fotografo_id);
   const key = process.env.RESEND_API_KEY;
   if (to && key) {
     const resumen = porTamano.map(([s, n]) => `${n} × ${s}`).join(' · ');
@@ -117,18 +134,18 @@ export async function sendPrintOrder() {
     try {
       await new Resend(key).emails.send({
         from: process.env.PRINT_FROM_EMAIL || 'Galería en vivo <galeria@halofineartlab.com>',
-        to: to.split(',').map((s) => s.trim()),
+        to,
         subject: `Pedido #${number} de impresión · ${ev.name} · ${copias} copias`,
         text:
           `${ev.name}: ${items.length} fotos, ${copias} copias (${resumen}).\n\n` +
           items.map((i) => `${i.name} — ${i.size} × ${i.qty}`).join('\n') +
-          `\n\nPanel: ${siteUrl()}/admin/${ev.id}`,
+          `\n\nPanel: ${panel}`,
         html:
           `<div style="font:15px Arial;color:#222"><h2 style="font-weight:400">Pedido #${number} de impresión · ${ev.name}</h2>` +
           `<p><b>${items.length}</b> fotos · <b>${copias}</b> copias — ${resumen}</p>` +
           `<table style="border-collapse:collapse"><tr style="text-align:left;color:#888;font:12px Arial">` +
           `<th></th><th style="padding:6px">Foto</th><th style="padding:6px">Tamaño</th><th style="padding:6px">Cant.</th></tr>${filas}</table>` +
-          `<p style="margin-top:18px"><a href="${siteUrl()}/admin/${ev.id}">Ver en el panel</a></p></div>`,
+          `<p style="margin-top:18px"><a href="${panel}">Ver en el panel</a></p></div>`,
       });
     } catch {
       // si el mail falla, el pedido igual queda guardado y visible en el panel

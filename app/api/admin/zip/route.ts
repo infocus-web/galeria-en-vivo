@@ -1,5 +1,6 @@
 import { zipSync, strToU8 } from 'fflate';
 import { BUCKET, db, getPrintOrder, printSizesOf, type EventRow } from '@/lib/server';
+import { accesoEvento } from '@/lib/acceso';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -11,7 +12,7 @@ type Item = { id: string; name: string; size: string; qty: number };
  * ZIP de un pedido de impresión, con una carpeta por tamaño.
  *   /api/admin/zip?pedido=<id>   → pedido enviado por el cliente
  *   /api/admin/zip?evento=<id>   → selección actual (todavía no enviada)
- * Protegido por el middleware (sesión del panel).
+ * Solo el admin o el fotógrafo dueño del evento.
  */
 export async function GET(req: Request) {
   const q = new URL(req.url).searchParams;
@@ -22,14 +23,14 @@ export async function GET(req: Request) {
 
   if (q.get('pedido')) {
     const { data: o } = await sb.from('gv_print_orders').select('*').eq('id', q.get('pedido')!).maybeSingle();
-    if (!o) return new Response('Pedido no encontrado', { status: 404 });
+    if (!o || !(await accesoEvento(o.event_id))) return new Response('Pedido no encontrado', { status: 404 });
     const { data: ev } = await sb.from('gv_events').select('name').eq('id', o.event_id).maybeSingle();
     eventName = (ev?.name as string) || '';
     items = o.items as Item[];
     nombre = `pedido-${o.number}`;
   } else if (q.get('evento')) {
     const { data: ev } = await sb.from('gv_events').select('*').eq('id', q.get('evento')!).maybeSingle();
-    if (!ev) return new Response('Evento no encontrado', { status: 404 });
+    if (!ev || !(await accesoEvento(ev.id))) return new Response('Evento no encontrado', { status: 404 });
     eventName = (ev as EventRow).name;
     items = (await getPrintOrder(ev.id, printSizesOf(ev as EventRow))).items;
     nombre = 'seleccion-actual';

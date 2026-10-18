@@ -26,6 +26,7 @@ export type EventRow = {
   client_email?: string | null;
   reminders_sent?: string[];
   archived_at?: string | null;
+  fotografo_id?: string | null;
 };
 
 export type PhotoRow = {
@@ -67,6 +68,11 @@ export const PHOTO_FIELDS =
 
 export async function getEventBySlug(slug: string) {
   const { data } = await db().from('gv_events').select('*').eq('slug', slug).maybeSingle();
+  return (data as EventRow | null) ?? null;
+}
+
+export async function getEventById(id: string) {
+  const { data } = await db().from('gv_events').select('*').eq('id', id).maybeSingle();
   return (data as EventRow | null) ?? null;
 }
 

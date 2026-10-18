@@ -2,17 +2,18 @@ import { timingSafeEqual, randomUUID } from 'node:crypto';
 import { NextResponse } from 'next/server';
 import { cookies } from 'next/headers';
 import { ADMIN_COOKIE, adminToken } from '@/lib/auth';
-import { BUCKET, broadcast, db, getEventBySlug, publicUrl } from '@/lib/server';
+import { BUCKET, broadcast, db, getEventBySlug, publicUrl, type EventRow } from '@/lib/server';
+import { accesoEvento } from '@/lib/acceso';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
 export const maxDuration = 30;
 
 /**
- * Endpoint que usa el script de la notebook (uploader/subir.mjs).
- * Se autentica con la contraseña del panel: la notebook no necesita claves de Supabase.
+ * Endpoint que usan el script de la notebook (uploader/subir.mjs) y la subida web del panel.
+ * El script se autentica con la contraseña del panel: la notebook no necesita claves de Supabase.
  */
-async function authorized(req: Request) {
+async function esAdminOScript(req: Request) {
   const pass = process.env.ADMIN_PASSWORD || '';
   // Desde el panel admin (sesión iniciada) o desde el script con la contraseña
   const c = (await cookies()).get(ADMIN_COOKIE)?.value;
@@ -24,14 +25,21 @@ async function authorized(req: Request) {
   return a.length === b.length && timingSafeEqual(a, b);
 }
 
+/** Admin o script con la contraseña, o el fotógrafo dueño del evento (subida web desde su panel). */
+async function authorized(req: Request, ev: EventRow) {
+  return (await esAdminOScript(req)) || !!(await accesoEvento(ev.id));
+}
+
 const deny = () => NextResponse.json({ error: 'Contraseña incorrecta' }, { status: 401 });
+const noExiste = (slug: string) => NextResponse.json({ error: `No existe el evento "${slug}"` }, { status: 404 });
 
 /** Datos del evento + números de cámara que ya están subidos (para no repetir). */
 export async function GET(req: Request) {
-  if (!(await authorized(req))) return deny();
   const slug = new URL(req.url).searchParams.get('evento') || '';
   const ev = await getEventBySlug(slug);
-  if (!ev) return NextResponse.json({ error: `No existe el evento "${slug}"` }, { status: 404 });
+  // Sin acceso, el mismo 401 exista o no el evento (no deja averiguar links)
+  if (!ev) return (await esAdminOScript(req)) ? noExiste(slug) : deny();
+  if (!(await authorized(req, ev))) return deny();
 
   const names: string[] = [];
   for (let from = 0; ; from += 1000) {
@@ -49,7 +57,6 @@ export async function GET(req: Request) {
 
 /** Recibe una foto ya achicada (web + miniatura) y la publica. */
 export async function POST(req: Request) {
-  if (!(await authorized(req))) return deny();
   const form = await req.formData();
   const slug = String(form.get('evento') || '');
   const name = String(form.get('name') || '').trim().toUpperCase();
@@ -63,7 +70,8 @@ export async function POST(req: Request) {
     return NextResponse.json({ error: 'Datos incompletos' }, { status: 400 });
   }
   const ev = await getEventBySlug(slug);
-  if (!ev) return NextResponse.json({ error: `No existe el evento "${slug}"` }, { status: 404 });
+  if (!ev) return (await esAdminOScript(req)) ? noExiste(slug) : deny();
+  if (!(await authorized(req, ev))) return deny();
 
   const sb = db();
   const { data: existe } = await sb
