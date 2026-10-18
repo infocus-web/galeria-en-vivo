@@ -55,7 +55,10 @@ export async function setHidden(id: string, hidden: boolean) {
 export async function setToPrint(id: string, toPrint: boolean) {
   const p = await ownPhoto(id);
   if (!p) return;
-  await db().from('gv_photos').update({ to_print: toPrint }).eq('id', id);
+  // Al elegirla arranca siempre en 1 copia del primer tamaño (no hereda lo de una selección anterior)
+  const ev = await getClientEvent();
+  const extra = toPrint && ev ? { print_qty: 1, print_size: printSizesOf(ev)[0] } : {};
+  await db().from('gv_photos').update({ to_print: toPrint, ...extra }).eq('id', id);
   revalidatePath('/cliente/fotos');
 }
 
