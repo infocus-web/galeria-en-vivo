@@ -3,6 +3,8 @@
 import { headers } from 'next/headers';
 import { redirect } from 'next/navigation';
 import { supabaseSesion } from '@/lib/supabase/server';
+import { normalizarRed } from '@/lib/redes';
+import { db } from '@/lib/server';
 
 export type EstadoCuenta = { error?: string; ok?: string } | null;
 
@@ -35,6 +37,8 @@ export async function registrarse(_: EstadoCuenta, f: FormData): Promise<EstadoC
   if (!nombre) return { error: 'Poné el nombre de tu estudio.' };
   if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return { error: 'Revisá el mail: no parece válido.' };
   if (password.length < 8) return { error: 'La contraseña tiene que tener al menos 8 caracteres.' };
+  const red = normalizarRed(texto(f, 'instagram'));
+  if (red.error) return { error: red.error };
 
   // El trigger crear_fotografo_al_registrarse crea la fila en fotografos (estado pendiente)
   const { data, error } = await (await supabaseSesion()).auth.signUp({
@@ -46,6 +50,8 @@ export async function registrarse(_: EstadoCuenta, f: FormData): Promise<EstadoC
   // Mail ya registrado: Supabase responde ok sin mandar nada y devuelve el usuario sin identidades
   if (data.user && !data.user.identities?.length)
     return { error: 'Ya hay una cuenta con ese mail. Ingresá con tu contraseña (es la misma del marketplace).' };
+  // El trigger no conoce este dato: se guarda aparte, sobre la fila que acaba de crear
+  if (data.user && red.valor) await db().from('fotografos').update({ instagram: red.valor }).eq('id', data.user.id);
   if (data.session) redirect('/panel');
   return { ok: `Te mandamos un mail a ${email}. Abrilo y tocá el link para confirmar la cuenta.` };
 }

@@ -18,7 +18,7 @@ type Props = {
   /** 'asc' = de la primera a la última (por número de cámara); 'desc' = más nuevas arriba */
   order?: 'asc' | 'desc';
   /** Marca del fotógrafo dueño del evento (crédito discreto al pie) */
-  credito?: { nombre: string; logo: string | null; whatsapp: string | null; color?: string | null } | null;
+  credito?: { nombre: string; logo: string | null; whatsapp: string | null; color?: string | null; red?: { href: string; texto: string } | null } | null;
   /** Evento en venta: precios y si el fotógrafo ya puede cobrar */
   venta?: VentaInfo | null;
 };
@@ -30,7 +30,19 @@ function waLink(numero: string) {
   return `https://wa.me/${d}`;
 }
 
-function Credito({ nombre, logo, whatsapp, color }: { nombre: string; logo: string | null; whatsapp: string | null; color?: string | null }) {
+function Credito({
+  nombre,
+  logo,
+  whatsapp,
+  color,
+  red,
+}: {
+  nombre: string;
+  logo: string | null;
+  whatsapp: string | null;
+  color?: string | null;
+  red?: { href: string; texto: string } | null;
+}) {
   return (
     <p className="g-credito" style={color ? ({ '--marca': color } as React.CSSProperties) : undefined}>
       <span className="g-credito-de">Fotos de</span>
@@ -38,6 +50,11 @@ function Credito({ nombre, logo, whatsapp, color }: { nombre: string; logo: stri
       {whatsapp && (
         <a className="g-credito-wa" href={waLink(whatsapp)} target="_blank" rel="noreferrer">
           WhatsApp
+        </a>
+      )}
+      {red && (
+        <a className="g-credito-wa" href={red.href} target="_blank" rel="noreferrer">
+          {red.texto}
         </a>
       )}
     </p>

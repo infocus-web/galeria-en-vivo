@@ -3,6 +3,7 @@
 import { revalidatePath } from 'next/cache';
 import { requireFotografo } from '@/lib/acceso';
 import { BUCKET, db } from '@/lib/server';
+import { normalizarRed } from '@/lib/redes';
 
 export type EstadoEstudio = { error?: string; ok?: boolean } | null;
 
@@ -22,12 +23,16 @@ export async function actualizarEstudio(_: EstadoEstudio, f: FormData): Promise<
     return { error: 'El link solo puede tener letras sin acentos, números y guiones (por ejemplo: estudio-luz).' };
   if (color && !/^#[0-9A-Fa-f]{6}$/.test(color)) return { error: 'El color no es válido.' };
   if (whatsapp && whatsapp.replace(/\D/g, '').length < 8) return { error: 'Revisá el WhatsApp: parece incompleto.' };
+  const red = normalizarRed(texto(f, 'instagram'));
+  if (red.error) return { error: red.error };
 
   // Solo estos campos: estado, plan y comisión los maneja el admin
   const patch: Record<string, unknown> = {
     nombre,
     slug,
     whatsapp: whatsapp || null,
+    instagram: red.valor,
+    instagram_en_galeria: !!red.valor && f.get('instagram_en_galeria') === 'on',
     color_marca: color || null,
   };
 

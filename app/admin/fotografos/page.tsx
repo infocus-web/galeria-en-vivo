@@ -1,4 +1,5 @@
 import Link from 'next/link';
+import { linkRed } from '@/lib/redes';
 import { db, publicUrl } from '@/lib/server';
 import { FOTOGRAFO_FIELDS, type Fotografo } from '@/lib/acceso';
 import { cambiarFotografo } from '../actions';
@@ -70,6 +71,14 @@ export default async function Fotografos() {
                   <span>
                     {f.email}
                     {f.whatsapp ? ` · ${f.whatsapp}` : ''}
+                    {f.instagram && (
+                      <>
+                        {' · '}
+                        <a href={linkRed(f.instagram).href} target="_blank" rel="noreferrer">
+                          {linkRed(f.instagram).texto}
+                        </a>
+                      </>
+                    )}
                   </span>
                   <span>
                     Desde el {new Date(f.creado_en).toLocaleDateString('es-AR')} · {eventos.get(f.id) || 0}{' '}
