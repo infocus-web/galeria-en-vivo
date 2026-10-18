@@ -20,7 +20,10 @@ export function FormIngreso({ linkVencido }: { linkVencido?: boolean }) {
   return (
     <form action={accion} className="f">
       {linkVencido && !estado && (
-        <p className="ct-nota">El link de confirmación no funcionó o ya venció. Ingresá con tu mail y contraseña.</p>
+        <p className="ct-nota">
+          No pudimos abrir tu sesión desde el link. Si era el mail de confirmación, tu cuenta ya quedó confirmada: ingresá con tu mail
+          y contraseña. Si era para cambiar la contraseña, pedí un link nuevo.
+        </p>
       )}
       <label>
         Mail
