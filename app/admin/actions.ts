@@ -272,3 +272,25 @@ export async function cambiarFotografo(form: FormData) {
   revalidatePath('/admin/fotografos');
   revalidatePath('/admin');
 }
+
+/** Borra varias fotos de un evento de una vez (modo «Seleccionar» del panel). */
+export async function deletePhotos(eventId: string, ids: string[]) {
+  await requireAccesoEvento(eventId);
+  const lista = ids.filter((x) => /^[0-9a-f-]{36}$/i.test(x)).slice(0, 2000);
+  if (!lista.length) return { borradas: 0 };
+  const sb = db();
+  let borradas = 0;
+  // De a tandas: Storage y PostgREST tienen límites por pedido
+  for (let i = 0; i < lista.length; i += 200) {
+    const tanda = lista.slice(i, i + 200);
+    // Solo fotos de este evento: los ids de otro evento se ignoran
+    const { data } = await sb.from('gv_photos').select('id,thumb_path,web_path').eq('event_id', eventId).in('id', tanda);
+    if (!data?.length) continue;
+    await sb.from('gv_photos').delete().in('id', data.map((p) => p.id));
+    await sb.storage.from(BUCKET).remove(data.flatMap((p) => [p.thumb_path, p.web_path]));
+    await Promise.all(data.map((p) => broadcast(eventId, 'borrada', { id: p.id })));
+    borradas += data.length;
+  }
+  revalidarEvento(eventId);
+  return { borradas };
+}

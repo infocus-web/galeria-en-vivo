@@ -1,12 +1,13 @@
 import Link from 'next/link';
 import QRCode from 'qrcode';
 import { countPhotos, db, fechaAR, getPhotos, getPrintOrder, getPrintOrders, printSizesOf, publicUrl, siteUrl, sizeSummary, type EventRow } from '@/lib/server';
-import { deleteEvent, deleteOrder, deletePhoto, extendEvent, setOrderStatus } from '@/app/admin/actions';
+import { deleteEvent, deleteOrder, extendEvent, setOrderStatus } from '@/app/admin/actions';
 import { albumStatus, fechaLarga, pesos } from '@/lib/album';
 import EventSettings from './EventSettings';
 import CopyButton from './CopyButton';
 import WebUploader from './WebUploader';
 import CarpetaVigilada from './CarpetaVigilada';
+import FotosPanel from './FotosPanel';
 
 /**
  * Panel de un evento: lo usan /admin/[id] (admin) y /panel/eventos/[id] (fotógrafo dueño).
@@ -218,28 +219,18 @@ export default async function PanelEvento({ ev, admin }: { ev: EventRow; admin: 
           </section>
 
           <section className="pn-card">
-            <h2>
-              Fotos · {total}
-              {total > photos.length ? ` (mostrando las últimas ${photos.length})` : ''}
-            </h2>
-            {photos.length === 0 ? (
-              <p style={{ color: 'var(--muted)' }}>Todavía no hay fotos. Subilas desde «Subir fotos».</p>
-            ) : (
-              <div className="pn-photos">
-                {photos.map((p) => (
-                  <div className={`pn-ph${p.hidden ? ' oculta' : ''}`} key={p.id} style={{ background: p.color || undefined }}>
-                    <img src={publicUrl(p.thumb_path)} alt="" loading="lazy" />
-                    <span>{p.original_name}{p.hidden ? ' · oculta' : ''}{p.to_print ? ' · 🖨' : ''}</span>
-                    <form action={deletePhoto}>
-                      <input type="hidden" name="id" value={p.id} />
-                      <button title="Quitar de la galería" aria-label="Quitar foto">
-                        ✕
-                      </button>
-                    </form>
-                  </div>
-                ))}
-              </div>
-            )}
+            <FotosPanel
+              eventId={ev.id}
+              total={total}
+              fotos={photos.map((p) => ({
+                id: p.id,
+                thumb: publicUrl(p.thumb_path),
+                name: p.original_name,
+                color: p.color,
+                hidden: p.hidden,
+                to_print: p.to_print,
+              }))}
+            />
           </section>
 
           <section className="pn-card" style={{ borderColor: 'rgba(255,123,123,.25)' }}>
