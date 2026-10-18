@@ -426,6 +426,8 @@ html[data-modo='noche'] .lp-tel-marco { background: #2e2e31; box-shadow: var(--s
 .pn.cli .alb.vencido { border-color: color-mix(in srgb, var(--bad) 40%, transparent); background: color-mix(in srgb, var(--bad) 6%, var(--card)); }
 .pn.cli .alb-opt { background: var(--bg-2); border-color: var(--line-2); }
 .pn.cli .alb-tag.gratis { color: var(--ok); border-color: color-mix(in srgb, var(--ok) 40%, transparent); }
+/* De día el verde de --ok no llega a 4.5:1 en letra chica sobre el greige */
+html:not([data-modo='noche']) .pn.cli .alb-tag.gratis { color: #1f6538; }
 
 .pn.cli .cli-ok { background: var(--accent-soft); color: var(--accent-txt); }
 .pn.cli .cli-hist-it { background: var(--card); border-color: var(--line-2); }
