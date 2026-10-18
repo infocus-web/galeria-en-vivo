@@ -3,6 +3,7 @@ import { db, getEventBySlug, getPhotos, getPrecios, publicUrl, toClient, type Ev
 import { estadoConexion, mpConfigurado } from '@/lib/mp';
 import Gallery from './Gallery';
 import { albumStatus } from '@/lib/album';
+import { linkRed } from '@/lib/redes';
 
 export const dynamic = 'force-dynamic';
 
@@ -26,13 +27,14 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
 /** Nombre, logo y WhatsApp del fotógrafo para el crédito al pie. */
 async function creditoDe(fotografoId?: string | null) {
   if (!fotografoId) return null;
-  const { data } = await db().from('fotografos').select('nombre,logo_path,whatsapp,color_marca').eq('id', fotografoId).maybeSingle();
+  const { data } = await db().from('fotografos').select('nombre,logo_path,whatsapp,color_marca,instagram,instagram_en_galeria').eq('id', fotografoId).maybeSingle();
   if (!data) return null;
   return {
     nombre: data.nombre as string,
     logo: data.logo_path ? publicUrl(data.logo_path as string) : null,
     whatsapp: (data.whatsapp as string | null) || null,
     color: (data.color_marca as string | null) || null,
+    red: data.instagram_en_galeria && data.instagram ? linkRed(data.instagram as string) : null,
   };
 }
 

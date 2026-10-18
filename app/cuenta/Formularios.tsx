@@ -77,6 +77,12 @@ export function FormRegistro() {
       </label>
       <label>
         <span>
+          Instagram o web <span className="ct-opt">opcional, nos ayuda a aprobarte más rápido</span>
+        </span>
+        <input type="text" name="instagram" autoComplete="url" placeholder="@estudioluz" autoCapitalize="none" spellCheck={false} maxLength={200} />
+      </label>
+      <label>
+        <span>
           Contraseña <span className="ct-opt">al menos 8 caracteres</span>
         </span>
         <CampoClave autoComplete="new-password" minLength={8} />

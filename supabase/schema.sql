@@ -131,3 +131,7 @@ insert into storage.buckets (id, name, public) values ('galeria-ventas', 'galeri
 -- fotos uuid[] descargables, copias jsonb, total/comisión, estado del pago, mp_payment_id único,
 -- token del link de descarga y RLS sin políticas (solo el servidor).
 -- Las credenciales de Mercado Pago de cada fotógrafo van en fotografos_mp (compartida con el marketplace), cifradas.
+
+-- fotografos: Instagram o web del estudio (opcional, se pide al registrarse)
+-- alter table public.fotografos add column instagram text;
+-- alter table public.fotografos add column instagram_en_galeria boolean not null default false;

@@ -30,6 +30,24 @@ export default function FormEstudio({ f, logoUrl }: { f: Fotografo; logoUrl: str
             <input type="tel" name="whatsapp" defaultValue={f.whatsapp ?? ''} placeholder="11 5555-5555" autoComplete="tel" />
           </label>
           <label>
+            Instagram o web
+            <input
+              type="text"
+              name="instagram"
+              defaultValue={f.instagram ? (/^https?:/.test(f.instagram) ? f.instagram : `@${f.instagram}`) : ''}
+              placeholder="@estudioluz"
+              autoCapitalize="none"
+              spellCheck={false}
+              maxLength={200}
+            />
+          </label>
+        </div>
+        <label className="chk">
+          <input type="checkbox" name="instagram_en_galeria" defaultChecked={f.instagram_en_galeria} /> Mostrar mi Instagram o web al pie de
+          mis galerías
+        </label>
+        <div className="cols2">
+          <label>
             Color de marca
             <span className="es-color">
               <input type="color" value={color} onChange={(e) => setColor(e.target.value)} aria-label="Elegir color" />

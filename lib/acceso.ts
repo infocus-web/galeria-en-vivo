@@ -11,6 +11,8 @@ export type Fotografo = {
   slug: string;
   email: string;
   whatsapp: string | null;
+  instagram: string | null;
+  instagram_en_galeria: boolean;
   logo_path: string | null;
   color_marca: string | null;
   estado: 'pendiente' | 'aprobado' | 'suspendido';
@@ -18,7 +20,7 @@ export type Fotografo = {
   creado_en: string;
 };
 
-export const FOTOGRAFO_FIELDS = 'id,nombre,slug,email,whatsapp,logo_path,color_marca,estado,plan,creado_en';
+export const FOTOGRAFO_FIELDS = 'id,nombre,slug,email,whatsapp,instagram,instagram_en_galeria,logo_path,color_marca,estado,plan,creado_en';
 
 /** Sesión del panel /admin (contraseña). */
 export async function esAdmin() {
