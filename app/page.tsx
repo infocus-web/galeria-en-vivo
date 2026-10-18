@@ -2,7 +2,8 @@ import type { Metadata } from 'next';
 import Link from 'next/link';
 import { db } from '@/lib/server';
 
-export const revalidate = 3600;
+// Se regenera cada 5 minutos: así aparece la galería de ejemplo apenas tiene fotos
+export const revalidate = 300;
 
 export const metadata: Metadata = {
   title: 'Fotos en vivo · Galerías en vivo para fotógrafos de eventos',
