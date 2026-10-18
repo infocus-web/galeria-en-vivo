@@ -57,7 +57,9 @@ export async function ingresar(_: EstadoCuenta, f: FormData): Promise<EstadoCuen
 
   const { error } = await (await supabaseSesion()).auth.signInWithPassword({ email, password });
   if (error) return { error: traducir(error) };
-  redirect('/panel');
+  // Solo vuelve a páginas del panel (nunca a otro sitio)
+  const volver = texto(f, 'volver');
+  redirect(/^\/panel(\/[\w\-/]*)?(\?[\w\-=&]*)?$/.test(volver) ? volver : '/panel');
 }
 
 export async function salir() {

@@ -52,7 +52,15 @@ async function fotografos(req: NextRequest) {
     url.search = '';
     return NextResponse.redirect(url);
   };
-  if (!user && (pathname.startsWith('/panel') || pathname === '/nueva-clave')) return ir('/ingresar');
+  if (!user && pathname.startsWith('/panel')) {
+    // Después de ingresar vuelve a donde iba (por ejemplo, el link de vinculación del programa)
+    const url = req.nextUrl.clone();
+    url.pathname = '/ingresar';
+    url.search = '';
+    if (pathname !== '/panel') url.searchParams.set('volver', pathname + req.nextUrl.search);
+    return NextResponse.redirect(url);
+  }
+  if (!user && pathname === '/nueva-clave') return ir('/ingresar');
   if (user && (pathname === '/ingresar' || pathname === '/registro')) return ir('/panel');
   return res;
 }

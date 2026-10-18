@@ -6,11 +6,13 @@ import { albumStatus, fechaLarga, pesos } from '@/lib/album';
 import EventSettings from './EventSettings';
 import CopyButton from './CopyButton';
 import WebUploader from './WebUploader';
+import { PROGRAMA_PATH } from '@/lib/tokensSubida';
 
 /**
  * Panel de un evento: lo usan /admin/[id] (admin) y /panel/eventos/[id] (fotógrafo dueño).
  * El acceso se chequea antes, en la página, y otra vez en cada acción.
- * Extender el álbum, los pagos y el script de la notebook quedan solo para el admin.
+ * Extender el álbum, los pagos y el script de la notebook quedan solo para el admin;
+ * el fotógrafo ve cómo bajar y vincular el programa de subida.
  */
 export default async function PanelEvento({ ev, admin }: { ev: EventRow; admin: boolean }) {
   const base = admin ? `/admin/${ev.id}` : `/panel/eventos/${ev.id}`;
@@ -138,7 +140,7 @@ export default async function PanelEvento({ ev, admin }: { ev: EventRow; admin: 
             </div>
           </section>
 
-          {admin && (
+          {admin ? (
           <section className="pn-card" style={{ display: 'grid', gap: 10 }}>
             <h2 style={{ margin: 0 }}>Subida automática (notebook)</h2>
             <p style={{ fontSize: 13, color: 'var(--muted)' }}>
@@ -146,6 +148,30 @@ export default async function PanelEvento({ ev, admin }: { ev: EventRow; admin: 
             </p>
             <div className="code">{cmd}</div>
             <CopyButton text={cmd} label="Copiar comando" />
+          </section>
+          ) : (
+          <section className="pn-card" style={{ display: 'grid', gap: 14 }}>
+            <h2 style={{ margin: 0 }}>Subida automática (notebook)</h2>
+            <ol className="pn-pasos">
+              <li>
+                <b>Instalá el programa</b> en la notebook donde exportás las fotos (Windows, una sola vez).
+              </li>
+              <li>
+                <b>Vinculalo con tu cuenta:</b> te muestra un código y lo confirmás desde el panel.
+              </li>
+              <li>
+                <b>Elegí este evento</b> ({ev.name}) y la carpeta de las fotos. Cada foto nueva aparece en la galería
+                sola, sin repetir.
+              </li>
+            </ol>
+            <div className="row">
+              <a className="btn" href={publicUrl(PROGRAMA_PATH)} download>
+                Descargar para Windows
+              </a>
+              <Link className="btn ghost" href="/panel/vincular">
+                Vincular notebook
+              </Link>
+            </div>
           </section>
           )}
         </aside>

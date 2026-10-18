@@ -30,6 +30,11 @@ export default async function Panel() {
           <Link className="btn ghost" href="/panel/estudio">
             Mi estudio
           </Link>
+          {aprobado && (
+            <Link className="btn ghost" href="/panel/vincular">
+              Programa de subida
+            </Link>
+          )}
           <form action={salir}>
             <button className="btn ghost">Salir</button>
           </form>

@@ -169,6 +169,27 @@
 .lp-pie { display: flex; justify-content: space-between; padding: 28px 0 40px; border-top: 1px solid var(--line); font-size: 13px; color: var(--muted); }
 .lp-pie a { color: var(--muted); text-underline-offset: 3px; }
 
+/* Programa de subida: vincular notebooks */
+.vn { display: grid; gap: 18px; align-items: start; }
+@media (min-width: 860px) { .vn { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); } }
+.vn-bajada { font-size: 14px; color: var(--muted); margin-bottom: 18px; max-width: 60ch; text-wrap: pretty; }
+.f input.vn-codigo {
+  font-size: 26px; letter-spacing: .14em; text-transform: uppercase; text-align: center;
+  font-variant-numeric: tabular-nums; padding: 14px;
+}
+.vn-listo { animation: aparece .25s var(--ease) both; }
+.vn-listo h3 { font-family: var(--serif); font-weight: 400; font-size: 26px; margin-bottom: 6px; color: #6fcf8f; }
+.vn-listo p { font-size: 14px; text-wrap: pretty; }
+.vn-lista { list-style: none; display: grid; }
+.vn-lista li { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 14px 0; border-top: 1px solid var(--line); }
+.vn-lista li:first-child { border-top: 0; padding-top: 0; }
+.vn-lista b { display: block; font-weight: 500; font-size: 15px; }
+.vn-lista span { font-size: 13px; color: var(--muted); }
+.vn-lista .btn { padding: 8px 14px; font-size: 13px; flex: none; }
+.vn-nota { font-size: 12px; color: var(--muted); margin-top: 16px; }
+.pn-pasos { display: grid; gap: 8px; padding-left: 18px; font-size: 13px; color: var(--muted); text-wrap: pretty; }
+.pn-pasos b { color: var(--fg); font-weight: 500; }
+
 @media (prefers-reduced-motion: reduce) {
-  .lp-col span, .lp-vivo i, .ct-listo, .es-ok { animation: none; }
+  .lp-col span, .lp-vivo i, .ct-listo, .es-ok, .vn-listo { animation: none; }
 }

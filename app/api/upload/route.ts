@@ -4,14 +4,17 @@ import { cookies } from 'next/headers';
 import { ADMIN_COOKIE, adminToken } from '@/lib/auth';
 import { BUCKET, broadcast, db, getEventBySlug, publicUrl, type EventRow } from '@/lib/server';
 import { accesoEvento } from '@/lib/acceso';
+import { fotografoDelToken } from '@/lib/tokensSubida';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
 export const maxDuration = 30;
 
 /**
- * Endpoint que usan el script de la notebook (uploader/subir.mjs) y la subida web del panel.
- * El script se autentica con la contraseña del panel: la notebook no necesita claves de Supabase.
+ * Endpoint que usan el script de la notebook (uploader/subir.mjs), el programa de los fotógrafos
+ * (uploader/fotosenvivo.mjs) y la subida web del panel.
+ * El script del admin se autentica con la contraseña del panel; el programa, con el token personal
+ * del fotógrafo. La notebook no necesita claves de Supabase.
  */
 async function esAdminOScript(req: Request) {
   const pass = process.env.ADMIN_PASSWORD || '';
@@ -25,9 +28,12 @@ async function esAdminOScript(req: Request) {
   return a.length === b.length && timingSafeEqual(a, b);
 }
 
-/** Admin o script con la contraseña, o el fotógrafo dueño del evento (subida web desde su panel). */
+/** Admin o script con la contraseña, o el fotógrafo dueño del evento (con el token del programa o desde su panel). */
 async function authorized(req: Request, ev: EventRow) {
-  return (await esAdminOScript(req)) || !!(await accesoEvento(ev.id));
+  if (await esAdminOScript(req)) return true;
+  const f = await fotografoDelToken(req);
+  if (f) return !!ev.fotografo_id && ev.fotografo_id === f.id;
+  return !!(await accesoEvento(ev.id));
 }
 
 const deny = () => NextResponse.json({ error: 'Contraseña incorrecta' }, { status: 401 });

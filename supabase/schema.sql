@@ -105,3 +105,29 @@ create index if not exists gv_events_fotografo_idx on public.gv_events (fotograf
 -- Los eventos anteriores quedaron asignados a Infocus Producciones (de8d8d51-…).
 -- proteger_campos_fotografo(): ahora también deja pasar a la service role
 --   if public.es_admin() or auth.role() = 'service_role' then return new; end if;
+
+-- Plataforma (etapa 2): el programa de subida de cada fotógrafo se vincula con un código
+-- y después se autentica con un token personal (guardado solo como hash).
+create table if not exists public.gv_upload_tokens (
+  id            uuid primary key default gen_random_uuid(),
+  fotografo_id  uuid not null references public.fotografos(id) on delete cascade,
+  token_hash    text not null unique,
+  equipo        text,
+  creado_en     timestamptz not null default now(),
+  ultimo_uso    timestamptz,
+  revocado_en   timestamptz
+);
+create index if not exists gv_upload_tokens_fotografo_idx on public.gv_upload_tokens (fotografo_id);
+alter table public.gv_upload_tokens enable row level security;
+
+-- Códigos de vinculación: el programa pide uno, el fotógrafo lo aprueba en /panel/vincular
+create table if not exists public.gv_upload_vinculos (
+  id            uuid primary key default gen_random_uuid(),
+  codigo        text not null unique,
+  secreto_hash  text not null unique,
+  equipo        text,
+  fotografo_id  uuid references public.fotografos(id) on delete cascade,
+  creado_en     timestamptz not null default now(),
+  expira_en     timestamptz not null default now() + interval '15 minutes'
+);
+alter table public.gv_upload_vinculos enable row level security;

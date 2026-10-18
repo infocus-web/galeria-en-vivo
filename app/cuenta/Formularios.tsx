@@ -15,10 +15,11 @@ function Aviso({ estado }: { estado: EstadoCuenta }) {
   return null;
 }
 
-export function FormIngreso({ linkVencido }: { linkVencido?: boolean }) {
+export function FormIngreso({ linkVencido, volver }: { linkVencido?: boolean; volver?: string }) {
   const [estado, accion, pending] = useActionState(ingresar, null);
   return (
     <form action={accion} className="f">
+      {volver && <input type="hidden" name="volver" value={volver} />}
       {linkVencido && !estado && (
         <p className="ct-nota">
           No pudimos abrir tu sesión desde el link. Si era el mail de confirmación, tu cuenta ya quedó confirmada: ingresá con tu mail
