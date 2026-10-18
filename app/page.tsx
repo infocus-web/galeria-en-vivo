@@ -390,7 +390,11 @@ export default async function Inicio() {
       <footer className="lp-pie">
         <div className="lp-w">
           <span>Fotos en vivo</span>
-          <Link href="/ingresar">Ingresar</Link>
+          <span className="lp-pie-links">
+            <Link href="/privacidad">Privacidad</Link>
+            <Link href="/terminos">Términos</Link>
+            <Link href="/ingresar">Ingresar</Link>
+          </span>
         </div>
       </footer>
     </main>
