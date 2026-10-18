@@ -4,7 +4,7 @@ import { cookies } from 'next/headers';
 import { redirect } from 'next/navigation';
 import { revalidatePath } from 'next/cache';
 import { ADMIN_COOKIE, adminToken } from '@/lib/auth';
-import { BUCKET, broadcast, db, siteUrl } from '@/lib/server';
+import { BUCKET, borrarArchivos, broadcast, db, printSizesOf, siteUrl } from '@/lib/server';
 import { hashClientPass } from '@/lib/client';
 import { esAdmin, fotografoActual, panelEvento, requireAccesoEvento } from '@/lib/acceso';
 
@@ -116,6 +116,9 @@ export async function updateEvent(id: string, _: unknown, form: FormData) {
   else if (clientPass) patch.client_pass_hash = hashClientPass(clientPass, id);
 
   if (!patch.name) return { error: 'El nombre no puede quedar vacío.', ok: false };
+  // En venta o solo ver, la descarga gratis queda apagada aunque se marque la casilla
+  const { data: modoActual } = await sb.from('gv_events').select('modo').eq('id', id).maybeSingle();
+  if (modoActual && modoActual.modo !== 'libre') patch.allow_download = false;
 
   const logo = form.get('logo');
   if (logo instanceof File && logo.size > 0) {
@@ -159,11 +162,11 @@ export async function updateEvent(id: string, _: unknown, form: FormData) {
 export async function deletePhoto(form: FormData) {
   const id = String(form.get('id'));
   const sb = db();
-  const { data } = await sb.from('gv_photos').select('event_id,thumb_path,web_path').eq('id', id).maybeSingle();
+  const { data } = await sb.from('gv_photos').select('event_id,thumb_path,web_path,hd_path').eq('id', id).maybeSingle();
   if (!data) return;
   await requireAccesoEvento(data.event_id);
   await sb.from('gv_photos').delete().eq('id', id);
-  await sb.storage.from(BUCKET).remove([data.thumb_path, data.web_path]);
+  await borrarArchivos([data]);
   await broadcast(data.event_id, 'borrada', { id });
   revalidarEvento(data.event_id);
 }
@@ -177,9 +180,9 @@ export async function deleteEvent(form: FormData) {
 
   // Borra los archivos de a tandas
   for (;;) {
-    const { data: photos } = await sb.from('gv_photos').select('id,thumb_path,web_path').eq('event_id', id).limit(500);
+    const { data: photos } = await sb.from('gv_photos').select('id,thumb_path,web_path,hd_path').eq('event_id', id).limit(500);
     if (!photos?.length) break;
-    await sb.storage.from(BUCKET).remove(photos.flatMap((p) => [p.thumb_path, p.web_path]));
+    await borrarArchivos(photos);
     await sb.from('gv_photos').delete().in('id', photos.map((p) => p.id));
   }
   if (ev?.logo_path) await sb.storage.from(BUCKET).remove([ev.logo_path]);
@@ -284,13 +287,92 @@ export async function deletePhotos(eventId: string, ids: string[]) {
   for (let i = 0; i < lista.length; i += 200) {
     const tanda = lista.slice(i, i + 200);
     // Solo fotos de este evento: los ids de otro evento se ignoran
-    const { data } = await sb.from('gv_photos').select('id,thumb_path,web_path').eq('event_id', eventId).in('id', tanda);
+    const { data } = await sb.from('gv_photos').select('id,thumb_path,web_path,hd_path').eq('event_id', eventId).in('id', tanda);
     if (!data?.length) continue;
     await sb.from('gv_photos').delete().in('id', data.map((p) => p.id));
-    await sb.storage.from(BUCKET).remove(data.flatMap((p) => [p.thumb_path, p.web_path]));
+    await borrarArchivos(data);
     await Promise.all(data.map((p) => broadcast(eventId, 'borrada', { id: p.id })));
     borradas += data.length;
   }
   revalidarEvento(eventId);
   return { borradas };
+}
+
+export type EstadoVenta = { error?: string; ok?: boolean } | null;
+
+/**
+ * Modo del evento (solo ver / descarga libre / venta) y sus precios.
+ * La venta se activa en eventos sin fotos: las que se suban después ya llegan con marca de agua.
+ */
+export async function guardarVenta(eventId: string, _: EstadoVenta, form: FormData): Promise<EstadoVenta> {
+  await requireAccesoEvento(eventId);
+  const sb = db();
+  const { data: ev } = await sb.from('gv_events').select('modo,print_sizes').eq('id', eventId).maybeSingle();
+  if (!ev) return { error: 'No existe el evento.' };
+
+  const modo = ['ver', 'libre', 'venta'].includes(String(form.get('modo'))) ? (String(form.get('modo')) as 'ver' | 'libre' | 'venta') : 'libre';
+  if (modo === 'venta' && ev.modo !== 'venta') {
+    const { count } = await sb.from('gv_photos').select('id', { count: 'exact', head: true }).eq('event_id', eventId);
+    if (count) return { error: 'La venta se activa en eventos nuevos, antes de subir fotos. Creá un evento nuevo para vender.' };
+  }
+
+  const pesos = (v: FormDataEntryValue | null) => {
+    const n = parseInt(String(v ?? '').replace(/\D/g, ''), 10);
+    return Number.isFinite(n) && n > 0 ? n : null;
+  };
+  const filas: { event_id: string; tipo: string; cantidad: number | null; tamano: string | null; precio: number }[] = [];
+  const foto = pesos(form.get('precio_foto'));
+  if (foto) filas.push({ event_id: eventId, tipo: 'foto', cantidad: null, tamano: null, precio: foto });
+  const cants = form.getAll('paquete_cant');
+  const precs = form.getAll('paquete_precio');
+  const vistas = new Set<number>();
+  cants.forEach((c, i) => {
+    const cantidad = parseInt(String(c), 10);
+    const precio = pesos(precs[i]);
+    if (cantidad >= 2 && cantidad <= 500 && precio && !vistas.has(cantidad)) {
+      vistas.add(cantidad);
+      filas.push({ event_id: eventId, tipo: 'paquete', cantidad, tamano: null, precio });
+    }
+  });
+  const todas = pesos(form.get('precio_todas'));
+  if (todas) filas.push({ event_id: eventId, tipo: 'todas', cantidad: null, tamano: null, precio: todas });
+  for (const t of printSizesOf(ev as { print_sizes?: string | null })) {
+    const p = pesos(form.get(`copia_${t}`));
+    if (p) filas.push({ event_id: eventId, tipo: 'copia', cantidad: null, tamano: t, precio: p });
+  }
+
+  if (modo === 'venta' && !filas.some((f) => f.tipo !== 'copia'))
+    return { error: 'Poné al menos un precio digital: foto suelta, paquete o todas las fotos.' };
+  // Coherencia: un paquete no puede salir más caro que comprar las fotos sueltas
+  if (foto) {
+    const caro = filas.find((f) => f.tipo === 'paquete' && f.precio >= foto * (f.cantidad ?? 0));
+    if (caro) return { error: `El paquete de ${caro.cantidad} fotos sale igual o más caro que comprarlas sueltas. Bajale el precio.` };
+  }
+
+  await sb.from('gv_precios').delete().eq('event_id', eventId);
+  if (filas.length) {
+    const { error } = await sb.from('gv_precios').insert(filas);
+    if (error) return { error: 'No se pudieron guardar los precios. Probá de nuevo.' };
+  }
+  // En venta, nadie descarga gratis; en solo ver, tampoco
+  const patch: Record<string, unknown> = { modo };
+  if (modo !== 'libre') patch.allow_download = false;
+  const { data: act } = await sb.from('gv_events').update(patch).eq('id', eventId).select('allow_download,allow_share,active').single();
+  // La galería abierta reemplaza todos los valores con lo que llega: se manda el estado completo
+  if (act) await broadcast(eventId, 'evento', { allowDownload: act.allow_download, allowShare: act.allow_share, active: act.active });
+  revalidarEvento(eventId);
+  return { ok: true };
+}
+
+/** Estado de las copias impresas de una venta: pendiente → en proceso → entregado. */
+export async function estadoCopiasVenta(form: FormData) {
+  const id = String(form.get('id') || '');
+  const estado = String(form.get('estado') || '');
+  if (!['pendiente', 'en_proceso', 'entregado'].includes(estado)) return;
+  const sb = db();
+  const { data } = await sb.from('gv_ventas').select('event_id').eq('id', id).maybeSingle();
+  if (!data) return;
+  const { admin } = await requireAccesoEvento(data.event_id as string);
+  await sb.from('gv_ventas').update({ estado_copias: estado }).eq('id', id);
+  revalidatePath(panelEvento(data.event_id as string, admin));
 }

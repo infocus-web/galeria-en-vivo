@@ -1,6 +1,6 @@
 import Link from 'next/link';
 import QRCode from 'qrcode';
-import { countPhotos, db, fechaAR, getPhotos, getPrintOrder, getPrintOrders, printSizesOf, publicUrl, siteUrl, sizeSummary, type EventRow } from '@/lib/server';
+import { countPhotos, db, fechaAR, getPrecios, getPhotos, getPrintOrder, getPrintOrders, printSizesOf, publicUrl, siteUrl, sizeSummary, type EventRow } from '@/lib/server';
 import { deleteEvent, deleteOrder, extendEvent, setOrderStatus } from '@/app/admin/actions';
 import { albumStatus, fechaLarga, pesos } from '@/lib/album';
 import EventSettings from './EventSettings';
@@ -8,6 +8,9 @@ import CopyButton from './CopyButton';
 import WebUploader from './WebUploader';
 import CarpetaVigilada from './CarpetaVigilada';
 import FotosPanel from './FotosPanel';
+import VentaEvento from './VentaEvento';
+import VentasEvento from './VentasEvento';
+import { estadoConexion } from '@/lib/mp';
 
 /**
  * Panel de un evento: lo usan /admin/[id] (admin) y /panel/eventos/[id] (fotógrafo dueño).
@@ -30,8 +33,9 @@ export default async function PanelEvento({ ev, admin }: { ev: EventRow; admin: 
     if (page.length < 1000) break;
     before = page[page.length - 1].created_at;
   }
-  const [pedido, pedidos] = await Promise.all([getPrintOrder(ev.id, printSizesOf(ev)), getPrintOrders(ev.id)]);
+  const [pedido, pedidos, precios] = await Promise.all([getPrintOrder(ev.id, printSizesOf(ev)), getPrintOrders(ev.id), getPrecios(ev.id)]);
   const st = albumStatus(ev);
+  const mp = ev.fotografo_id ? await estadoConexion(ev.fotografo_id) : { conectado: false };
   const { data: pagos } = !admin ? { data: null } : await db()
     .from('gv_payments')
     .select('*')
@@ -56,6 +60,8 @@ export default async function PanelEvento({ ev, admin }: { ev: EventRow; admin: 
           Ver galería ↗
         </a>
       </div>
+
+      {ev.modo === 'venta' && <VentasEvento eventId={ev.id} />}
 
       {pedidos.length > 0 && (
         <section className="pn-card pedido" style={{ marginBottom: 18 }}>
@@ -196,6 +202,11 @@ export default async function PanelEvento({ ev, admin }: { ev: EventRow; admin: 
                 Cargá el mail del cliente en Opciones para que le lleguen los avisos (si no, te llegan solo a vos).
               </p>
             )}
+          </section>
+
+          <section className="pn-card">
+            <h2>Venta de fotos</h2>
+            <VentaEvento eventId={ev.id} modo={ev.modo ?? 'libre'} precios={precios} tamanos={printSizesOf(ev)} conFotos={total > 0} mpConectado={mp.conectado} admin={admin} />
           </section>
 
           <section className="pn-card">

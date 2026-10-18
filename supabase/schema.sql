@@ -105,3 +105,29 @@ create index if not exists gv_events_fotografo_idx on public.gv_events (fotograf
 -- Los eventos anteriores quedaron asignados a Infocus Producciones (de8d8d51-…).
 -- proteger_campos_fotografo(): ahora también deja pasar a la service role
 --   if public.es_admin() or auth.role() = 'service_role' then return new; end if;
+
+-- Etapa 3 (venta de fotos), tanda 1: modo del evento y precios
+alter table public.gv_events add column if not exists modo text not null default 'libre'; -- check (modo in ('ver','libre','venta'))
+create table if not exists public.gv_precios (
+  id uuid primary key default gen_random_uuid(),
+  event_id uuid not null references public.gv_events(id) on delete cascade,
+  tipo text not null check (tipo in ('foto', 'paquete', 'todas', 'copia')),
+  cantidad int check (cantidad is null or cantidad between 2 and 500), -- solo para 'paquete'
+  tamano text,                                                         -- solo para 'copia'
+  precio int not null check (precio >= 0),
+  created_at timestamptz not null default now(),
+  check ((tipo = 'paquete') = (cantidad is not null)),
+  check ((tipo = 'copia') = (tamano is not null))
+);
+create unique index if not exists gv_precios_unico on public.gv_precios (event_id, tipo, coalesce(cantidad, 0), coalesce(tamano, ''));
+alter table public.gv_precios enable row level security;
+
+-- Etapa 3, tanda 2: alta privada y marca de agua
+alter table public.gv_photos add column if not exists hd_path text;          -- foto limpia en el bucket privado galeria-ventas
+alter table public.gv_photos add column if not exists con_marca boolean not null default false;
+insert into storage.buckets (id, name, public) values ('galeria-ventas', 'galeria-ventas', false) on conflict (id) do nothing;
+
+-- Etapa 3, tanda 3: ventas (ver migración galeria_ventas). Tabla gv_ventas con items jsonb,
+-- fotos uuid[] descargables, copias jsonb, total/comisión, estado del pago, mp_payment_id único,
+-- token del link de descarga y RLS sin políticas (solo el servidor).
+-- Las credenciales de Mercado Pago de cada fotógrafo van en fotografos_mp (compartida con el marketplace), cifradas.

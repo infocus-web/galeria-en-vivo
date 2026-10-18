@@ -1,0 +1,70 @@
+import 'server-only';
+import path from 'node:path';
+import sharp from 'sharp';
+
+// Tipografía incluida en el proyecto (licencia OFL): los servidores de Vercel no traen fuentes instaladas.
+// next.config.mjs la incluye en la función de /api/upload.
+const FUENTE = path.join(process.cwd(), 'lib/fuentes/Inter-Bold.ttf');
+
+const LADO_MUESTRA = 1600; // lo que ve el invitado al abrir una foto en venta
+const LADO_MINI = 720; // miniatura de la grilla
+
+function escapar(texto: string) {
+  return texto.replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;');
+}
+
+/** Un «azulejo» con el nombre del estudio inclinado, que después se repite sobre toda la foto. */
+async function azulejo(texto: string, anchoFoto: number) {
+  const tamano = Math.max(16, Math.round(anchoFoto / 26));
+  const markup = escapar(texto.toUpperCase());
+  const capa = (color: string, alfa: string) =>
+    sharp({
+      text: {
+        text: `<span foreground="${color}" alpha="${alfa}" letter_spacing="2048">${markup}</span>`,
+        fontfile: FUENTE,
+        font: `Inter Bold ${tamano}`,
+        rgba: true,
+        dpi: 72,
+      },
+    })
+      .png()
+      .toBuffer();
+
+  // Sombra oscura suave + texto blanco: se lee sobre fotos claras y oscuras
+  const [sombra, blanco] = await Promise.all([capa('#000000', '20%'), capa('#ffffff', '46%')]);
+  const { width = 0, height = 0 } = await sharp(blanco).metadata();
+  const margen = Math.round(tamano * 1.4);
+  const conSombra = await sharp({ create: { width: width + 2, height: height + 2, channels: 4, background: { r: 0, g: 0, b: 0, alpha: 0 } } })
+    .composite([
+      { input: sombra, left: 2, top: 2 },
+      { input: blanco, left: 0, top: 0 },
+    ])
+    .png()
+    .toBuffer();
+
+  return sharp(conSombra)
+    .extend({ top: margen, bottom: margen, left: margen, right: margen, background: { r: 0, g: 0, b: 0, alpha: 0 } })
+    .rotate(-28, { background: { r: 0, g: 0, b: 0, alpha: 0 } })
+    .png()
+    .toBuffer();
+}
+
+async function conMarca(foto: Buffer, lado: number, texto: string, calidad: number) {
+  const { data, info } = await sharp(foto, { failOn: 'none' })
+    .rotate()
+    .resize({ width: lado, height: lado, fit: 'inside', withoutEnlargement: true })
+    .toBuffer({ resolveWithObject: true });
+  const capa = await azulejo(texto, info.width);
+  const out = await sharp(data).composite([{ input: capa, tile: true, blend: 'over' }]).jpeg({ quality: calidad, mozjpeg: true }).toBuffer();
+  return { data: out, width: info.width, height: info.height };
+}
+
+/**
+ * Versiones para mostrar de una foto en venta: muestra grande y miniatura, las dos con marca de agua.
+ * La foto limpia (la que se compra) se guarda aparte, en el bucket privado.
+ */
+export async function versionesConMarca(foto: Buffer, textoMarca: string) {
+  const texto = textoMarca.trim() || 'Fotos en vivo';
+  const [muestra, mini] = await Promise.all([conMarca(foto, LADO_MUESTRA, texto, 78), conMarca(foto, LADO_MINI, texto, 72)]);
+  return { muestra, mini };
+}

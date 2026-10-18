@@ -2,6 +2,17 @@ import 'server-only';
 import { createClient } from '@supabase/supabase-js';
 
 export const BUCKET = 'galeria-vivo';
+/** Bucket privado con las fotos limpias de los eventos en venta (solo el servidor accede). */
+export const BUCKET_VENTAS = 'galeria-ventas';
+
+/** Borra los archivos de unas fotos: las versiones públicas y, si las tiene, la limpia del bucket privado. */
+export async function borrarArchivos(fotos: { thumb_path: string; web_path: string; hd_path?: string | null }[]) {
+  if (!fotos.length) return;
+  const sb = db();
+  await sb.storage.from(BUCKET).remove(fotos.flatMap((p) => [p.thumb_path, p.web_path]));
+  const hd = fotos.map((p) => p.hd_path).filter((x): x is string => !!x);
+  if (hd.length) await sb.storage.from(BUCKET_VENTAS).remove(hd);
+}
 
 export type EventRow = {
   id: string;
@@ -27,7 +38,17 @@ export type EventRow = {
   reminders_sent?: string[];
   archived_at?: string | null;
   fotografo_id?: string | null;
+  /** 'ver' solo mirar · 'libre' descarga libre · 'venta' se compran */
+  modo?: 'ver' | 'libre' | 'venta';
 };
+
+export type Precio = { id: string; tipo: 'foto' | 'paquete' | 'todas' | 'copia'; cantidad: number | null; tamano: string | null; precio: number };
+
+export async function getPrecios(eventId: string) {
+  const { data } = await db().from('gv_precios').select('id,tipo,cantidad,tamano,precio').eq('event_id', eventId);
+  const orden = { foto: 0, paquete: 1, todas: 2, copia: 3 } as const;
+  return ((data ?? []) as Precio[]).sort((a, b) => orden[a.tipo] - orden[b.tipo] || (a.cantidad ?? 0) - (b.cantidad ?? 0));
+}
 
 export type PhotoRow = {
   id: string;
@@ -40,6 +61,8 @@ export type PhotoRow = {
   original_name: string;
   hidden?: boolean;
   to_print?: boolean;
+  hd_path?: string | null;
+  con_marca?: boolean;
   print_size?: string | null;
   print_qty?: number;
   created_at: string;

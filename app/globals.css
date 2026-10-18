@@ -510,3 +510,139 @@ a { color: inherit; }
 .lb-zoom:has(.lb-full.ok) .lb-thumb { visibility: hidden; transition: visibility 0s .25s; }
 .lb-thumb { filter: blur(6px); transform: scale(1.01); }
 .lb-full { transition: opacity .2s var(--ease); }
+
+/* ───────── Venta de fotos: carrito del invitado ───────── */
+.g-wrap { --menta: #c4f5ce; --menta-tinta: #10301a; }
+.g-wrap.con-carrito { padding-bottom: 84px; }
+
+.vc { margin-top: 18px; display: grid; justify-items: center; gap: 10px; max-width: 560px; }
+.vc-tit { font-size: 11px; letter-spacing: .24em; text-transform: uppercase; color: var(--muted); }
+.vc-precios { list-style: none; display: flex; flex-wrap: wrap; justify-content: center; gap: 6px; }
+.vc-precios li { font-size: 13px; padding: 6px 12px; border-radius: 999px; border: 1px solid var(--line); color: var(--muted); font-variant-numeric: tabular-nums; }
+.vc-precios b { color: var(--fg); font-weight: 600; margin-left: 4px; }
+.vc-ayuda { font-size: 13px; color: var(--muted); line-height: 1.5; text-wrap: balance; }
+.vc-mas { display: inline-grid; place-items: center; width: 18px; height: 18px; border-radius: 50%; background: var(--fg); color: var(--bg); font-weight: 600; font-size: 13px; line-height: 1; vertical-align: -3px; }
+.vc-todas {
+  margin-top: 4px; padding: 11px 20px; border-radius: 999px; background: var(--fg); color: var(--bg);
+  font-size: 14px; font-weight: 500; transition: transform .15s var(--ease), opacity .2s;
+}
+.vc-todas:active { transform: scale(.97); }
+
+/* Marca «+» sobre la miniatura */
+.g-tilew { position: relative; }
+.vc-marca {
+  position: absolute; right: 8px; bottom: 8px; z-index: 2;
+  width: 34px; height: 34px; border-radius: 50%; display: grid; place-items: center;
+  background: rgba(14, 13, 12, .55); color: #fff;
+  backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px);
+  box-shadow: 0 0 0 1px rgba(255,255,255,.28) inset;
+  transition: transform .15s var(--ease), background-color .2s, color .2s;
+}
+.vc-marca::before { content: ''; position: absolute; inset: -6px; } /* área táctil más grande */
+.vc-marca:active { transform: scale(.9); }
+.vc-marca.on { background: var(--menta); color: var(--menta-tinta); box-shadow: none; }
+.g-tilew:has(.vc-marca.on) .g-tile { outline: 3px solid var(--menta); outline-offset: -3px; }
+@media (hover: hover) and (pointer: fine) { .vc-marca:not(.on):hover { background: rgba(14, 13, 12, .75); } }
+
+/* Barra fija con el total */
+.vc-barra {
+  position: fixed; left: 0; right: 0; bottom: 0; z-index: 30;
+  padding: 0 12px max(12px, env(safe-area-inset-bottom));
+  display: flex; justify-content: center; pointer-events: none;
+  transform: translateY(110%); transition: transform .3s var(--ease);
+}
+.vc-barra.show { transform: none; }
+.vc-barra.show button { pointer-events: auto; }
+.vc-barra button {
+  width: min(100%, 460px); display: flex; align-items: center; gap: 12px;
+  padding: 10px 10px 10px 20px; border-radius: 999px;
+  background: var(--fg); color: var(--bg); box-shadow: 0 12px 34px rgba(0,0,0,.3);
+  font-size: 14px; transition: transform .15s var(--ease);
+}
+.vc-barra button:active { transform: scale(.98); }
+.vc-barra-n { font-weight: 500; }
+.vc-barra-t { margin-left: auto; font-variant-numeric: tabular-nums; opacity: .75; }
+.vc-barra-v { padding: 9px 16px; border-radius: 999px; background: var(--menta); color: var(--menta-tinta); font-weight: 600; }
+
+/* Panel del carrito: hoja inferior en celular, lateral en compu */
+.vc-capa { position: fixed; inset: 0; z-index: 55; background: rgba(0,0,0,.45); animation: lbIn .2s var(--ease); transition: opacity .18s var(--ease); }
+.vc-capa.sale { opacity: 0; }
+.vc-panel {
+  position: absolute; left: 0; right: 0; bottom: 0; max-height: 92dvh;
+  display: flex; flex-direction: column;
+  background: var(--bg); color: var(--fg); border-radius: 22px 22px 0 0;
+  box-shadow: 0 -20px 60px rgba(0,0,0,.3);
+  animation: vcSube .32s cubic-bezier(0.32, 0.72, 0, 1);
+  transition: transform .18s var(--ease);
+}
+.vc-capa.sale .vc-panel { transform: translateY(40px); }
+@keyframes vcSube { from { transform: translateY(100%); } }
+@media (min-width: 760px) {
+  .vc-panel { left: auto; top: 0; width: 440px; max-height: none; border-radius: 0; animation-name: vcLado; }
+  .vc-capa.sale .vc-panel { transform: translateX(40px); }
+}
+@keyframes vcLado { from { transform: translateX(100%); } }
+.vc-panel-cab { display: flex; align-items: center; justify-content: space-between; padding: 18px 20px 10px; }
+.vc-panel-cab h2 { font-family: var(--serif); font-weight: 400; font-size: 28px; }
+.vc-cerrar { width: 40px; height: 40px; border-radius: 50%; display: grid; place-items: center; color: var(--muted); transition: background-color .2s, transform .15s var(--ease); }
+.vc-cerrar:active { transform: scale(.94); }
+@media (hover: hover) and (pointer: fine) { .vc-cerrar:hover { background: var(--bg-2); } }
+.vc-cuerpo { overflow-y: auto; overscroll-behavior: contain; padding: 4px 20px max(24px, env(safe-area-inset-bottom)); display: grid; gap: 14px; }
+
+.vc-opcion { display: flex; gap: 12px; align-items: flex-start; padding: 14px; border-radius: 14px; border: 1px solid var(--line); cursor: pointer; transition: border-color .2s, background-color .2s; }
+.vc-opcion.on { border-color: var(--fg); background: var(--bg-2); }
+.vc-opcion input { margin-top: 3px; width: 18px; height: 18px; accent-color: var(--fg); }
+.vc-opcion b { display: block; font-weight: 600; font-size: 15px; }
+.vc-opcion small { display: block; font-size: 13px; color: var(--muted); margin-top: 2px; }
+.vc-sugerencia { text-align: left; padding: 12px 14px; border-radius: 14px; background: var(--menta); color: var(--menta-tinta); font-size: 14px; transition: transform .15s var(--ease); }
+.vc-sugerencia:active { transform: scale(.98); }
+
+.vc-fotos { list-style: none; display: grid; gap: 10px; }
+.vc-fotos li { display: flex; gap: 12px; align-items: center; }
+.vc-fotos img { width: 64px; height: 64px; object-fit: cover; border-radius: 8px; flex: none; }
+.vc-foto-info { flex: 1; min-width: 0; display: grid; gap: 6px; font-size: 14px; }
+.vc-copia { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+.vc-copia select { font: inherit; font-size: 13px; color: var(--fg); background: var(--bg-2); border: 1px solid var(--line); border-radius: 8px; padding: 6px 8px; max-width: 100%; }
+.vc-cant { display: inline-flex; align-items: center; border: 1px solid var(--line); border-radius: 999px; font-variant-numeric: tabular-nums; }
+.vc-cant button { width: 30px; height: 30px; font-size: 16px; }
+.vc-cant span { min-width: 18px; text-align: center; font-size: 13px; }
+.vc-quitar { width: 34px; height: 34px; border-radius: 50%; display: grid; place-items: center; color: var(--muted); flex: none; }
+.vc-vacio, .vc-nota { font-size: 13px; color: var(--muted); line-height: 1.5; }
+
+.vc-resumen { display: grid; gap: 6px; padding-top: 12px; border-top: 1px solid var(--line); font-size: 14px; font-variant-numeric: tabular-nums; }
+.vc-resumen div { display: flex; justify-content: space-between; gap: 12px; }
+.vc-resumen dd { white-space: nowrap; }
+.vc-ahorro { color: var(--muted); }
+.vc-total { font-size: 18px; font-weight: 600; padding-top: 6px; }
+
+.vc-form { display: grid; gap: 8px; }
+.vc-form input { font: inherit; font-size: 16px; padding: 12px 14px; border-radius: 12px; border: 1px solid var(--line); background: var(--bg-2); color: var(--fg); width: 100%; }
+.vc-form input:focus { outline: 2px solid var(--fg); outline-offset: 1px; }
+.vc-pagar { margin-top: 4px; padding: 15px; border-radius: 999px; background: var(--fg); color: var(--bg); font-weight: 600; font-size: 15px; transition: transform .15s var(--ease), opacity .2s; }
+.vc-pagar:active { transform: scale(.98); }
+.vc-pagar:disabled { opacity: .6; }
+.vc-error { font-size: 13px; color: #e5484d; }
+@media (prefers-reduced-motion: reduce) { .vc-panel, .vc-capa { animation: none; } .vc-barra { transition: none; } }
+
+/* ───────── Página de la compra (/compra/<token>) ───────── */
+.cp { padding: 0 16px 60px; }
+.cp-cab { padding: max(40px, env(safe-area-inset-top)) 0 20px; display: flex; flex-direction: column; align-items: center; gap: 8px; text-align: center; }
+.cp-titulo { font-family: var(--serif); font-weight: 400; font-size: clamp(30px, 7vw, 48px); line-height: 1.05; text-wrap: balance; }
+.cp-caja { max-width: 520px; margin: 0 auto; padding: 28px 22px; border-radius: 22px; background: var(--bg-2); border: 1px solid var(--line); display: grid; justify-items: center; gap: 12px; text-align: center; animation: entra .6s var(--ease) both; }
+.cp-caja h2 { font-family: var(--serif); font-weight: 400; font-size: 30px; line-height: 1.1; }
+.cp-texto { color: var(--muted); font-size: 15px; line-height: 1.55; text-wrap: pretty; }
+.cp-sello { width: 52px; height: 52px; border-radius: 50%; display: grid; place-items: center; }
+.cp-sello.ok { background: var(--menta); color: var(--menta-tinta); }
+.cp-sello.mal { background: rgba(229, 72, 77, .14); color: #e5484d; }
+.cp-sello.espera { width: 40px; height: 40px; border: 3px solid var(--line); border-top-color: var(--fg); animation: lbspin 1s linear infinite; }
+.cp-zip { display: grid; gap: 8px; width: 100%; margin-top: 4px; }
+.cp-boton { display: block; text-align: center; text-decoration: none; }
+.cp-copias { font-size: 14px; line-height: 1.5; padding: 12px 14px; border-radius: 14px; background: var(--bg); border: 1px solid var(--line); text-align: left; width: 100%; }
+.cp-fotos { max-width: 1100px; margin: 24px auto 0; display: grid; gap: 6px; grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); }
+@media (min-width: 640px) { .cp-fotos { grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 10px; } }
+.cp-foto { position: relative; display: block; overflow: hidden; border-radius: 6px; background: var(--bg-2); max-height: 320px; transition: transform .15s var(--ease); }
+.cp-foto:active { transform: scale(.98); }
+.cp-foto img { width: 100%; height: 100%; object-fit: cover; }
+.cp-foto span { position: absolute; right: 8px; bottom: 8px; width: 32px; height: 32px; border-radius: 50%; display: grid; place-items: center; background: rgba(14,13,12,.6); color: #fff; backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px); }
+.cp-detalle { max-width: 520px; margin: 28px auto 0; display: grid; gap: 10px; }
+@media (prefers-reduced-motion: reduce) { .cp-caja { animation: none; } }

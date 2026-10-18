@@ -6,7 +6,7 @@ import { revalidatePath } from 'next/cache';
 import { CLIENT_COOKIE, findClientEvent, getClientEvent, signClient } from '@/lib/client';
 import { Resend } from 'resend';
 import { PLANES, albumStatus, planPrice } from '@/lib/album';
-import { BUCKET, broadcast, db, getPrintOrder, printSizesOf, siteUrl, toClient, type PhotoRow } from '@/lib/server';
+import { BUCKET, borrarArchivos, broadcast, db, getPrintOrder, printSizesOf, siteUrl, toClient, type PhotoRow } from '@/lib/server';
 
 export async function clientLogin(_: unknown, form: FormData) {
   const ev = await findClientEvent(String(form.get('user') || ''), String(form.get('pass') || ''));
@@ -35,7 +35,7 @@ async function ownPhoto(id: string) {
   if (!ev) redirect('/cliente');
   const { data } = await db()
     .from('gv_photos')
-    .select('id,event_id,thumb_path,web_path,width,height,color,original_name,hidden,to_print,print_size,print_qty,created_at')
+    .select('id,event_id,thumb_path,web_path,hd_path,width,height,color,original_name,hidden,to_print,print_size,print_qty,created_at')
     .eq('id', id)
     .eq('event_id', ev.id)
     .maybeSingle();
@@ -164,7 +164,7 @@ export async function deleteForever(id: string) {
   const p = await ownPhoto(id);
   if (!p) return;
   await db().from('gv_photos').delete().eq('id', id);
-  await db().storage.from(BUCKET).remove([p.thumb_path, p.web_path]);
+  await borrarArchivos([p]);
   await broadcast(p.event_id, 'borrada', { id });
   revalidatePath('/cliente/fotos');
 }
