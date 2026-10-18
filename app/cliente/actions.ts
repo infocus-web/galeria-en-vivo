@@ -3,7 +3,7 @@
 import { cookies } from 'next/headers';
 import { redirect } from 'next/navigation';
 import { revalidatePath } from 'next/cache';
-import { CLIENT_COOKIE, findClientEvent, getClientEvent, signClient } from '@/lib/client';
+import { CLIENT_COOKIE, findClientEvent, getClientEvent, hashClientPass, signClient } from '@/lib/client';
 import { Resend } from 'resend';
 import { PLANES, albumStatus, planPrice } from '@/lib/album';
 import { BUCKET, borrarArchivos, broadcast, db, getPrintOrder, printSizesOf, siteUrl, toClient, type PhotoRow } from '@/lib/server';
@@ -216,4 +216,23 @@ export async function startRenewal(plan: 'mes' | 'anio') {
   const pref = (await r.json()) as { id: string; init_point: string };
   await sb.from('gv_payments').update({ mp_preference_id: pref.id }).eq('id', row.id);
   return { url: pref.init_point, error: null };
+}
+
+export type EstadoClave = { error?: string; ok?: boolean } | null;
+
+/** El cliente cambia su clave: tiene que poner la actual (por si dejó la sesión abierta en otra compu). */
+export async function cambiarClaveCliente(_: EstadoClave, form: FormData): Promise<EstadoClave> {
+  const ev = await getClientEvent();
+  if (!ev) redirect('/cliente');
+  const actual = String(form.get('actual') || '');
+  const nueva = String(form.get('nueva') || '');
+  if (nueva.length < 6) return { error: 'La clave nueva tiene que tener al menos 6 caracteres.' };
+  if (nueva !== String(form.get('repetir') || '')) return { error: 'Las dos claves nuevas no coinciden.' };
+  const ok = ev.client_user ? await findClientEvent(ev.client_user, actual) : null;
+  if (!ok || ok.id !== ev.id) {
+    await new Promise((r) => setTimeout(r, 800));
+    return { error: 'La clave actual no es correcta.' };
+  }
+  await db().from('gv_events').update({ client_pass_hash: hashClientPass(nueva, ev.id) }).eq('id', ev.id);
+  return { ok: true };
 }

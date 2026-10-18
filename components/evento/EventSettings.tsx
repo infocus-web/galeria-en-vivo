@@ -1,9 +1,18 @@
 'use client';
 
-import { useActionState } from 'react';
+import { useActionState, useState } from 'react';
 import { updateEvent } from '@/app/admin/actions';
 import type { EventRow } from '@/lib/server';
 import CopyButton from './CopyButton';
+
+/** Clave fácil de dictar o tipear en el celular: sílabas sin letras confusas + dos números (ej. mora-tefi-47). */
+function generarClave() {
+  const cons = 'bcdfgjkmnprstvz';
+  const voc = 'aeiou';
+  const r = (n: number) => crypto.getRandomValues(new Uint32Array(1))[0] % n;
+  const silaba = () => cons[r(cons.length)] + voc[r(voc.length)];
+  return `${silaba()}${silaba()}-${silaba()}${silaba()}-${10 + r(90)}`;
+}
 
 export default function EventSettings({
   ev,
@@ -20,6 +29,7 @@ export default function EventSettings({
   linkCliente: string;
 }) {
   const [state, action, pending] = useActionState(updateEvent.bind(null, ev.id), null);
+  const [clave, setClave] = useState('');
 
   return (
     <form action={action} className="f">
@@ -63,21 +73,34 @@ export default function EventSettings({
         </label>
         <label>
           Clave del cliente {ev.client_user ? '(dejala vacía para no cambiarla)' : ''}
-          <input type="text" name="client_pass" defaultValue="" autoComplete="off" />
+          <span className="clave-gen">
+            <input type="text" name="client_pass" value={clave} onChange={(e) => setClave(e.target.value)} autoComplete="off" spellCheck={false} />
+            <button type="button" className="btn ghost" onClick={() => setClave(generarClave())}>
+              Generar
+            </button>
+          </span>
         </label>
       </div>
-      {ev.client_user && (
+      {clave && <p className="clave-aviso">Anotala o copiala ahora: al guardar se guarda cifrada y después no se puede ver.</p>}
+      {(ev.client_user || clave) && (
         <div className="acceso-cli">
           <span>
-            Tu cliente entra en <a href={linkCliente} target="_blank" rel="noreferrer">{linkCliente.replace(/^https?:\/\//, '')}</a> con el usuario{' '}
-            <b>{ev.client_user}</b> y su clave.
+            Tu cliente entra en <a href={linkCliente} target="_blank" rel="noreferrer">{linkCliente.replace(/^https?:\/\//, '')}</a>
+            {ev.client_user ? (
+              <>
+                {' '}con el usuario <b>{ev.client_user}</b> y su clave. Desde ahí la puede cambiar.
+              </>
+            ) : (
+              '. Guardá para activar el acceso.'
+            )}
           </span>
           <div className="row">
             <CopyButton text={linkCliente} label="Copiar link" />
             <CopyButton
               text={`Hola! Para ver y elegir las fotos de «${ev.name}» entrá a ${linkCliente}
-Usuario: ${ev.client_user}
-Clave: la que te pasé`}
+Usuario: ${ev.client_user || '(el que te pase)'}
+Clave: ${clave || 'la que te pasé'}
+Después podés cambiar la clave desde ahí.`}
               label="Copiar mensaje para el cliente"
             />
           </div>
