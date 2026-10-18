@@ -6,6 +6,7 @@ import { albumStatus, fechaLarga, pesos } from '@/lib/album';
 import EventSettings from './EventSettings';
 import CopyButton from './CopyButton';
 import WebUploader from './WebUploader';
+import CarpetaVigilada from './CarpetaVigilada';
 
 /**
  * Panel de un evento: lo usan /admin/[id] (admin) y /panel/eventos/[id] (fotógrafo dueño).
@@ -199,6 +200,11 @@ export default async function PanelEvento({ ev, admin }: { ev: EventRow; admin: 
           <section className="pn-card">
             <h2>Subir fotos</h2>
             <WebUploader slug={ev.slug} total={total} />
+          </section>
+
+          <section className="pn-card">
+            <h2>Subida automática</h2>
+            <CarpetaVigilada slug={ev.slug} />
           </section>
 
           <section className="pn-card">
