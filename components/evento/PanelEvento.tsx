@@ -226,6 +226,7 @@ export default async function PanelEvento({ ev, admin }: { ev: EventRow; admin: 
               admin={admin}
               logoUrl={ev.logo_path ? publicUrl(ev.logo_path) : null}
               coverUrl={ev.cover_path ? publicUrl(ev.cover_path) : null}
+              linkCliente={`${siteUrl()}/cliente`}
             />
           </section>
 
