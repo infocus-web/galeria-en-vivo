@@ -15,6 +15,8 @@ export type Venta = {
   todas: boolean;
   fotos: string[];
   copias: { foto: string; tamano: string; cant: number }[];
+  entrega: 'retiro' | 'envio' | null;
+  direccion: string | null;
   total: number;
   comision: number;
   estado: 'pendiente' | 'aprobado' | 'rechazado' | 'reintegrado';
@@ -107,13 +109,20 @@ async function avisarVenta(v: Venta, base: string) {
   if (!key) return;
   const sb = db();
   const [{ data: ev }, { data: f }] = await Promise.all([
-    sb.from('gv_events').select('name').eq('id', v.event_id).maybeSingle(),
+    sb.from('gv_events').select('name,copias_retiro_lugar').eq('id', v.event_id).maybeSingle(),
     v.fotografo_id ? sb.from('fotografos').select('nombre,email').eq('id', v.fotografo_id).maybeSingle() : Promise.resolve({ data: null }),
   ]);
   const evento = (ev?.name as string) || 'tu evento';
   const estudio = (f?.nombre as string) || 'el fotógrafo';
   const link = `${base}/compra/${v.token}`;
   const hayCopias = v.copias.length > 0;
+  const lugar = (ev?.copias_retiro_lugar as string | null) || null;
+  // Cómo recibe las copias, en una frase para el comprador y otra para el fotógrafo
+  const entregaComprador =
+    v.entrega === 'envio'
+      ? `Las copias impresas las prepara ${estudio} y te las envía a: ${v.direccion}.`
+      : `Las copias impresas las prepara ${estudio}. Retiro: ${lugar || 'te escribe para coordinar dónde retirarlas'}.`;
+  const entregaFotografo = v.entrega === 'envio' ? `Envío a domicilio: ${v.direccion}` : `Retiro${lugar ? `: ${lugar}` : ''}`;
   const resend = new Resend(key);
 
   try {
@@ -123,7 +132,7 @@ async function avisarVenta(v: Venta, base: string) {
       subject: `Tus fotos de ${evento}`,
       text:
         `¡Gracias por tu compra, ${v.comprador_nombre}!\n\nDescargá tus fotos acá: ${link}\n` +
-        (hayCopias ? `\nLas copias impresas las prepara ${estudio} y se pone en contacto para la entrega.\n` : '') +
+        (hayCopias ? `\n${entregaComprador}\n` : '') +
         `\nTotal pagado: ${pesos(v.total)}`,
       html:
         `<div style="font:15px Arial;color:#1c1c1e;max-width:520px">` +
@@ -133,7 +142,7 @@ async function avisarVenta(v: Venta, base: string) {
         `<table style="border-collapse:collapse;margin-top:18px">${tablaItems(v.items)}` +
         `<tr><td style="padding:10px 0 0;font:bold 15px Arial;border-top:1px solid #ddd">Total</td>` +
         `<td style="padding:10px 0 0 24px;font:bold 15px Arial;text-align:right;border-top:1px solid #ddd">${pesos(v.total)}</td></tr></table>` +
-        (hayCopias ? `<p style="color:#555">Las copias impresas las prepara ${estudio} y se pone en contacto para la entrega.</p>` : '') +
+        (hayCopias ? `<p style="color:#555">${entregaComprador}</p>` : '') +
         `<p style="color:#888;font-size:13px;margin-top:24px">Guardá este mail: el link sirve para volver a descargarlas.</p></div>`,
     });
   } catch {}
@@ -148,14 +157,14 @@ async function avisarVenta(v: Venta, base: string) {
         `${v.comprador_nombre} (${v.comprador_email}${v.comprador_whatsapp ? `, ${v.comprador_whatsapp}` : ''}) compró:\n` +
         v.items.map((l) => `${l.cantidad} × ${l.titulo}`).join('\n') +
         `\n\nTotal: ${pesos(v.total)}` +
-        (hayCopias ? `\n\nIncluye copias impresas: tenés que prepararlas y entregarlas.` : '') +
+        (hayCopias ? `\n\nIncluye copias impresas: tenés que prepararlas. ${entregaFotografo}.` : '') +
         `\n\nPanel: ${base}/panel/eventos/${v.event_id}`,
       html:
         `<div style="font:15px Arial;color:#1c1c1e;max-width:520px"><h2 style="font-weight:400">Nueva venta · ${evento}</h2>` +
         `<p><b>${v.comprador_nombre}</b> · ${v.comprador_email}${v.comprador_whatsapp ? ` · ${v.comprador_whatsapp}` : ''}</p>` +
         `<table style="border-collapse:collapse">${tablaItems(v.items)}</table>` +
         `<p style="font-size:17px"><b>Total: ${pesos(v.total)}</b></p>` +
-        (hayCopias ? `<p style="background:#c4f5ce;padding:10px 14px;border-radius:10px">Incluye copias impresas: tenés que prepararlas y entregarlas.</p>` : '') +
+        (hayCopias ? `<p style="background:#c4f5ce;padding:10px 14px;border-radius:10px">Incluye copias impresas: tenés que prepararlas.<br><b>${entregaFotografo}</b></p>` : '') +
         `<p><a href="${base}/panel/eventos/${v.event_id}">Ver en el panel</a></p></div>`,
     });
   } catch {}

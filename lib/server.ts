@@ -40,6 +40,11 @@ export type EventRow = {
   fotografo_id?: string | null;
   /** 'ver' solo mirar · 'libre' descarga libre · 'venta' se compran */
   modo?: 'ver' | 'libre' | 'venta';
+  /** Copias impresas: mínimo por pedido y formas de entrega */
+  copias_minimo?: number | null;
+  copias_retiro?: boolean;
+  copias_retiro_lugar?: string | null;
+  copias_envio?: number | null;
 };
 
 export type Precio = { id: string; tipo: 'foto' | 'paquete' | 'todas' | 'copia'; cantidad: number | null; tamano: string | null; precio: number };

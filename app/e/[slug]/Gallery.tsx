@@ -134,7 +134,7 @@ export default function Gallery(props: Props) {
   });
 
   const venta = props.venta ?? null;
-  const carrito = useCarrito(eventId, venta?.precios ?? []);
+  const carrito = useCarrito(eventId, venta?.precios ?? [], venta?.entrega);
   const [verCarrito, setVerCarrito] = useState(false);
   const cerrarCarrito = useCallback(() => setVerCarrito(false), []);
 

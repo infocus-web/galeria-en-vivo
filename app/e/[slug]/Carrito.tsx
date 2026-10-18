@@ -2,18 +2,24 @@
 
 import { useEffect, useMemo, useRef, useState, useTransition } from 'react';
 import type { ClientPhoto } from '@/lib/server';
-import { cotizar, pesos, type Copia, type PrecioLista } from '@/lib/precios';
+import { cotizar, pesos, totalCopias, type Copia, type EntregaCopias, type PrecioLista } from '@/lib/precios';
 import { iniciarCompra } from './comprar';
 
-export type VentaInfo = { precios: PrecioLista[]; estudio: string; cobra: boolean; whatsapp: string | null };
+export type VentaInfo = { precios: PrecioLista[]; estudio: string; cobra: boolean; whatsapp: string | null; entrega: EntregaCopias };
+
+/** Formas de entrega que ofrece el evento (si no configuró ninguna, se asume retiro). */
+const formasEntrega = (e: EntregaCopias) => ({ retiro: e.retiro || !e.envio, envio: e.envio });
 
 type Estado = { fotos: string[]; todas: boolean; copias: Copia[] };
 const VACIO: Estado = { fotos: [], todas: false, copias: [] };
 
 /** Carrito del invitado. Se guarda en el navegador para no perderlo si recarga o vuelve más tarde. */
-export function useCarrito(eventId: string, precios: PrecioLista[]) {
+export function useCarrito(eventId: string, precios: PrecioLista[], entregaEv?: EntregaCopias) {
   const clave = `carrito-${eventId}`;
   const [c, setC] = useState<Estado>(VACIO);
+  const formas = entregaEv ? formasEntrega(entregaEv) : { retiro: true, envio: null };
+  // Si hay una sola forma de entrega, queda elegida
+  const [entrega, setEntrega] = useState<'retiro' | 'envio' | null>(formas.retiro && !formas.envio ? 'retiro' : !formas.retiro && formas.envio ? 'envio' : null);
   const listo = useRef(false);
 
   useEffect(() => {
@@ -31,12 +37,19 @@ export function useCarrito(eventId: string, precios: PrecioLista[]) {
   }, [c, clave]);
 
   const sel = useMemo(() => new Set(c.fotos), [c.fotos]);
-  const cot = useMemo(() => cotizar(precios, c.fotos.length, c.copias, c.todas), [precios, c]);
+  const envio = entrega === 'envio' ? entregaEv?.envio ?? null : null;
+  const cot = useMemo(() => cotizar(precios, c.fotos.length, c.copias, c.todas, envio), [precios, c, envio]);
+  const nCopias = totalCopias(c.copias);
+  const faltanCopias = c.copias.length && entregaEv?.minimo ? Math.max(0, entregaEv.minimo - nCopias) : 0;
 
   return {
     ...c,
     sel,
     cot,
+    entrega,
+    setEntrega,
+    nCopias,
+    faltanCopias,
     vacio: !c.todas && !c.fotos.length && !c.copias.length,
     alternar: (id: string) =>
       setC((s) =>
@@ -85,7 +98,7 @@ export function VentaCabecera({ venta, total, carrito, abrir }: { venta: VentaIn
             Todas ({total}) <b>{pesos(todas)}</b>
           </li>
         )}
-        {copias && <li>Copias impresas</li>}
+        {copias && <li>Copias impresas{venta.entrega.minimo ? ` (mín. ${venta.entrega.minimo})` : ''}</li>}
       </ul>
       {venta.cobra ? (
         <p className="vc-ayuda">
@@ -196,6 +209,8 @@ export function PanelCarrito({
         nombre: String(f.get('nombre') || ''),
         email: String(f.get('email') || ''),
         whatsapp: String(f.get('whatsapp') || ''),
+        entrega: carrito.copias.length ? carrito.entrega : null,
+        direccion: String(f.get('direccion') || ''),
       });
       if (r.url) window.location.href = r.url;
       else setError(r.error);
@@ -204,6 +219,8 @@ export function PanelCarrito({
 
   const lista = carrito.fotos.map((id) => fotos.get(id)).filter((p): p is ClientPhoto => !!p);
   const hayCopias = carrito.copias.length > 0;
+  const formas = formasEntrega(venta.entrega);
+  const falta = hayCopias && (carrito.faltanCopias > 0 || !carrito.entrega);
 
   return (
     <div className={`vc-capa${saliendo ? ' sale' : ''}`} onClick={salir}>
@@ -290,6 +307,37 @@ export function PanelCarrito({
 
           {!carrito.vacio && (
             <>
+              {hayCopias && (
+                <div className="vc-entrega">
+                  <p className="vc-entrega-tit">
+                    Copias impresas · {carrito.nCopias} {carrito.nCopias === 1 ? 'copia' : 'copias'}
+                  </p>
+                  {carrito.faltanCopias > 0 && (
+                    <p className="vc-minimo" role="status">
+                      El pedido mínimo es de {venta.entrega.minimo} copias: sumá {carrito.faltanCopias} más (podés subir la cantidad de una foto) o sacá las copias.
+                    </p>
+                  )}
+                  {formas.retiro && (
+                    <label className={`vc-opcion${carrito.entrega === 'retiro' ? ' on' : ''}`}>
+                      <input type="radio" name="entrega_sel" checked={carrito.entrega === 'retiro'} onChange={() => carrito.setEntrega('retiro')} />
+                      <span>
+                        <b>Retiro gratis</b>
+                        <small>{venta.entrega.lugar || `Coordinás con ${venta.estudio} dónde retirarlas.`}</small>
+                      </span>
+                    </label>
+                  )}
+                  {formas.envio && (
+                    <label className={`vc-opcion${carrito.entrega === 'envio' ? ' on' : ''}`}>
+                      <input type="radio" name="entrega_sel" checked={carrito.entrega === 'envio'} onChange={() => carrito.setEntrega('envio')} />
+                      <span>
+                        <b>Envío a domicilio · {pesos(formas.envio)}</b>
+                        <small>Se suma una vez al total.</small>
+                      </span>
+                    </label>
+                  )}
+                </div>
+              )}
+
               <dl className="vc-resumen">
                 {cot.lineas.map((l) => (
                   <div key={l.titulo}>
@@ -316,6 +364,9 @@ export function PanelCarrito({
                 <form className="vc-form" action={pagar}>
                   <input name="nombre" placeholder="Tu nombre" autoComplete="name" required maxLength={80} />
                   <input name="email" type="email" placeholder="Tu mail (ahí te llegan las fotos)" autoComplete="email" required maxLength={120} />
+                  {hayCopias && carrito.entrega === 'envio' && (
+                    <input name="direccion" placeholder="Dirección de envío (calle, número, localidad)" autoComplete="street-address" required maxLength={300} />
+                  )}
                   <input
                     name="whatsapp"
                     type="tel"
@@ -329,8 +380,14 @@ export function PanelCarrito({
                       {error}
                     </p>
                   )}
-                  <button className="vc-pagar" disabled={pending}>
-                    {pending ? 'Abriendo Mercado Pago…' : `Pagar ${pesos(cot.total)}`}
+                  <button className="vc-pagar" disabled={pending || falta}>
+                    {pending
+                      ? 'Abriendo Mercado Pago…'
+                      : hayCopias && carrito.faltanCopias > 0
+                        ? `Faltan ${carrito.faltanCopias} ${carrito.faltanCopias === 1 ? 'copia' : 'copias'} para el mínimo`
+                        : hayCopias && !carrito.entrega
+                          ? 'Elegí cómo recibir las copias'
+                          : `Pagar ${pesos(cot.total)}`}
                   </button>
                   <p className="vc-nota">
                     Pagás con Mercado Pago a {venta.estudio}. Al terminar, descargás las fotos en alta y te llega el link por mail.

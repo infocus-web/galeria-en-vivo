@@ -103,6 +103,15 @@ export default async function VentasEvento({ eventId }: { eventId: string }) {
                           );
                         })}
                       </div>
+                      <p className="vs-entrega">
+                        {v.entrega === 'envio' ? (
+                          <>
+                            <b>Envío a domicilio:</b> {v.direccion}
+                          </>
+                        ) : (
+                          <b>Retira en persona</b>
+                        )}
+                      </p>
                       <form action={estadoCopiasVenta} className="vs-estado">
                         <span className={`pn-tag ${v.estado_copias === 'entregado' ? 'on' : 'print'}`}>{c.txt}</span>
                         <input type="hidden" name="id" value={v.id} />

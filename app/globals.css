@@ -658,3 +658,9 @@ a { color: inherit; }
 @keyframes ccEntra { from { opacity: 0; transform: scale(.96); } }
 .cc-ok { display: grid; gap: 12px; font-size: 14px; line-height: 1.5; }
 @media (prefers-reduced-motion: reduce) { .cc-pop { animation: none; } }
+
+/* Carrito: entrega de las copias impresas */
+.vc-entrega { display: grid; gap: 8px; padding-top: 12px; border-top: 1px solid var(--line); }
+.vc-entrega-tit { font-size: 13px; color: var(--muted); }
+.vc-minimo { font-size: 13.5px; line-height: 1.45; padding: 10px 12px; border-radius: 12px; background: var(--menta); color: var(--menta-tinta); }
+.vc-opcion input[type='radio'] { accent-color: var(--fg); }

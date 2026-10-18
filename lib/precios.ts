@@ -64,7 +64,13 @@ export function mejorDigital(n: number, lista: PrecioLista[]) {
   return { total: costo[n], lineas, sueltasTotal: n * suelta };
 }
 
-export function cotizar(lista: PrecioLista[], fotos: number, copias: Copia[], pideTodas = false): Cotizacion {
+/** Cómo se entregan las copias impresas de un evento. */
+export type EntregaCopias = { minimo: number | null; retiro: boolean; lugar: string | null; envio: number | null };
+
+export const totalCopias = (copias: Copia[]) => copias.reduce((s, c) => s + Math.max(1, Math.round(c.cant)), 0);
+
+/** `envio`: costo a sumar una vez si las copias van a domicilio (null si las retira). */
+export function cotizar(lista: PrecioLista[], fotos: number, copias: Copia[], pideTodas = false, envio: number | null = null): Cotizacion {
   const precioTodas = lista.find((p) => p.tipo === 'todas')?.precio ?? null;
   const dig = fotos > 0 ? mejorDigital(fotos, lista) : { total: 0, lineas: [] as Linea[], sueltasTotal: 0 };
 
@@ -79,6 +85,7 @@ export function cotizar(lista: PrecioLista[], fotos: number, copias: Copia[], pi
     const p = lista.find((x) => x.tipo === 'copia' && x.tamano === tamano);
     if (p) lineas.push({ titulo: `Copia impresa ${tamano} cm`, cantidad: cant, unitario: p.precio });
   }
+  if (envio && copias.length) lineas.push({ titulo: 'Envío a domicilio', cantidad: 1, unitario: envio });
 
   const total = lineas.reduce((s, l) => s + l.cantidad * l.unitario, 0);
   const extra = precioTodas !== null && !usarTodas && fotos > 0 ? precioTodas - dig.total : null;
