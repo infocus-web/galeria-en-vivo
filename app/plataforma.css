@@ -103,76 +103,6 @@
 }
 @media (hover: hover) and (pointer: fine) { a.g-credito-wa:hover { border-color: var(--accent); color: var(--fg); } }
 
-/* Inicio */
-.lp { max-width: 1120px; margin: 0 auto; padding: 0 16px; }
-@media (min-width: 640px) { .lp { padding: 0 24px; } }
-.lp-nav { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 22px 0; }
-.lp-marca { font-family: var(--serif); font-size: 22px; }
-.lp-link { font-size: 14px; text-decoration: none; color: var(--muted); padding: 8px 6px; transition: color .2s; }
-@media (hover: hover) and (pointer: fine) { .lp-link:hover { color: var(--fg); } }
-.lp-hero { display: grid; gap: 48px; align-items: center; padding: 40px 0 96px; }
-@media (min-width: 900px) { .lp-hero { grid-template-columns: 1.1fr 1fr; padding: 72px 0 128px; } }
-.lp-hero h1 {
-  font-family: var(--serif); font-weight: 400;
-  font-size: clamp(44px, 7.2vw, 88px); line-height: .98; letter-spacing: -0.02em;
-  text-wrap: balance; margin-bottom: 24px;
-}
-.lp-hero p { font-size: 17px; color: #cfc8bc; max-width: 46ch; margin-bottom: 32px; text-wrap: pretty; }
-.lp-cta { padding: 14px 22px; font-size: 15px; }
-
-/* Mosaico del inicio: las fotos van llegando como en la galería real */
-.lp-mosaico { position: relative; border-radius: 16px; overflow: hidden; background: var(--bg-2); padding: 10px; max-height: 380px; }
-@media (min-width: 900px) { .lp-mosaico { max-height: 560px; } }
-.lp-cols { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
-.lp-col { display: grid; gap: 8px; align-content: start; }
-.lp-col:nth-child(2) { margin-top: -34px; }
-.lp-col span { display: block; border-radius: 4px; animation: llega .9s var(--ease) both; }
-@keyframes llega { from { opacity: 0; transform: translateY(-10px) scale(.97); filter: blur(6px); } }
-.lp-mosaico::after {
-  content: ""; position: absolute; inset: auto 0 0; height: 30%;
-  background: linear-gradient(transparent, var(--bg-2)); pointer-events: none;
-}
-.lp-vivo {
-  position: absolute; z-index: 2; top: 20px; left: 20px;
-  display: inline-flex; align-items: center; gap: 8px;
-  padding: 6px 12px; border-radius: 999px; background: rgba(14, 13, 12, .72);
-  font-size: 11px; letter-spacing: .14em; text-transform: uppercase;
-}
-.lp-vivo i { width: 7px; height: 7px; border-radius: 50%; background: var(--live); animation: late 2s ease-in-out infinite; }
-@keyframes late { 50% { opacity: .35; } }
-
-.lp-sec { padding: 72px 0; border-top: 1px solid var(--line); display: grid; gap: 32px; }
-@media (min-width: 900px) { .lp-sec { grid-template-columns: 260px 1fr; gap: 48px; } }
-.lp-sec h2, .lp-fin h2 { font-family: var(--serif); font-weight: 400; font-size: clamp(30px, 4vw, 40px); line-height: 1.08; letter-spacing: -0.01em; }
-.lp-pasos { list-style: none; counter-reset: paso; display: grid; gap: 28px; }
-.lp-pasos li { counter-increment: paso; display: grid; grid-template-columns: 44px 1fr; column-gap: 12px; row-gap: 4px; }
-.lp-pasos li::before { content: counter(paso); grid-row: span 2; font-family: var(--serif); font-size: 30px; line-height: 1; color: var(--accent); }
-.lp-pasos b { font-size: 18px; font-weight: 500; }
-.lp-pasos span, .lp-inc dd { color: #a39d94; font-size: 15px; max-width: 58ch; text-wrap: pretty; }
-.lp-inc { display: grid; gap: 28px 40px; }
-@media (min-width: 700px) { .lp-inc { grid-template-columns: 1fr 1fr; } }
-.lp-inc dt { font-size: 17px; font-weight: 500; margin-bottom: 4px; }
-
-.lp-planes { display: grid; gap: 1px; background: var(--line); border: 1px solid var(--line); border-radius: 16px; overflow: hidden; }
-@media (min-width: 700px) { .lp-planes { grid-template-columns: 1fr 1fr; } }
-.lp-planes article { background: var(--bg); padding: 28px 26px; display: grid; gap: 8px; align-content: start; }
-.lp-planes article.pro { background: var(--bg-2); }
-.lp-planes h3 { font-size: 14px; font-weight: 500; color: var(--muted); }
-.lp-planes .pro h3 { color: var(--accent); }
-.lp-precio { font-family: var(--serif); font-size: 56px; line-height: 1; font-variant-numeric: lining-nums; }
-.lp-precio small { font-family: var(--sans); font-size: 14px; color: var(--muted); }
-.lp-planes article p:last-child { color: #cfc8bc; font-size: 15px; }
-.lp-nota { font-size: 13px; color: var(--muted); }
-@media (min-width: 900px) { .lp-nota { grid-column: 2; margin-top: -12px; } }
-
-.lp-fin { padding: 96px 0; border-top: 1px solid var(--line); display: grid; gap: 28px; justify-items: start; }
-.lp-pie { display: flex; justify-content: space-between; padding: 28px 0 40px; border-top: 1px solid var(--line); font-size: 13px; color: var(--muted); }
-.lp-pie a { color: var(--muted); text-underline-offset: 3px; }
-
-@media (prefers-reduced-motion: reduce) {
-  .lp-col span, .lp-vivo i, .ct-listo, .es-ok { animation: none; }
-}
-
 /* Subida automática (carpeta vigilada) */
 .cv { display: grid; gap: 14px; }
 .cv-txt { font-size: 14px; color: #cfc8bc; max-width: 62ch; text-wrap: pretty; }
@@ -188,47 +118,6 @@
 .cv-punto { width: 9px; height: 9px; border-radius: 50%; background: #6fcf8f; box-shadow: 0 0 0 0 rgba(111, 207, 143, .5); animation: cv-late 2s ease-out infinite; }
 @keyframes cv-late { 70% { box-shadow: 0 0 0 8px rgba(111, 207, 143, 0); } 100% { box-shadow: 0 0 0 0 rgba(111, 207, 143, 0); } }
 @media (prefers-reduced-motion: reduce) { .cv-punto, .cv-vivo { animation: none; } }
-
-/* Inicio: galería de ejemplo funcionando dentro de un celular */
-.lp-tel { margin: 0; display: grid; justify-items: center; gap: 16px; }
-.lp-tel-marco {
-  padding: 10px; border-radius: 46px; background: #050505;
-  box-shadow: 0 30px 80px rgba(0, 0, 0, .55), 0 0 0 1px rgba(242, 239, 233, .1);
-  animation: aparece .6s var(--ease) both;
-}
-/* La galería se dibuja a 375 px de ancho (un celular real) y se escala para entrar en el marco */
-.lp-tel-pantalla { width: 260px; height: 541px; border-radius: 36px; overflow: hidden; position: relative; background: var(--bg); }
-.lp-tel-pantalla iframe { position: absolute; top: 0; left: 0; width: 375px; height: 780px; border: 0; transform: scale(.6933); transform-origin: 0 0; }
-@media (min-width: 900px) {
-  .lp-tel-pantalla { width: 300px; height: 624px; }
-  .lp-tel-pantalla iframe { transform: scale(.8); }
-}
-.lp-tel figcaption { font-size: 13px; color: var(--muted); text-align: center; max-width: 32ch; text-wrap: balance; }
-.lp-tel figcaption a { color: var(--fg); text-underline-offset: 3px; text-decoration-color: rgba(242, 239, 233, .35); }
-
-/* Inicio: planes y preguntas */
-.lp-planes-col { display: grid; gap: 16px; }
-.lp-planes-intro { font-size: 15px; color: #cfc8bc; max-width: 62ch; text-wrap: pretty; }
-.lp-planes-intro b { color: var(--fg); font-weight: 500; }
-.lp-planes-col .lp-nota { grid-column: auto; margin-top: 0; }
-.lp-faq { display: grid; border-top: 1px solid var(--line); }
-.lp-faq details { border-bottom: 1px solid var(--line); }
-.lp-faq summary {
-  list-style: none; cursor: pointer; padding: 18px 36px 18px 0; position: relative;
-  font-size: 17px; font-weight: 500;
-}
-.lp-faq summary::-webkit-details-marker { display: none; }
-.lp-faq summary::after {
-  content: ""; position: absolute; right: 6px; top: 50%; width: 9px; height: 9px;
-  border-right: 1.5px solid var(--muted); border-bottom: 1.5px solid var(--muted);
-  transform: translateY(-70%) rotate(45deg); transition: transform .2s var(--ease);
-}
-.lp-faq details[open] summary::after { transform: translateY(-30%) rotate(225deg); }
-.lp-faq summary:focus-visible { outline: 2px solid var(--accent); outline-offset: 4px; border-radius: 4px; }
-@media (hover: hover) and (pointer: fine) { .lp-faq summary:hover { color: #fff; } }
-.lp-faq details p { padding: 0 0 20px; color: #a39d94; font-size: 15px; max-width: 62ch; text-wrap: pretty; }
-.lp-faq details[open] p { animation: aparece .2s var(--ease) both; }
-@media (prefers-reduced-motion: reduce) { .lp-tel-marco, .lp-faq details[open] p { animation: none; } }
 
 /* Panel: grilla de fotos con modo «Seleccionar» */
 .fp-cab { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
