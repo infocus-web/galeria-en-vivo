@@ -188,3 +188,44 @@
 .cv-punto { width: 9px; height: 9px; border-radius: 50%; background: #6fcf8f; box-shadow: 0 0 0 0 rgba(111, 207, 143, .5); animation: cv-late 2s ease-out infinite; }
 @keyframes cv-late { 70% { box-shadow: 0 0 0 8px rgba(111, 207, 143, 0); } 100% { box-shadow: 0 0 0 0 rgba(111, 207, 143, 0); } }
 @media (prefers-reduced-motion: reduce) { .cv-punto, .cv-vivo { animation: none; } }
+
+/* Inicio: galería de ejemplo funcionando dentro de un celular */
+.lp-tel { margin: 0; display: grid; justify-items: center; gap: 16px; }
+.lp-tel-marco {
+  padding: 10px; border-radius: 46px; background: #050505;
+  box-shadow: 0 30px 80px rgba(0, 0, 0, .55), 0 0 0 1px rgba(242, 239, 233, .1);
+  animation: aparece .6s var(--ease) both;
+}
+/* La galería se dibuja a 375 px de ancho (un celular real) y se escala para entrar en el marco */
+.lp-tel-pantalla { width: 260px; height: 541px; border-radius: 36px; overflow: hidden; position: relative; background: var(--bg); }
+.lp-tel-pantalla iframe { position: absolute; top: 0; left: 0; width: 375px; height: 780px; border: 0; transform: scale(.6933); transform-origin: 0 0; }
+@media (min-width: 900px) {
+  .lp-tel-pantalla { width: 300px; height: 624px; }
+  .lp-tel-pantalla iframe { transform: scale(.8); }
+}
+.lp-tel figcaption { font-size: 13px; color: var(--muted); text-align: center; max-width: 32ch; text-wrap: balance; }
+.lp-tel figcaption a { color: var(--fg); text-underline-offset: 3px; text-decoration-color: rgba(242, 239, 233, .35); }
+
+/* Inicio: planes y preguntas */
+.lp-planes-col { display: grid; gap: 16px; }
+.lp-planes-intro { font-size: 15px; color: #cfc8bc; max-width: 62ch; text-wrap: pretty; }
+.lp-planes-intro b { color: var(--fg); font-weight: 500; }
+.lp-planes-col .lp-nota { grid-column: auto; margin-top: 0; }
+.lp-faq { display: grid; border-top: 1px solid var(--line); }
+.lp-faq details { border-bottom: 1px solid var(--line); }
+.lp-faq summary {
+  list-style: none; cursor: pointer; padding: 18px 36px 18px 0; position: relative;
+  font-size: 17px; font-weight: 500;
+}
+.lp-faq summary::-webkit-details-marker { display: none; }
+.lp-faq summary::after {
+  content: ""; position: absolute; right: 6px; top: 50%; width: 9px; height: 9px;
+  border-right: 1.5px solid var(--muted); border-bottom: 1.5px solid var(--muted);
+  transform: translateY(-70%) rotate(45deg); transition: transform .2s var(--ease);
+}
+.lp-faq details[open] summary::after { transform: translateY(-30%) rotate(225deg); }
+.lp-faq summary:focus-visible { outline: 2px solid var(--accent); outline-offset: 4px; border-radius: 4px; }
+@media (hover: hover) and (pointer: fine) { .lp-faq summary:hover { color: #fff; } }
+.lp-faq details p { padding: 0 0 20px; color: #a39d94; font-size: 15px; max-width: 62ch; text-wrap: pretty; }
+.lp-faq details[open] p { animation: aparece .2s var(--ease) both; }
+@media (prefers-reduced-motion: reduce) { .lp-tel-marco, .lp-faq details[open] p { animation: none; } }
