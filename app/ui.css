@@ -566,3 +566,17 @@ html:not([data-modo='noche']) .pn.cli .alb-tag.gratis { color: #1f6538; }
 .vt-grupo .vt-envio { padding: 10px 12px; }
 .pn .vs-entrega { font-size: 13px; color: var(--fg-2); overflow-wrap: anywhere; }
 .pn .drive-mover { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; padding: 12px 14px; border-radius: 12px; background: var(--bg-2); font-size: 13.5px; line-height: 1.45; color: var(--fg-2); }
+
+/* Páginas legales (privacidad, términos) */
+.lp-pie-links { display: inline-flex; gap: 18px; flex-wrap: wrap; }
+.legal { min-height: 100dvh; padding: 48px 0 80px; }
+.legal-w { max-width: 720px; }
+.legal-marca { font-family: var(--brand, var(--serif)); letter-spacing: .3em; text-transform: uppercase; font-size: 13px; color: var(--fg-2); text-decoration: none; }
+.legal h1 { margin-top: 28px; font-size: clamp(32px, 6vw, 44px); line-height: 1.1; letter-spacing: -0.02em; color: var(--fg); }
+.legal-fecha { margin-top: 8px; font-size: 13px; color: var(--muted); }
+.legal-texto { margin-top: 28px; display: grid; gap: 14px; font-size: 16px; line-height: 1.7; color: var(--fg-2); }
+.legal-texto h2 { margin-top: 18px; font-size: 19px; color: var(--fg); letter-spacing: -0.01em; }
+.legal-texto ul { padding-left: 20px; display: grid; gap: 8px; }
+.legal-texto b { color: var(--fg); }
+.legal-texto a, .legal-pie a { color: var(--fg); text-underline-offset: 3px; }
+.legal-pie { margin-top: 48px; padding-top: 18px; border-top: 1px solid var(--line); font-size: 14px; color: var(--muted); }
