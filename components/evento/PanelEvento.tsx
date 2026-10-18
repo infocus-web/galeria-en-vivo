@@ -240,6 +240,7 @@ export default async function PanelEvento({ ev, admin }: { ev: EventRow; admin: 
             <h2>Borrar evento</h2>
             <form action={deleteEvent} className="f">
               <input type="hidden" name="id" value={ev.id} />
+              <input type="hidden" name="desde" value={admin ? 'admin' : 'panel'} />
               <label>
                 Borra el evento y todas sus fotos para siempre. Escribí BORRAR para confirmar.
                 <input type="text" name="confirm" pattern="BORRAR" required autoComplete="off" />

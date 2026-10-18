@@ -56,7 +56,7 @@ export default async function Panel() {
       {aprobado && (
         <section className="pn-card" style={{ marginBottom: 28 }}>
           <h2>Nuevo evento</h2>
-          <NewEventForm />
+          <NewEventForm desde="panel" />
         </section>
       )}
 

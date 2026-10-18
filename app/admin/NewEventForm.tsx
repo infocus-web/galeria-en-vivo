@@ -3,10 +3,12 @@
 import { useActionState } from 'react';
 import { createEvent } from './actions';
 
-export default function NewEventForm() {
+/** `desde`: qué panel lo muestra; en /panel el evento siempre es del fotógrafo conectado. */
+export default function NewEventForm({ desde = 'admin' }: { desde?: 'admin' | 'panel' }) {
   const [state, action, pending] = useActionState(createEvent, null);
   return (
     <form action={action} className="f">
+      <input type="hidden" name="desde" value={desde} />
       <div className="cols2">
         <label>
           Nombre del evento

@@ -63,8 +63,10 @@ function randomSuffix() {
 }
 
 export async function createEvent(_: unknown, form: FormData) {
-  // Desde /admin (contraseña) o un fotógrafo aprobado desde su panel
-  const admin = await esAdmin();
+  // Desde /admin (contraseña) o un fotógrafo aprobado desde su panel. Se decide por el panel que
+  // mandó el formulario: con las dos sesiones abiertas, lo creado en /panel es del fotógrafo.
+  const desdePanel = form.get('desde') === 'panel';
+  const admin = !desdePanel && (await esAdmin());
   const fotografo = admin ? null : await fotografoActual();
   if (!admin && fotografo?.estado !== 'aprobado') return { error: 'Tu cuenta todavía no está aprobada para crear eventos.' };
   const name = String(form.get('name') || '').trim();
@@ -183,7 +185,7 @@ export async function deleteEvent(form: FormData) {
   if (ev?.logo_path) await sb.storage.from(BUCKET).remove([ev.logo_path]);
   await sb.from('gv_events').delete().eq('id', id);
   await broadcast(id, 'evento', { active: false, allowDownload: false, allowShare: false });
-  redirect(admin ? '/admin' : '/panel');
+  redirect(admin && form.get('desde') !== 'panel' ? '/admin' : '/panel');
 }
 
 /** Evento al que pertenece un pedido, después de chequear el acceso. */
