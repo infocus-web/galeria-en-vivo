@@ -60,7 +60,7 @@ export default function ClientPhotos({
 
   const togglePrint = (p: P) =>
     start(async () => {
-      apply({ id: p.id, toPrint: !p.toPrint });
+      apply(p.toPrint ? { id: p.id, toPrint: false } : { id: p.id, toPrint: true, qty: 1, size: sizes[0] });
       await setToPrint(p.id, !p.toPrint);
     });
 
