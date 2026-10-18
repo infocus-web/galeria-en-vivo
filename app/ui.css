@@ -525,3 +525,25 @@ html:not([data-modo='noche']) .pn.cli .alb-tag.gratis { color: #1f6538; }
 .pn .clave-gen { display: flex; gap: 8px; }
 .pn .clave-gen input { flex: 1; min-width: 0; font-family: var(--mono, ui-monospace, monospace); letter-spacing: .02em; }
 .pn .clave-aviso { font-size: 13px; color: var(--fg-2); }
+
+/* Logo / portada con Cambiar y Quitar */
+.pn .ci { display: grid; gap: 8px; align-content: start; }
+.pn .ci-tit { font-size: 13px; color: var(--muted); }
+.pn .ci-ayuda { margin-left: 6px; font-size: 12px; opacity: .8; }
+.pn .ci-fila { display: flex; gap: 14px; align-items: center; }
+.pn .ci-vista {
+  flex: none; display: grid; place-items: center; overflow: hidden;
+  width: 88px; height: 88px; border-radius: 12px; border: 1px solid var(--line); background: var(--bg-2);
+  color: var(--muted); font-size: 26px; cursor: pointer;
+  transition: transform .15s var(--ease), opacity .2s, border-color .2s;
+}
+.pn .ci-vista.logo { width: 140px; }
+.pn .ci-vista.vacia { border-style: dashed; }
+.pn .ci-vista img { width: 100%; height: 100%; object-fit: contain; padding: 8px; }
+.pn .ci-vista.cuadrada img { object-fit: cover; padding: 0; }
+.pn .ci-vista.quitada { opacity: .35; }
+.pn .ci-vista:active { transform: scale(.97); }
+@media (hover: hover) and (pointer: fine) { .pn .ci-vista:hover { border-color: var(--fg-2); } }
+.pn .ci-acciones { display: grid; gap: 6px; min-width: 0; }
+.pn .ci-estado { font-size: 12.5px; color: var(--fg-2); }
+.pn .ci-estado button { font: inherit; color: var(--fg); text-decoration: underline; text-underline-offset: 2px; background: none; border: 0; padding: 0; cursor: pointer; }

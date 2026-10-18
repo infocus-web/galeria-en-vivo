@@ -4,6 +4,7 @@ import { useActionState, useState } from 'react';
 import { updateEvent } from '@/app/admin/actions';
 import type { EventRow } from '@/lib/server';
 import CopyButton from './CopyButton';
+import CampoImagen from './CampoImagen';
 
 /** Clave fácil de dictar o tipear en el celular: sílabas sin letras confusas + dos números (ej. mora-tefi-47). */
 function generarClave() {
@@ -59,10 +60,6 @@ export default function EventSettings({
             <option value="desc">Más nuevas arriba (ideal durante el evento)</option>
             <option value="asc">De la primera a la última (por número)</option>
           </select>
-        </label>
-        <label>
-          Logo del evento o cliente (PNG/SVG)
-          <input type="file" name="logo" accept="image/*" />
         </label>
       </div>
 
@@ -126,27 +123,17 @@ Después podés cambiar la clave desde ahí.`}
         )}
       </div>
 
-      <label>
-        Portada (imagen cuadrada, reemplaza al título en la galería)
-        <input type="file" name="cover" accept="image/*" />
-      </label>
-      {coverUrl && (
-        <div className="row">
-          <img src={coverUrl} alt="" style={{ height: 90, borderRadius: 6 }} />
-          <label className="chk">
-            <input type="checkbox" name="remove_cover" /> Quitar portada
-          </label>
-        </div>
-      )}
-
-      {logoUrl && (
-        <div className="row">
-          <img src={logoUrl} alt="" style={{ maxHeight: 48, maxWidth: 160, objectFit: 'contain' }} />
-          <label className="chk">
-            <input type="checkbox" name="remove_logo" /> Quitar logo
-          </label>
-        </div>
-      )}
+      <div className="cols2">
+        <CampoImagen
+          titulo="Portada"
+          ayuda="imagen cuadrada, reemplaza al título en la galería"
+          name="cover"
+          quitarName="remove_cover"
+          actual={coverUrl}
+          forma="cuadrada"
+        />
+        <CampoImagen titulo="Logo del evento o cliente" ayuda="PNG o SVG" name="logo" quitarName="remove_logo" actual={logoUrl} />
+      </div>
 
       <div style={{ display: 'grid', gap: 10, paddingTop: 4 }}>
         <label className="chk">

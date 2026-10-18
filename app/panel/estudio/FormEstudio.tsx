@@ -3,13 +3,13 @@
 import { useActionState, useState } from 'react';
 import { actualizarEstudio } from '../actions';
 import type { Fotografo } from '@/lib/acceso';
+import CampoImagen from '@/components/evento/CampoImagen';
 
 export default function FormEstudio({ f, logoUrl }: { f: Fotografo; logoUrl: string | null }) {
   const [estado, accion, pending] = useActionState(actualizarEstudio, null);
   const [nombre, setNombre] = useState(f.nombre);
   const [color, setColor] = useState(f.color_marca || '#c9a86a');
   const [logo, setLogo] = useState<string | null>(logoUrl);
-  const [quitar, setQuitar] = useState(false);
 
   return (
     <div className="es">
@@ -55,26 +55,14 @@ export default function FormEstudio({ f, logoUrl }: { f: Fotografo; logoUrl: str
             </span>
           </label>
         </div>
-        <label>
-          Logo (PNG con fondo transparente o SVG, hasta 2 MB)
-          <input
-            type="file"
-            name="logo"
-            accept="image/*"
-            onChange={(e) => {
-              const file = e.target.files?.[0];
-              if (file) {
-                setLogo(URL.createObjectURL(file));
-                setQuitar(false);
-              }
-            }}
-          />
-        </label>
-        {logoUrl && (
-          <label className="chk">
-            <input type="checkbox" name="quitar_logo" checked={quitar} onChange={(e) => setQuitar(e.target.checked)} /> Quitar logo
-          </label>
-        )}
+        <CampoImagen
+          titulo="Logo"
+          ayuda="PNG con fondo transparente o SVG, hasta 2 MB"
+          name="logo"
+          quitarName="quitar_logo"
+          actual={logoUrl}
+          onCambio={setLogo}
+        />
         <div className="row">
           <button className="btn" disabled={pending}>
             {pending ? 'Guardando…' : 'Guardar'}
@@ -93,7 +81,7 @@ export default function FormEstudio({ f, logoUrl }: { f: Fotografo; logoUrl: str
         <div className="es-prev-box" data-theme="oscuro">
           <span className="g-credito" style={{ ['--marca' as string]: color }}>
             <span>Fotos de</span>
-            {logo && !quitar ? <img src={logo} alt="" /> : <b>{nombre || 'Tu estudio'}</b>}
+            {logo ? <img src={logo} alt="" /> : <b>{nombre || 'Tu estudio'}</b>}
             <span className="g-credito-wa">WhatsApp</span>
           </span>
         </div>
