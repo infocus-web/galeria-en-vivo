@@ -1,6 +1,6 @@
 import 'server-only';
 import { Resend } from 'resend';
-import { BUCKET, db, siteUrl, type EventRow } from '@/lib/server';
+import { BUCKET, borrarArchivos, db, siteUrl, type EventRow } from '@/lib/server';
 
 /** Vigencia del álbum online: incluido, renovación por Mercado Pago, gracia y borrado. */
 export const INCLUDED_DAYS = 60;
@@ -141,9 +141,9 @@ export async function mailCliente(ev: EventRow, subject: string, parrafos: strin
 export async function purgeAlbum(eventId: string) {
   const sb = db();
   for (;;) {
-    const { data: photos } = await sb.from('gv_photos').select('id,thumb_path,web_path').eq('event_id', eventId).limit(500);
+    const { data: photos } = await sb.from('gv_photos').select('id,thumb_path,web_path,hd_path').eq('event_id', eventId).limit(500);
     if (!photos?.length) break;
-    await sb.storage.from(BUCKET).remove(photos.flatMap((p) => [p.thumb_path, p.web_path]));
+    await borrarArchivos(photos);
     await sb.from('gv_photos').delete().in('id', photos.map((p) => p.id));
   }
   await sb.from('gv_events').update({ archived_at: new Date().toISOString(), active: false }).eq('id', eventId);

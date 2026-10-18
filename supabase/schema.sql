@@ -121,3 +121,8 @@ create table if not exists public.gv_precios (
 );
 create unique index if not exists gv_precios_unico on public.gv_precios (event_id, tipo, coalesce(cantidad, 0), coalesce(tamano, ''));
 alter table public.gv_precios enable row level security;
+
+-- Etapa 3, tanda 2: alta privada y marca de agua
+alter table public.gv_photos add column if not exists hd_path text;          -- foto limpia en el bucket privado galeria-ventas
+alter table public.gv_photos add column if not exists con_marca boolean not null default false;
+insert into storage.buckets (id, name, public) values ('galeria-ventas', 'galeria-ventas', false) on conflict (id) do nothing;

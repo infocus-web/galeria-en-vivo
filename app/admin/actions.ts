@@ -4,7 +4,7 @@ import { cookies } from 'next/headers';
 import { redirect } from 'next/navigation';
 import { revalidatePath } from 'next/cache';
 import { ADMIN_COOKIE, adminToken } from '@/lib/auth';
-import { BUCKET, broadcast, db, printSizesOf, siteUrl } from '@/lib/server';
+import { BUCKET, borrarArchivos, broadcast, db, printSizesOf, siteUrl } from '@/lib/server';
 import { hashClientPass } from '@/lib/client';
 import { esAdmin, fotografoActual, panelEvento, requireAccesoEvento } from '@/lib/acceso';
 
@@ -162,11 +162,11 @@ export async function updateEvent(id: string, _: unknown, form: FormData) {
 export async function deletePhoto(form: FormData) {
   const id = String(form.get('id'));
   const sb = db();
-  const { data } = await sb.from('gv_photos').select('event_id,thumb_path,web_path').eq('id', id).maybeSingle();
+  const { data } = await sb.from('gv_photos').select('event_id,thumb_path,web_path,hd_path').eq('id', id).maybeSingle();
   if (!data) return;
   await requireAccesoEvento(data.event_id);
   await sb.from('gv_photos').delete().eq('id', id);
-  await sb.storage.from(BUCKET).remove([data.thumb_path, data.web_path]);
+  await borrarArchivos([data]);
   await broadcast(data.event_id, 'borrada', { id });
   revalidarEvento(data.event_id);
 }
@@ -180,9 +180,9 @@ export async function deleteEvent(form: FormData) {
 
   // Borra los archivos de a tandas
   for (;;) {
-    const { data: photos } = await sb.from('gv_photos').select('id,thumb_path,web_path').eq('event_id', id).limit(500);
+    const { data: photos } = await sb.from('gv_photos').select('id,thumb_path,web_path,hd_path').eq('event_id', id).limit(500);
     if (!photos?.length) break;
-    await sb.storage.from(BUCKET).remove(photos.flatMap((p) => [p.thumb_path, p.web_path]));
+    await borrarArchivos(photos);
     await sb.from('gv_photos').delete().in('id', photos.map((p) => p.id));
   }
   if (ev?.logo_path) await sb.storage.from(BUCKET).remove([ev.logo_path]);
@@ -287,10 +287,10 @@ export async function deletePhotos(eventId: string, ids: string[]) {
   for (let i = 0; i < lista.length; i += 200) {
     const tanda = lista.slice(i, i + 200);
     // Solo fotos de este evento: los ids de otro evento se ignoran
-    const { data } = await sb.from('gv_photos').select('id,thumb_path,web_path').eq('event_id', eventId).in('id', tanda);
+    const { data } = await sb.from('gv_photos').select('id,thumb_path,web_path,hd_path').eq('event_id', eventId).in('id', tanda);
     if (!data?.length) continue;
     await sb.from('gv_photos').delete().in('id', data.map((p) => p.id));
-    await sb.storage.from(BUCKET).remove(data.flatMap((p) => [p.thumb_path, p.web_path]));
+    await borrarArchivos(data);
     await Promise.all(data.map((p) => broadcast(eventId, 'borrada', { id: p.id })));
     borradas += data.length;
   }

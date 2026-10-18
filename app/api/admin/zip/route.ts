@@ -1,5 +1,5 @@
 import { zipSync, strToU8 } from 'fflate';
-import { BUCKET, db, getPrintOrder, printSizesOf, type EventRow } from '@/lib/server';
+import { BUCKET, BUCKET_VENTAS, db, getPrintOrder, printSizesOf, type EventRow } from '@/lib/server';
 import { accesoEvento } from '@/lib/acceso';
 
 export const runtime = 'nodejs';
@@ -42,12 +42,15 @@ export async function GET(req: Request) {
   // Rutas de las imágenes
   const { data: photos } = await sb
     .from('gv_photos')
-    .select('id,web_path')
+    .select('id,web_path,hd_path')
     .in(
       'id',
       items.map((i) => i.id)
     );
-  const pathOf = new Map((photos ?? []).map((p) => [p.id as string, p.web_path as string]));
+  // En eventos en venta la galería tiene marca de agua: para imprimir se usa la foto limpia del bucket privado
+  const pathOf = new Map(
+    (photos ?? []).map((p) => [p.id as string, p.hd_path ? { bucket: BUCKET_VENTAS, path: p.hd_path as string } : { bucket: BUCKET, path: p.web_path as string }])
+  );
 
   const files: Record<string, Uint8Array> = {};
   const lineas: string[] = [];
@@ -57,9 +60,9 @@ export async function GET(req: Request) {
   for (let k = 0; k < items.length; k += 6) {
     await Promise.all(
       items.slice(k, k + 6).map(async (i) => {
-        const path = pathOf.get(i.id);
-        if (!path) return void faltan.push(i.name);
-        const { data } = await sb.storage.from(BUCKET).download(path);
+        const arch = pathOf.get(i.id);
+        if (!arch) return void faltan.push(i.name);
+        const { data } = await sb.storage.from(arch.bucket).download(arch.path);
         if (!data) return void faltan.push(i.name);
         const buf = new Uint8Array(await data.arrayBuffer());
         const carpeta = `${i.size} cm`;

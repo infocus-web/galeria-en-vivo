@@ -2,7 +2,8 @@ import { timingSafeEqual, randomUUID } from 'node:crypto';
 import { NextResponse } from 'next/server';
 import { cookies } from 'next/headers';
 import { ADMIN_COOKIE, adminToken } from '@/lib/auth';
-import { BUCKET, broadcast, db, getEventBySlug, publicUrl, type EventRow } from '@/lib/server';
+import { BUCKET, BUCKET_VENTAS, broadcast, db, getEventBySlug, publicUrl, type EventRow } from '@/lib/server';
+import { versionesConMarca } from '@/lib/marca-de-agua';
 import { accesoEvento } from '@/lib/acceso';
 
 export const runtime = 'nodejs';
@@ -28,6 +29,13 @@ async function esAdminOScript(req: Request) {
 /** Admin o script con la contraseña, o el fotógrafo dueño del evento (subida web desde su panel). */
 async function authorized(req: Request, ev: EventRow) {
   return (await esAdminOScript(req)) || !!(await accesoEvento(ev.id));
+}
+
+/** Texto de la marca de agua: el nombre del estudio dueño del evento (o el del evento si no tiene). */
+async function textoMarca(fotografoId: string | null | undefined, evento: string) {
+  if (!fotografoId) return evento;
+  const { data } = await db().from('fotografos').select('nombre').eq('id', fotografoId).maybeSingle();
+  return (data?.nombre as string | undefined) || evento;
 }
 
 const deny = () => NextResponse.json({ error: 'Contraseña incorrecta' }, { status: 401 });
@@ -85,22 +93,65 @@ export async function POST(req: Request) {
   const id = randomUUID();
   const webPath = `${ev.id}/${id}.jpg`;
   const thumbType = thumb.type === 'image/jpeg' ? 'image/jpeg' : 'image/webp';
-  const thumbPath = `${ev.id}/${id}_t.${thumbType === 'image/jpeg' ? 'jpg' : 'webp'}`;
-  const up = (path: string, file: File, type: string) =>
-    sb.storage.from(BUCKET).upload(path, file, { contentType: type, cacheControl: '31536000', upsert: false });
-  const [a, b] = await Promise.all([up(webPath, web, 'image/jpeg'), up(thumbPath, thumb, thumbType)]);
-  if (a.error || b.error) {
+  let thumbPath = `${ev.id}/${id}_t.${thumbType === 'image/jpeg' ? 'jpg' : 'webp'}`;
+  let hdPath: string | null = null;
+  let ancho = width;
+  let alto = height;
+  const up = (bucket: string, path: string, file: File | Buffer, type: string) =>
+    sb.storage.from(bucket).upload(path, file, { contentType: type, cacheControl: '31536000', upsert: false });
+  const limpiar = async () => {
     await sb.storage.from(BUCKET).remove([webPath, thumbPath]);
-    return NextResponse.json({ error: (a.error || b.error)!.message }, { status: 502 });
+    if (hdPath) await sb.storage.from(BUCKET_VENTAS).remove([hdPath]);
+  };
+
+  if (ev.modo === 'venta') {
+    // Evento en venta: la foto limpia va al bucket privado; la galería muestra copias con marca de agua
+    hdPath = `${ev.id}/${id}.jpg`;
+    thumbPath = `${ev.id}/${id}_t.jpg`;
+    const original = Buffer.from(await web.arrayBuffer());
+    let versiones: Awaited<ReturnType<typeof versionesConMarca>>;
+    try {
+      versiones = await versionesConMarca(original, await textoMarca(ev.fotografo_id, ev.name));
+    } catch {
+      return NextResponse.json({ error: 'No se pudo procesar la foto' }, { status: 422 });
+    }
+    ancho = versiones.muestra.width;
+    alto = versiones.muestra.height;
+    const [h, a, b] = await Promise.all([
+      up(BUCKET_VENTAS, hdPath, original, 'image/jpeg'),
+      up(BUCKET, webPath, versiones.muestra.data, 'image/jpeg'),
+      up(BUCKET, thumbPath, versiones.mini.data, 'image/jpeg'),
+    ]);
+    if (h.error || a.error || b.error) {
+      await limpiar();
+      return NextResponse.json({ error: (h.error || a.error || b.error)!.message }, { status: 502 });
+    }
+  } else {
+    const [a, b] = await Promise.all([up(BUCKET, webPath, web, 'image/jpeg'), up(BUCKET, thumbPath, thumb, thumbType)]);
+    if (a.error || b.error) {
+      await limpiar();
+      return NextResponse.json({ error: (a.error || b.error)!.message }, { status: 502 });
+    }
   }
 
   const { data: row, error } = await sb
     .from('gv_photos')
-    .insert({ id, event_id: ev.id, web_path: webPath, thumb_path: thumbPath, width, height, color, original_name: name })
+    .insert({
+      id,
+      event_id: ev.id,
+      web_path: webPath,
+      thumb_path: thumbPath,
+      hd_path: hdPath,
+      con_marca: !!hdPath,
+      width: ancho,
+      height: alto,
+      color,
+      original_name: name,
+    })
     .select('id,created_at')
     .single();
   if (error) {
-    await sb.storage.from(BUCKET).remove([webPath, thumbPath]);
+    await limpiar();
     if (error.code === '23505') return NextResponse.json({ dup: true });
     return NextResponse.json({ error: error.message }, { status: 500 });
   }
@@ -109,8 +160,8 @@ export async function POST(req: Request) {
     id: row.id,
     thumb: publicUrl(thumbPath),
     web: publicUrl(webPath),
-    w: width,
-    h: height,
+    w: ancho,
+    h: alto,
     color: color || '#222',
     name,
     at: row.created_at,
