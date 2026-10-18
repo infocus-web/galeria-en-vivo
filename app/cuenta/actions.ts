@@ -43,6 +43,9 @@ export async function registrarse(_: EstadoCuenta, f: FormData): Promise<EstadoC
     options: { data: { nombre, whatsapp }, emailRedirectTo: `${await urlDelSitio()}/auth/callback` },
   });
   if (error) return { error: traducir(error) };
+  // Mail ya registrado: Supabase responde ok sin mandar nada y devuelve el usuario sin identidades
+  if (data.user && !data.user.identities?.length)
+    return { error: 'Ya hay una cuenta con ese mail. Ingresá con tu contraseña (es la misma del marketplace).' };
   if (data.session) redirect('/panel');
   return { ok: `Te mandamos un mail a ${email}. Abrilo y tocá el link para confirmar la cuenta.` };
 }
