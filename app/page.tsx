@@ -1,7 +1,7 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
 import QRCode from 'qrcode';
-import { db, siteUrl } from '@/lib/server';
+import { db, publicUrl, siteUrl } from '@/lib/server';
 
 // Se regenera cada 5 minutos: así aparece la galería de ejemplo apenas tiene fotos
 export const revalidate = 300;
@@ -52,12 +52,20 @@ export default async function Inicio() {
   // Los planes salen de config_plataforma (los mismos del marketplace); si falla, se usan los vigentes
   let cfg: Record<string, unknown> | null = null;
   let fotosDemo = 0;
+  let tira: { src: string; w: number; h: number }[] = [];
   try {
     cfg = (await db().from('config_plataforma').select('*').maybeSingle()).data;
     const { data: ev } = await db().from('gv_events').select('id,active').eq('slug', DEMO).maybeSingle();
     if (ev?.active) {
-      const { count } = await db().from('gv_photos').select('id', { count: 'exact', head: true }).eq('event_id', ev.id).eq('hidden', false);
+      const { data: fotos, count } = await db()
+        .from('gv_photos')
+        .select('thumb_path,width,height', { count: 'exact' })
+        .eq('event_id', ev.id)
+        .eq('hidden', false)
+        .order('created_at', { ascending: false })
+        .limit(12);
       fotosDemo = count ?? 0;
+      tira = (fotos ?? []).map((f) => ({ src: publicUrl(f.thumb_path as string), w: f.width as number, h: f.height as number }));
     }
   } catch {}
   const gratis = Number(cfg?.comision_gratis_pct ?? 10);
@@ -73,8 +81,19 @@ export default async function Inicio() {
           <Link href="/" className="lp-marca">
             Fotos en vivo
           </Link>
+          <div className="lp-nav-sec">
+            <a href="#funciones" className="lp-link">
+              Funciones
+            </a>
+            <a href="#planes" className="lp-link">
+              Planes
+            </a>
+            <a href="#preguntas" className="lp-link">
+              Preguntas
+            </a>
+          </div>
           <nav>
-            <Link href="/ingresar" className="lp-link">
+            <Link href="/ingresar" className="lp-link lp-ingresar">
               Ingresar
             </Link>
             <Link href="/registro" className="btn">
@@ -117,8 +136,8 @@ export default async function Inicio() {
             </div>
           </div>
 
-          <div className="lp-vis">
-            <figure className="lp-tel" style={{ margin: 0 }}>
+          <div className="lp-escena">
+            <figure className="lp-tel">
               <div className="lp-tel-marco">
                 <div className="lp-tel-pantalla">
                   <span className="lp-tel-isla" aria-hidden />
@@ -133,14 +152,6 @@ export default async function Inicio() {
                   )}
                 </div>
               </div>
-              {conDemo && (
-                <figcaption>
-                  Es una galería real: deslizá y tocá una foto.{' '}
-                  <a href={`/e/${DEMO}`} target="_blank" rel="noreferrer">
-                    Abrirla
-                  </a>
-                </figcaption>
-              )}
             </figure>
             <div className="lp-flota f1" aria-hidden>
               <span className="lp-flota-ico">
@@ -161,12 +172,38 @@ export default async function Inicio() {
               </span>
             </div>
           </div>
+          {conDemo && (
+            <p className="lp-escena-pie">
+              Es una galería real: deslizá y tocá una foto.{' '}
+              <a href={`/e/${DEMO}`} target="_blank" rel="noreferrer">
+                Abrirla completa
+              </a>
+            </p>
+          )}
         </div>
       </section>
 
-      <section className="lp-sec">
+      {tira.length >= FOTOS_PARA_MOSTRAR && (
+        <section className="lp-tira">
+          <div className="lp-w">
+            <div className="lp-tira-cab lp-rev">
+              <h2>Así se ve una galería en vivo.</h2>
+              <a href={`/e/${DEMO}`} target="_blank" rel="noreferrer" className="btn ghost">
+                Ver la galería de ejemplo
+              </a>
+            </div>
+            <div className="lp-tira-fotos">
+              {tira.map((f) => (
+                <img key={f.src} src={f.src} alt="" loading="lazy" width={f.w} height={f.h} className="lp-rev" />
+              ))}
+            </div>
+          </div>
+        </section>
+      )}
+
+      <section className="lp-sec" id="funciones">
         <div className="lp-w">
-          <div className="lp-sec-cab lp-rev">
+          <div className="lp-sec-cab lp-centro lp-rev">
             <h2>Todo lo que pasa en el evento, resuelto.</h2>
             <p className="lp-sec-bajada">Vos sacás fotos. La plataforma se encarga de achicarlas, subirlas y mostrarlas en cada teléfono.</p>
           </div>
@@ -246,7 +283,7 @@ export default async function Inicio() {
 
       <section className="lp-sec">
         <div className="lp-w">
-          <div className="lp-sec-cab lp-rev">
+          <div className="lp-sec-cab lp-centro lp-rev">
             <h2>Listo en tres pasos.</h2>
           </div>
           <ol className="lp-pasos">
@@ -266,9 +303,9 @@ export default async function Inicio() {
         </div>
       </section>
 
-      <section className="lp-sec">
+      <section className="lp-sec" id="planes">
         <div className="lp-w">
-          <div className="lp-sec-cab lp-rev">
+          <div className="lp-sec-cab lp-centro lp-rev">
             <h2>Hoy, sin costo.</h2>
             <p className="lp-sec-bajada">
               La galería en vivo se usa gratis. Cuando llegue la venta de fotos, se cobra una comisión sobre lo que vendas, según tu plan.
@@ -281,20 +318,40 @@ export default async function Inicio() {
                 {gratis}%<small>por venta</small>
               </p>
               <ul>
-                <li>Sin cuota mensual</li>
-                <li>Pagás solo cuando vendés</li>
-                <li>Galería en vivo, QR y tu marca incluidos</li>
+                <li>
+                  <Ico d={I.check} size={15} />
+                  <span>Sin cuota mensual</span>
+                </li>
+                <li>
+                  <Ico d={I.check} size={15} />
+                  <span>Pagás solo cuando vendés</span>
+                </li>
+                <li>
+                  <Ico d={I.check} size={15} />
+                  <span>Galería en vivo, QR y tu marca incluidos</span>
+                </li>
               </ul>
             </article>
             <article className="lp-plan pro lp-rev">
-              <h3>Pro</h3>
+              <h3>
+                Pro <span className="lp-plan-chip">Para los que venden seguido</span>
+              </h3>
               <p className="lp-precio">
                 {pro}%<small>por venta</small>
               </p>
               <ul>
-                <li>{pesos(cuota)} por mes</li>
-                <li>Conviene si vendés más de {pesos(Math.round(cuota / ((gratis - pro) / 100)))} por mes</li>
-                <li>Todo lo del plan Gratis</li>
+                <li>
+                  <Ico d={I.check} size={15} />
+                  <span>{pesos(cuota)} por mes</span>
+                </li>
+                <li>
+                  <Ico d={I.check} size={15} />
+                  <span>Conviene si vendés más de {pesos(Math.round(cuota / ((gratis - pro) / 100)))} por mes</span>
+                </li>
+                <li>
+                  <Ico d={I.check} size={15} />
+                  <span>Todo lo del plan Gratis</span>
+                </li>
               </ul>
             </article>
           </div>
@@ -302,7 +359,7 @@ export default async function Inicio() {
         </div>
       </section>
 
-      <section className="lp-sec">
+      <section className="lp-sec" id="preguntas">
         <div className="lp-w lp-faq-w">
           <div className="lp-rev">
             <h2>Preguntas frecuentes</h2>
