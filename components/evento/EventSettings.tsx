@@ -3,17 +3,21 @@
 import { useActionState } from 'react';
 import { updateEvent } from '@/app/admin/actions';
 import type { EventRow } from '@/lib/server';
+import CopyButton from './CopyButton';
 
 export default function EventSettings({
   ev,
   admin,
   logoUrl,
   coverUrl,
+  linkCliente,
 }: {
   ev: EventRow;
   admin: boolean;
   logoUrl: string | null;
   coverUrl: string | null;
+  /** Página donde el cliente entra con su usuario y clave */
+  linkCliente: string;
 }) {
   const [state, action, pending] = useActionState(updateEvent.bind(null, ev.id), null);
 
@@ -62,6 +66,23 @@ export default function EventSettings({
           <input type="text" name="client_pass" defaultValue="" autoComplete="off" />
         </label>
       </div>
+      {ev.client_user && (
+        <div className="acceso-cli">
+          <span>
+            Tu cliente entra en <a href={linkCliente} target="_blank" rel="noreferrer">{linkCliente.replace(/^https?:\/\//, '')}</a> con el usuario{' '}
+            <b>{ev.client_user}</b> y su clave.
+          </span>
+          <div className="row">
+            <CopyButton text={linkCliente} label="Copiar link" />
+            <CopyButton
+              text={`Hola! Para ver y elegir las fotos de «${ev.name}» entrá a ${linkCliente}
+Usuario: ${ev.client_user}
+Clave: la que te pasé`}
+              label="Copiar mensaje para el cliente"
+            />
+          </div>
+        </div>
+      )}
 
       <div className="cols2">
         <label>

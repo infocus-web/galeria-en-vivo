@@ -517,3 +517,8 @@ html:not([data-modo='noche']) .pn.cli .alb-tag.gratis { color: #1f6538; }
 .pn .vs-thumbs img { width: 56px; height: 56px; object-fit: cover; border-radius: 6px; }
 .pn .vs-thumbs small { font-size: 11px; color: var(--muted); font-variant-numeric: tabular-nums; }
 .pn .vs-estado { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
+
+/* Acceso del cliente (Opciones del evento) */
+.pn .acceso-cli { display: grid; gap: 10px; padding: 12px 14px; border-radius: 12px; background: var(--bg-2); font-size: 13.5px; line-height: 1.5; color: var(--fg-2); }
+.pn .acceso-cli a { color: var(--fg); overflow-wrap: anywhere; }
+.pn .acceso-cli b { color: var(--fg); }
