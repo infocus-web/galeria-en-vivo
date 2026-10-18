@@ -9,10 +9,12 @@ import { PLANES, albumStatus, planPrice } from '@/lib/album';
 import { BUCKET, borrarArchivos, broadcast, db, getPrintOrder, printSizesOf, siteUrl, toClient, type PhotoRow } from '@/lib/server';
 
 export async function clientLogin(_: unknown, form: FormData) {
-  const ev = await findClientEvent(String(form.get('user') || ''), String(form.get('pass') || ''));
+  const user = String(form.get('user') || '');
+  const ev = await findClientEvent(user, String(form.get('pass') || ''));
   if (!ev) {
     await new Promise((r) => setTimeout(r, 800));
-    return { error: 'Usuario o clave incorrectos.' };
+    // Se devuelve el usuario para que no tenga que escribirlo de nuevo
+    return { error: 'Usuario o clave incorrectos.', user };
   }
   (await cookies()).set(CLIENT_COOKIE, signClient(ev.id), {
     httpOnly: true,

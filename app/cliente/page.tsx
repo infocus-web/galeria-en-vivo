@@ -16,7 +16,7 @@ export default function ClienteLogin() {
         <form action={action} className="f">
           <label>
             Usuario
-            <input type="text" name="user" autoFocus required autoComplete="username" autoCapitalize="none" spellCheck={false} />
+            <input type="text" name="user" defaultValue={state?.user ?? ''} key={state?.user} autoFocus required autoComplete="username" autoCapitalize="none" spellCheck={false} />
           </label>
           <label>
             Clave

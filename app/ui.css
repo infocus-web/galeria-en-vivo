@@ -524,7 +524,8 @@ html:not([data-modo='noche']) .pn.cli .alb-tag.gratis { color: #1f6538; }
 .pn .acceso-cli b { color: var(--fg); }
 .pn .clave-gen { display: flex; gap: 8px; }
 .pn .clave-gen input { flex: 1; min-width: 0; font-family: var(--mono, ui-monospace, monospace); letter-spacing: .02em; }
-.pn .clave-aviso { font-size: 13px; color: var(--fg-2); }
+.pn .clave-aviso { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; padding: 12px 14px; border-radius: 12px; background: var(--accent); color: var(--accent-ink); font-size: 13.5px; line-height: 1.45; }
+.pn .clave-aviso .es-ok { color: var(--accent-ink); font-weight: 600; }
 
 /* Logo / portada con Cambiar y Quitar */
 .pn .ci { display: grid; gap: 8px; align-content: start; }
