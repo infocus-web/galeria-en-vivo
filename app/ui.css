@@ -547,3 +547,6 @@ html:not([data-modo='noche']) .pn.cli .alb-tag.gratis { color: #1f6538; }
 .pn .ci-acciones { display: grid; gap: 6px; min-width: 0; }
 .pn .ci-estado { font-size: 12.5px; color: var(--fg-2); }
 .pn .ci-estado button { font: inherit; color: var(--fg); text-decoration: underline; text-underline-offset: 2px; background: none; border: 0; padding: 0; cursor: pointer; }
+/* Subida automática: olvidar la carpeta recordada */
+.pn .cv-olvidar { font: inherit; font-size: 13px; color: var(--muted); background: none; border: 0; padding: 8px 4px; cursor: pointer; text-decoration: underline; text-underline-offset: 3px; }
+@media (hover: hover) and (pointer: fine) { .pn .cv-olvidar:hover { color: var(--fg); } }

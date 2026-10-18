@@ -43,6 +43,12 @@ async function recordar(slug: string, dir: DirHandle) {
     // sin IndexedDB (modo incógnito estricto): la próxima vez se elige de nuevo
   }
 }
+async function olvidarGuardada(slug: string) {
+  try {
+    const db = await abrir();
+    db.transaction('carpetas', 'readwrite').objectStore('carpetas').delete(slug);
+  } catch {}
+}
 
 /**
  * Subida automática: el fotógrafo elige la carpeta donde exporta (Lightroom, Capture One)
@@ -66,6 +72,17 @@ export default function CarpetaVigilada({ slug }: { slug: string }) {
       return;
     }
     guardada(slug).then(setAnterior);
+    nuevoWorker();
+    return () => {
+      worker.current?.terminate();
+      clearTimeout(refrescar.current);
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [slug]);
+
+  /** El worker lee la carpeta. Al detener se cierra entero: así el navegador suelta la carpeta y Windows deja moverla o borrarla. */
+  function nuevoWorker() {
+    worker.current?.terminate();
     const w = new Worker(new URL('../../lib/vigilar.worker.ts', import.meta.url));
     worker.current = w;
     w.onmessage = (e: MessageEvent<MensajeWorker>) => {
@@ -84,11 +101,7 @@ export default function CarpetaVigilada({ slug }: { slug: string }) {
         refrescar.current = setTimeout(() => router.refresh(), 4000);
       }
     };
-    return () => {
-      w.terminate();
-      clearTimeout(refrescar.current);
-    };
-  }, [slug, router]);
+  }
 
   // Aviso al cerrar la pestaña mientras vigila
   useEffect(() => {
@@ -113,6 +126,8 @@ export default function CarpetaVigilada({ slug }: { slug: string }) {
       setFilas([]);
       subidas.current = 0;
       recordar(slug, d);
+      setAnterior(d);
+      setMsg('');
       worker.current?.postMessage({ tipo: 'empezar', dir: d, slug });
     },
     [slug]
@@ -144,7 +159,19 @@ export default function CarpetaVigilada({ slug }: { slug: string }) {
     }
   };
 
-  const parar = () => worker.current?.postMessage({ tipo: 'parar' });
+  const parar = () => {
+    nuevoWorker();
+    setDir(null);
+    setEstado('quieto');
+    setEnCola(0);
+    router.refresh();
+  };
+
+  const olvidar = () => {
+    olvidarGuardada(slug);
+    setAnterior(null);
+    setMsg('');
+  };
 
   if (estado === 'sin-soporte')
     return (
@@ -174,6 +201,11 @@ export default function CarpetaVigilada({ slug }: { slug: string }) {
             <button className={`btn${anterior ? ' ghost' : ''}`} onClick={elegir}>
               {anterior ? 'Elegir otra carpeta' : 'Elegir carpeta'}
             </button>
+            {anterior && (
+              <button className="cv-olvidar" onClick={olvidar}>
+                Olvidar «{anterior.name}»
+              </button>
+            )}
           </div>
           {(msg || estado === 'error') && (
             <p className="err" role="alert">
@@ -204,7 +236,7 @@ export default function CarpetaVigilada({ slug }: { slug: string }) {
               Detener
             </button>
           </div>
-          <p className="cv-nota">Dejá esta pestaña abierta. Si la cerrás, se deja de subir; al volver, tocá «Retomar».</p>
+          <p className="cv-nota">Dejá esta pestaña abierta. Si la cerrás, se deja de subir; al volver, tocá «Retomar». Para mover o borrar la carpeta, primero tocá Detener.</p>
         </>
       )}
 
