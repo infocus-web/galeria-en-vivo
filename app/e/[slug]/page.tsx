@@ -25,12 +25,13 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
 /** Nombre, logo y WhatsApp del fotógrafo para el crédito al pie. */
 async function creditoDe(fotografoId?: string | null) {
   if (!fotografoId) return null;
-  const { data } = await db().from('fotografos').select('nombre,logo_path,whatsapp').eq('id', fotografoId).maybeSingle();
+  const { data } = await db().from('fotografos').select('nombre,logo_path,whatsapp,color_marca').eq('id', fotografoId).maybeSingle();
   if (!data) return null;
   return {
     nombre: data.nombre as string,
     logo: data.logo_path ? publicUrl(data.logo_path as string) : null,
     whatsapp: (data.whatsapp as string | null) || null,
+    color: (data.color_marca as string | null) || null,
   };
 }
 

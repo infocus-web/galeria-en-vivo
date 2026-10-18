@@ -17,7 +17,7 @@ type Props = {
   /** 'asc' = de la primera a la última (por número de cámara); 'desc' = más nuevas arriba */
   order?: 'asc' | 'desc';
   /** Marca del fotógrafo dueño del evento (crédito discreto al pie) */
-  credito?: { nombre: string; logo: string | null; whatsapp: string | null } | null;
+  credito?: { nombre: string; logo: string | null; whatsapp: string | null; color?: string | null } | null;
 };
 
 /** Link de WhatsApp: números argentinos sin código de país pasan a 549… */
@@ -27,9 +27,9 @@ function waLink(numero: string) {
   return `https://wa.me/${d}`;
 }
 
-function Credito({ nombre, logo, whatsapp }: { nombre: string; logo: string | null; whatsapp: string | null }) {
+function Credito({ nombre, logo, whatsapp, color }: { nombre: string; logo: string | null; whatsapp: string | null; color?: string | null }) {
   return (
-    <p className="g-credito">
+    <p className="g-credito" style={color ? ({ '--marca': color } as React.CSSProperties) : undefined}>
       <span className="g-credito-de">Fotos de</span>
       {logo ? <img src={logo} alt={nombre} /> : <b>{nombre}</b>}
       {whatsapp && (
