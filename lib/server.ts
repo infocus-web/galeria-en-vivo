@@ -6,12 +6,12 @@ export const BUCKET = 'galeria-vivo';
 export const BUCKET_VENTAS = 'galeria-ventas';
 
 /** Borra los archivos de unas fotos: las versiones públicas y, si las tiene, la limpia del bucket privado. */
-export async function borrarArchivos(fotos: { thumb_path: string; web_path: string; hd_path?: string | null }[]) {
+export async function borrarArchivos(fotos: { thumb_path: string; web_path: string; hd_path?: string | null; hd_drive_id?: string | null }[]) {
   if (!fotos.length) return;
-  const sb = db();
-  await sb.storage.from(BUCKET).remove(fotos.flatMap((p) => [p.thumb_path, p.web_path]));
-  const hd = fotos.map((p) => p.hd_path).filter((x): x is string => !!x);
-  if (hd.length) await sb.storage.from(BUCKET_VENTAS).remove(hd);
+  await db().storage.from(BUCKET).remove(fotos.flatMap((p) => [p.thumb_path, p.web_path]));
+  // La HD puede estar en Drive (va a la papelera) o en el bucket privado
+  const { borrarHD } = await import('@/lib/hd');
+  await borrarHD(fotos);
 }
 
 export type EventRow = {
@@ -67,6 +67,7 @@ export type PhotoRow = {
   hidden?: boolean;
   to_print?: boolean;
   hd_path?: string | null;
+  hd_drive_id?: string | null;
   con_marca?: boolean;
   print_size?: string | null;
   print_qty?: number;

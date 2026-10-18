@@ -3,11 +3,15 @@ import { db, type EventRow } from '@/lib/server';
 import { logout } from './actions';
 import NewEventForm from './NewEventForm';
 import ListaEventos from '@/components/evento/ListaEventos';
+import DriveAdmin from '@/components/admin/DriveAdmin';
+import { estadoDrive } from '@/lib/drive';
+import { hdPendientesDeMover } from '@/lib/hd';
 
 export const dynamic = 'force-dynamic';
 
-export default async function AdminHome() {
+export default async function AdminHome({ searchParams }: { searchParams: Promise<{ drive?: string }> }) {
   const sb = db();
+  const [{ drive: aviso }, drive, pendientesHD] = await Promise.all([searchParams, estadoDrive(), hdPendientesDeMover()]);
   const [{ data }, { data: fots }, { count: pendientes }] = await Promise.all([
     sb.from('gv_events').select('*').order('created_at', { ascending: false }),
     sb.from('fotografos').select('id,nombre'),
@@ -32,6 +36,11 @@ export default async function AdminHome() {
           </form>
         </div>
       </div>
+
+      <section className="pn-card" style={{ marginBottom: 18 }}>
+        <h2>Fotos HD en Google Drive</h2>
+        <DriveAdmin conectado={drive.conectado} cuenta={drive.conectado ? drive.cuenta : null} pendientes={pendientesHD} aviso={aviso ?? null} />
+      </section>
 
       <section className="pn-card" style={{ marginBottom: 28 }}>
         <h2>Nuevo evento</h2>

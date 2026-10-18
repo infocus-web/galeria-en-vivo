@@ -2,13 +2,14 @@ import { timingSafeEqual, randomUUID } from 'node:crypto';
 import { NextResponse } from 'next/server';
 import { cookies } from 'next/headers';
 import { ADMIN_COOKIE, adminToken } from '@/lib/auth';
-import { BUCKET, BUCKET_VENTAS, broadcast, db, getEventBySlug, publicUrl, type EventRow } from '@/lib/server';
+import { BUCKET, broadcast, db, getEventBySlug, publicUrl, type EventRow } from '@/lib/server';
+import { borrarHD, guardarHD } from '@/lib/hd';
 import { versionesConMarca } from '@/lib/marca-de-agua';
 import { accesoEvento } from '@/lib/acceso';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
-export const maxDuration = 30;
+export const maxDuration = 60; // la HD sube a Google Drive
 
 /**
  * Endpoint que usan el script de la notebook (uploader/subir.mjs) y la subida web del panel.
@@ -94,19 +95,19 @@ export async function POST(req: Request) {
   const webPath = `${ev.id}/${id}.jpg`;
   const thumbType = thumb.type === 'image/jpeg' ? 'image/jpeg' : 'image/webp';
   let thumbPath = `${ev.id}/${id}_t.${thumbType === 'image/jpeg' ? 'jpg' : 'webp'}`;
-  let hdPath: string | null = null;
+  let hd: { hd_path: string | null; hd_drive_id: string | null } | null = null;
   let ancho = width;
   let alto = height;
   const up = (bucket: string, path: string, file: File | Buffer, type: string) =>
     sb.storage.from(bucket).upload(path, file, { contentType: type, cacheControl: '31536000', upsert: false });
   const limpiar = async () => {
     await sb.storage.from(BUCKET).remove([webPath, thumbPath]);
-    if (hdPath) await sb.storage.from(BUCKET_VENTAS).remove([hdPath]);
+    if (hd) await borrarHD([hd]);
   };
 
   if (ev.modo === 'venta') {
-    // Evento en venta: la foto limpia va al bucket privado; la galería muestra copias con marca de agua
-    hdPath = `${ev.id}/${id}.jpg`;
+    // Evento en venta: la foto limpia va a Google Drive (o al bucket privado si Drive no está conectado);
+    // la galería muestra copias con marca de agua
     thumbPath = `${ev.id}/${id}_t.jpg`;
     const original = Buffer.from(await web.arrayBuffer());
     let versiones: Awaited<ReturnType<typeof versionesConMarca>>;
@@ -118,13 +119,14 @@ export async function POST(req: Request) {
     ancho = versiones.muestra.width;
     alto = versiones.muestra.height;
     const [h, a, b] = await Promise.all([
-      up(BUCKET_VENTAS, hdPath, original, 'image/jpeg'),
+      guardarHD(ev, id, original).catch((e: Error) => e),
       up(BUCKET, webPath, versiones.muestra.data, 'image/jpeg'),
       up(BUCKET, thumbPath, versiones.mini.data, 'image/jpeg'),
     ]);
-    if (h.error || a.error || b.error) {
+    if (!(h instanceof Error)) hd = h;
+    if (h instanceof Error || a.error || b.error) {
       await limpiar();
-      return NextResponse.json({ error: (h.error || a.error || b.error)!.message }, { status: 502 });
+      return NextResponse.json({ error: (h instanceof Error ? h : a.error || b.error)!.message }, { status: 502 });
     }
   } else {
     const [a, b] = await Promise.all([up(BUCKET, webPath, web, 'image/jpeg'), up(BUCKET, thumbPath, thumb, thumbType)]);
@@ -141,8 +143,9 @@ export async function POST(req: Request) {
       event_id: ev.id,
       web_path: webPath,
       thumb_path: thumbPath,
-      hd_path: hdPath,
-      con_marca: !!hdPath,
+      hd_path: hd?.hd_path ?? null,
+      hd_drive_id: hd?.hd_drive_id ?? null,
+      con_marca: !!hd,
       width: ancho,
       height: alto,
       color,

@@ -37,7 +37,7 @@ async function ownPhoto(id: string) {
   if (!ev) redirect('/cliente');
   const { data } = await db()
     .from('gv_photos')
-    .select('id,event_id,thumb_path,web_path,hd_path,width,height,color,original_name,hidden,to_print,print_size,print_qty,created_at')
+    .select('id,event_id,thumb_path,web_path,hd_path,hd_drive_id,width,height,color,original_name,hidden,to_print,print_size,print_qty,created_at')
     .eq('id', id)
     .eq('event_id', ev.id)
     .maybeSingle();

@@ -3,6 +3,7 @@ import { Resend } from 'resend';
 import { buscarPagoDeVenta, leerPago, tokenDe } from '@/lib/mp';
 import { pesos, type Linea } from '@/lib/precios';
 import { db } from '@/lib/server';
+import { CAMPOS_HD, FILTRO_HD } from '@/lib/hd';
 
 export type Venta = {
   id: string;
@@ -175,9 +176,17 @@ export const FOTOS_POR_ZIP = 60;
 
 /** Fotos que la venta permite descargar (todas las del evento si compró «todas»). */
 export async function fotosDeVenta(v: Venta) {
-  let q = db().from('gv_photos').select('id,hd_path,thumb_path,original_name,width,height').eq('event_id', v.event_id).not('hd_path', 'is', null);
+  let q = db().from('gv_photos').select(`id,${CAMPOS_HD},thumb_path,original_name,width,height`).eq('event_id', v.event_id).or(FILTRO_HD);
   if (v.todas) q = q.eq('hidden', false);
   else q = q.in('id', v.fotos.length ? v.fotos : ['00000000-0000-0000-0000-000000000000']);
   const { data } = await q.order('created_at', { ascending: true });
-  return (data ?? []) as { id: string; hd_path: string; thumb_path: string; original_name: string; width: number; height: number }[];
+  return (data ?? []) as unknown as {
+    id: string;
+    hd_path: string | null;
+    hd_drive_id: string | null;
+    thumb_path: string;
+    original_name: string;
+    width: number;
+    height: number;
+  }[];
 }

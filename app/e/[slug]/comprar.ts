@@ -4,6 +4,7 @@ import { crearPreferencia, origen, tokenDe } from '@/lib/mp';
 import { comisionDe, cotizar, totalCopias, type Copia } from '@/lib/precios';
 import { db, getEventBySlug, getPrecios } from '@/lib/server';
 import { comisionPct } from '@/lib/ventas';
+import { FILTRO_HD } from '@/lib/hd';
 
 export type PedidoCompra = {
   slug: string;
@@ -51,7 +52,7 @@ export async function iniciarCompra(p: PedidoCompra): Promise<{ url: string | nu
       .select('id')
       .eq('event_id', ev.id)
       .eq('hidden', false)
-      .not('hd_path', 'is', null)
+      .or(FILTRO_HD)
       .in('id', ids.slice(i, i + 200));
     data?.forEach((r) => validas.add(r.id as string));
   }
