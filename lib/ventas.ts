@@ -161,6 +161,9 @@ async function avisarVenta(v: Venta, base: string) {
   } catch {}
 }
 
+/** Fotos por archivo ZIP: las compras grandes se bajan en partes para no cortar por tiempo. */
+export const FOTOS_POR_ZIP = 60;
+
 /** Fotos que la venta permite descargar (todas las del evento si compró «todas»). */
 export async function fotosDeVenta(v: Venta) {
   let q = db().from('gv_photos').select('id,hd_path,thumb_path,original_name,width,height').eq('event_id', v.event_id).not('hd_path', 'is', null);

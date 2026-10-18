@@ -58,3 +58,11 @@ export async function actualizarEstudio(_: EstadoEstudio, f: FormData): Promise<
   revalidatePath('/panel', 'layout');
   return { ok: true };
 }
+
+/** Desvincula la cuenta de Mercado Pago del estudio. Los eventos en venta dejan de poder cobrar hasta que la vuelva a conectar. */
+export async function desconectarMP() {
+  const yo = await requireFotografo();
+  const { desconectar } = await import('@/lib/mp');
+  await desconectar(yo.id);
+  revalidatePath('/panel/estudio');
+}

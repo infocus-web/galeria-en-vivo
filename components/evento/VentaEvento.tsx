@@ -21,12 +21,16 @@ export default function VentaEvento({
   precios,
   tamanos,
   conFotos,
+  mpConectado,
+  admin,
 }: {
   eventId: string;
   modo: Modo;
   precios: Precio[];
   tamanos: string[];
   conFotos: boolean;
+  mpConectado: boolean;
+  admin: boolean;
 }) {
   const [estado, accion, pending] = useActionState(guardarVenta.bind(null, eventId), null);
   const [modo, setModo] = useState<Modo>(modoInicial);
@@ -58,6 +62,19 @@ export default function VentaEvento({
           );
         })}
       </div>
+
+      {modo === 'venta' && !mpConectado && (
+        <p className="vt-aviso" role="status">
+          {admin ? (
+            'El dueño de este evento todavía no conectó Mercado Pago: los invitados ven los precios pero no pueden pagar.'
+          ) : (
+            <>
+              Para cobrar, conectá tu cuenta de Mercado Pago en <a href="/panel/estudio#mercadopago">Mi estudio</a>. Mientras tanto los
+              invitados ven los precios pero no pueden pagar.
+            </>
+          )}
+        </p>
+      )}
 
       {modo === 'venta' && (
         <div className="vt-precios">

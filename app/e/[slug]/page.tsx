@@ -1,5 +1,6 @@
 import type { Metadata } from 'next';
-import { db, getEventBySlug, getPhotos, publicUrl, toClient, type PhotoRow } from '@/lib/server';
+import { db, getEventBySlug, getPhotos, getPrecios, publicUrl, toClient, type EventRow, type PhotoRow } from '@/lib/server';
+import { estadoConexion, mpConfigurado } from '@/lib/mp';
 import Gallery from './Gallery';
 import { albumStatus } from '@/lib/album';
 
@@ -32,6 +33,19 @@ async function creditoDe(fotografoId?: string | null) {
     logo: data.logo_path ? publicUrl(data.logo_path as string) : null,
     whatsapp: (data.whatsapp as string | null) || null,
     color: (data.color_marca as string | null) || null,
+  };
+}
+
+/** Precios y si el fotógrafo ya conectó Mercado Pago, para los eventos en venta. */
+async function ventaDe(ev: EventRow, estudio: string | null, whatsapp: string | null) {
+  if (ev.modo !== 'venta' || !ev.fotografo_id) return null;
+  const [precios, conexion] = await Promise.all([getPrecios(ev.id), estadoConexion(ev.fotografo_id)]);
+  if (!precios.length) return null;
+  return {
+    precios: precios.map(({ tipo, cantidad, tamano, precio }) => ({ tipo, cantidad, tamano, precio })),
+    estudio: estudio || 'el fotógrafo',
+    cobra: mpConfigurado() && conexion.conectado,
+    whatsapp,
   };
 }
 
@@ -78,6 +92,7 @@ export default async function EventPage({ params }: Props) {
   }
 
   const [photos, credito] = await Promise.all([allPhotos(ev.id).then((l) => l.map(toClient)), creditoDe(ev.fotografo_id)]);
+  const venta = await ventaDe(ev, credito?.nombre ?? null, credito?.whatsapp ?? null);
 
   return (
     <Gallery
@@ -93,6 +108,7 @@ export default async function EventPage({ params }: Props) {
       initial={photos}
       order={ev.sort_order === 'asc' ? 'asc' : 'desc'}
       credito={credito}
+      venta={venta}
     />
   );
 }

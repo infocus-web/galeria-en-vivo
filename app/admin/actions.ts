@@ -363,3 +363,16 @@ export async function guardarVenta(eventId: string, _: EstadoVenta, form: FormDa
   revalidarEvento(eventId);
   return { ok: true };
 }
+
+/** Estado de las copias impresas de una venta: pendiente → en proceso → entregado. */
+export async function estadoCopiasVenta(form: FormData) {
+  const id = String(form.get('id') || '');
+  const estado = String(form.get('estado') || '');
+  if (!['pendiente', 'en_proceso', 'entregado'].includes(estado)) return;
+  const sb = db();
+  const { data } = await sb.from('gv_ventas').select('event_id').eq('id', id).maybeSingle();
+  if (!data) return;
+  const { admin } = await requireAccesoEvento(data.event_id as string);
+  await sb.from('gv_ventas').update({ estado_copias: estado }).eq('id', id);
+  revalidatePath(panelEvento(data.event_id as string, admin));
+}

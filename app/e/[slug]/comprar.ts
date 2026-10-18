@@ -1,0 +1,109 @@
+'use server';
+
+import { crearPreferencia, origen, tokenDe } from '@/lib/mp';
+import { comisionDe, cotizar, type Copia } from '@/lib/precios';
+import { db, getEventBySlug, getPrecios } from '@/lib/server';
+import { comisionPct } from '@/lib/ventas';
+
+export type PedidoCompra = {
+  slug: string;
+  fotos: string[];
+  todas: boolean;
+  copias: Copia[];
+  nombre: string;
+  email: string;
+  whatsapp: string;
+};
+
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
+
+/**
+ * Arma la compra: valida todo contra la base, recalcula el precio en el servidor (nunca se usa el del navegador),
+ * guarda la venta como pendiente y devuelve el link de pago de Mercado Pago del fotógrafo.
+ */
+export async function iniciarCompra(p: PedidoCompra): Promise<{ url: string | null; error: string | null }> {
+  const nombre = String(p.nombre || '').trim().slice(0, 80);
+  const email = String(p.email || '').trim().toLowerCase().slice(0, 120);
+  const whatsapp = String(p.whatsapp || '').trim().slice(0, 30);
+  if (nombre.length < 2) return { url: null, error: 'Escribí tu nombre.' };
+  if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(email)) return { url: null, error: 'Revisá el mail: ahí te llegan las fotos.' };
+
+  const ev = await getEventBySlug(String(p.slug || ''));
+  if (!ev || !ev.active || ev.modo !== 'venta' || !ev.fotografo_id) return { url: null, error: 'Esta galería no tiene fotos a la venta.' };
+
+  const fotos = [...new Set((p.fotos || []).filter((x) => UUID.test(x)))].slice(0, 2000);
+  const copiasIn = (p.copias || []).filter((c) => UUID.test(c.foto)).slice(0, 300);
+  const todas = !!p.todas;
+  if (!todas && !fotos.length && !copiasIn.length) return { url: null, error: 'El carrito está vacío.' };
+  if (copiasIn.length && whatsapp.replace(/\D/g, '').length < 8)
+    return { url: null, error: 'Para las copias impresas dejá tu WhatsApp: el fotógrafo te escribe para entregarlas.' };
+
+  // Las fotos tienen que ser de este evento, visibles y con su versión limpia guardada
+  const ids = [...new Set([...fotos, ...copiasIn.map((c) => c.foto)])];
+  const sb = db();
+  const validas = new Set<string>();
+  for (let i = 0; i < ids.length; i += 200) {
+    const { data } = await sb
+      .from('gv_photos')
+      .select('id')
+      .eq('event_id', ev.id)
+      .eq('hidden', false)
+      .not('hd_path', 'is', null)
+      .in('id', ids.slice(i, i + 200));
+    data?.forEach((r) => validas.add(r.id as string));
+  }
+  const fotosOk = fotos.filter((id) => validas.has(id));
+  const precios = await getPrecios(ev.id);
+  const tamanos = new Set(precios.filter((x) => x.tipo === 'copia').map((x) => x.tamano));
+  const copias = copiasIn
+    .filter((c) => validas.has(c.foto) && tamanos.has(c.tamano))
+    .map((c) => ({ foto: c.foto, tamano: c.tamano, cant: Math.max(1, Math.min(20, Math.round(Number(c.cant)) || 1)) }));
+  if (fotosOk.length < fotos.length || copias.length < copiasIn.length)
+    return { url: null, error: 'Alguna foto del carrito ya no está disponible. Recargá la página y revisalo.' };
+  if (todas && !precios.some((x) => x.tipo === 'todas')) return { url: null, error: 'Este evento no vende todas las fotos juntas.' };
+
+  const c = cotizar(precios, fotosOk.length, copias, todas);
+  if (c.total <= 0 || !c.lineas.length) return { url: null, error: 'No se pudo calcular el precio. Recargá la página.' };
+
+  const token = await tokenDe(ev.fotografo_id);
+  if (!token) return { url: null, error: 'El fotógrafo todavía no habilitó el cobro online. Escribile para comprar.' };
+  const comision = comisionDe(c.total, await comisionPct(ev.fotografo_id));
+
+  const { data: venta, error } = await sb
+    .from('gv_ventas')
+    .insert({
+      event_id: ev.id,
+      fotografo_id: ev.fotografo_id,
+      comprador_nombre: nombre,
+      comprador_email: email,
+      comprador_whatsapp: whatsapp || null,
+      items: c.lineas,
+      todas: c.todas,
+      fotos: c.todas ? [] : fotosOk,
+      copias,
+      total: c.total,
+      comision,
+    })
+    .select('id,token')
+    .single();
+  if (error || !venta) return { url: null, error: 'No se pudo iniciar la compra. Probá de nuevo.' };
+
+  const base = await origen();
+  try {
+    const pref = await crearPreferencia(token, {
+      ventaId: venta.id as string,
+      titulo: ev.name,
+      items: c.lineas.map((l) => ({ title: `${l.titulo} · ${ev.name}`.slice(0, 250), quantity: l.cantidad, unit_price: l.unitario })),
+      comision,
+      email,
+      nombre,
+      base,
+      volver: `${base}/compra/${venta.token}`,
+    });
+    await sb.from('gv_ventas').update({ mp_preference_id: pref.id }).eq('id', venta.id);
+    return { url: pref.url, error: null };
+  } catch (e) {
+    console.error('preferencia venta', venta.id, e);
+    return { url: null, error: 'Mercado Pago no respondió. Probá de nuevo en un rato.' };
+  }
+}

@@ -9,6 +9,8 @@ import WebUploader from './WebUploader';
 import CarpetaVigilada from './CarpetaVigilada';
 import FotosPanel from './FotosPanel';
 import VentaEvento from './VentaEvento';
+import VentasEvento from './VentasEvento';
+import { estadoConexion } from '@/lib/mp';
 
 /**
  * Panel de un evento: lo usan /admin/[id] (admin) y /panel/eventos/[id] (fotógrafo dueño).
@@ -33,6 +35,7 @@ export default async function PanelEvento({ ev, admin }: { ev: EventRow; admin: 
   }
   const [pedido, pedidos, precios] = await Promise.all([getPrintOrder(ev.id, printSizesOf(ev)), getPrintOrders(ev.id), getPrecios(ev.id)]);
   const st = albumStatus(ev);
+  const mp = ev.fotografo_id ? await estadoConexion(ev.fotografo_id) : { conectado: false };
   const { data: pagos } = !admin ? { data: null } : await db()
     .from('gv_payments')
     .select('*')
@@ -57,6 +60,8 @@ export default async function PanelEvento({ ev, admin }: { ev: EventRow; admin: 
           Ver galería ↗
         </a>
       </div>
+
+      {ev.modo === 'venta' && <VentasEvento eventId={ev.id} />}
 
       {pedidos.length > 0 && (
         <section className="pn-card pedido" style={{ marginBottom: 18 }}>
@@ -201,7 +206,7 @@ export default async function PanelEvento({ ev, admin }: { ev: EventRow; admin: 
 
           <section className="pn-card">
             <h2>Venta de fotos</h2>
-            <VentaEvento eventId={ev.id} modo={ev.modo ?? 'libre'} precios={precios} tamanos={printSizesOf(ev)} conFotos={total > 0} />
+            <VentaEvento eventId={ev.id} modo={ev.modo ?? 'libre'} precios={precios} tamanos={printSizesOf(ev)} conFotos={total > 0} mpConectado={mp.conectado} admin={admin} />
           </section>
 
           <section className="pn-card">

@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { ClientPhoto } from '@/lib/server';
+import { BarraCarrito, BotonVisor, MarcaTile, PanelCarrito, VentaCabecera, useCarrito, type VentaInfo } from './Carrito';
 
 type Props = {
   slug: string;
@@ -18,6 +19,8 @@ type Props = {
   order?: 'asc' | 'desc';
   /** Marca del fotógrafo dueño del evento (crédito discreto al pie) */
   credito?: { nombre: string; logo: string | null; whatsapp: string | null; color?: string | null } | null;
+  /** Evento en venta: precios y si el fotógrafo ya puede cobrar */
+  venta?: VentaInfo | null;
 };
 
 /** Link de WhatsApp: números argentinos sin código de país pasan a 549… */
@@ -112,6 +115,11 @@ export default function Gallery(props: Props) {
     allowDownload: props.allowDownload,
     allowShare: props.allowShare,
   });
+
+  const venta = props.venta ?? null;
+  const carrito = useCarrito(eventId, venta?.precios ?? []);
+  const [verCarrito, setVerCarrito] = useState(false);
+  const cerrarCarrito = useCallback(() => setVerCarrito(false), []);
 
   const photosRef = useRef(photos);
   photosRef.current = photos;
@@ -271,9 +279,18 @@ export default function Gallery(props: Props) {
 
   const total = photos.length + pending.length;
   const closeViewer = useCallback(() => setOpen(null), []);
+  const porId = useMemo(() => new Map([...photos, ...pending].map((p) => [p.id, p])), [photos, pending]);
+
+  // Si el fotógrafo borró una foto que estaba en el carrito, se saca sola
+  const { quitarNoDisponibles } = carrito;
+  useEffect(() => {
+    if (venta) quitarNoDisponibles((id) => porId.has(id));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [porId]);
+  const precioFoto = venta?.precios.find((p) => p.tipo === 'foto')?.precio ?? null;
 
   return (
-    <main className="g-wrap" data-theme={theme}>
+    <main className={`g-wrap${venta && !carrito.vacio ? ' con-carrito' : ''}`} data-theme={theme}>
       <header className="g-head">
         {cover ? (
           <>
@@ -291,6 +308,7 @@ export default function Gallery(props: Props) {
           <span className={`g-dot${live ? '' : ' off'}`} />
           {live ? 'En vivo' : 'Conectando'} · {total} {total === 1 ? 'foto' : 'fotos'}
         </span>
+        {venta && <VentaCabecera venta={venta} total={total} carrito={carrito} abrir={() => setVerCarrito(true)} />}
       </header>
 
       <button
@@ -320,6 +338,7 @@ export default function Gallery(props: Props) {
                     fresh={freshIds.has(p.id)}
                     eager={(rank.get(p.id) ?? 99) < cols * 2}
                     onOpen={() => setOpen(rank.get(p.id) ?? 0)}
+                    marca={venta ? <MarcaTile elegida={carrito.sel.has(p.id)} onClick={() => carrito.alternar(p.id)} /> : undefined}
                   />
                 ))}
             </div>
@@ -343,15 +362,21 @@ export default function Gallery(props: Props) {
           allowDownload={settings.allowDownload}
           allowShare={settings.allowShare}
           eventName={name}
+          extra={venta ? (p) => <BotonVisor elegida={carrito.sel.has(p.id)} precio={precioFoto} onClick={() => carrito.alternar(p.id)} /> : undefined}
         />
+      )}
+
+      {venta && <BarraCarrito carrito={carrito} abrir={() => setVerCarrito(true)} />}
+      {venta && verCarrito && (
+        <PanelCarrito slug={slug} venta={venta} carrito={carrito} fotos={porId} total={total} cerrar={cerrarCarrito} />
       )}
     </main>
   );
 }
 
-function Tile({ p, fresh, eager, onOpen }: { p: ClientPhoto; fresh: boolean; eager: boolean; onOpen: () => void }) {
+function Tile({ p, fresh, eager, onOpen, marca }: { p: ClientPhoto; fresh: boolean; eager: boolean; onOpen: () => void; marca?: React.ReactNode }) {
   const [ok, setOk] = useState(false);
-  return (
+  const boton = (
     <button
       className={`g-tile${fresh ? ' nuevo' : ''}`}
       style={{ aspectRatio: `${p.w} / ${p.h}`, background: p.color }}
@@ -374,6 +399,13 @@ function Tile({ p, fresh, eager, onOpen }: { p: ClientPhoto; fresh: boolean; eag
         }}
       />
     </button>
+  );
+  if (!marca) return boton;
+  return (
+    <div className="g-tilew">
+      {boton}
+      {marca}
+    </div>
   );
 }
 
