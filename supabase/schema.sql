@@ -126,3 +126,8 @@ alter table public.gv_precios enable row level security;
 alter table public.gv_photos add column if not exists hd_path text;          -- foto limpia en el bucket privado galeria-ventas
 alter table public.gv_photos add column if not exists con_marca boolean not null default false;
 insert into storage.buckets (id, name, public) values ('galeria-ventas', 'galeria-ventas', false) on conflict (id) do nothing;
+
+-- Etapa 3, tanda 3: ventas (ver migración galeria_ventas). Tabla gv_ventas con items jsonb,
+-- fotos uuid[] descargables, copias jsonb, total/comisión, estado del pago, mp_payment_id único,
+-- token del link de descarga y RLS sin políticas (solo el servidor).
+-- Las credenciales de Mercado Pago de cada fotógrafo van en fotografos_mp (compartida con el marketplace), cifradas.
