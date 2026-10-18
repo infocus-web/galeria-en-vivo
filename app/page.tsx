@@ -1,6 +1,7 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
-import { db } from '@/lib/server';
+import QRCode from 'qrcode';
+import { db, publicUrl, siteUrl } from '@/lib/server';
 
 // Se regenera cada 5 minutos: así aparece la galería de ejemplo apenas tiene fotos
 export const revalidate = 300;
@@ -12,15 +13,13 @@ export const metadata: Metadata = {
   robots: { index: true, follow: true },
 };
 
-// Tonos de los mosaicos: los mismos colores de espera que usa la galería mientras carga cada foto
-const TONOS = ['#3a2f26', '#5b4a3a', '#2a2724', '#7a6248', '#463a30', '#22201d', '#8c7356', '#352c25', '#5f5246', '#2e2925', '#6d5844', '#403731'];
-const ALTOS = [1.3, 0.8, 1, 1.25, 0.75, 1.1, 0.9, 1.3, 1, 0.8, 1.2, 0.95];
-
-const pesos = (n: number) => `$${n.toLocaleString('es-AR')}`;
-
-// Evento público que se muestra funcionando dentro del celular del inicio
+// Evento público que se muestra funcionando dentro del celular
 const DEMO = 'ejemplo';
 const FOTOS_PARA_MOSTRAR = 6;
+// Colores de espera de la galería, para el mosaico de reserva
+const TONOS = ['#3a2f26', '#5b4a3a', '#7a6248', '#463a30', '#8c7356', '#352c25', '#5f5246', '#6d5844'];
+
+const pesos = (n: number) => `$${n.toLocaleString('es-AR')}`;
 
 const PREGUNTAS: [string, string][] = [
   ['¿Los invitados tienen que instalar algo?', 'No. Escanean el QR y la galería se abre en el navegador del teléfono. Las fotos nuevas aparecen solas, sin recargar.'],
@@ -30,193 +29,369 @@ const PREGUNTAS: [string, string][] = [
   ],
   ['¿Las fotos pierden calidad?', 'Los invitados ven y descargan una versión de 2048 px, ideal para el teléfono y para compartir. Los originales quedan siempre con vos.'],
   ['¿Cuánto tiempo queda online la galería?', '60 días desde que creás el evento. Después la galería se cierra y las fotos se borran del servidor.'],
-  ['¿Puedo sacar una foto de la galería?', 'Sí, desde tu panel, en cualquier momento. Tu cliente también puede ocultar o borrar fotos con su propio acceso.'],
+  ['¿Puedo sacar fotos de la galería?', 'Sí, desde tu panel, de a una o varias juntas. Tu cliente también puede ocultar o borrar fotos con su propio acceso.'],
   ['¿Cuándo llega la venta de fotos?', 'Estamos terminándola: precios por evento, cobro por Mercado Pago directo a tu cuenta y entrega automática en alta.'],
 ];
 
+// Íconos dibujados (trazo 1.75, mismo peso en toda la página)
+function Ico({ d, size = 18 }: { d: string; size?: number }) {
+  return (
+    <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+      <path d={d} />
+    </svg>
+  );
+}
+const I = {
+  check: 'M20 6 9 17l-5-5',
+  imagen: 'M4 5h16v14H4zM4 15l4-4 4 4 3-3 5 5M15 9.5h.01',
+  ojo: 'M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12zM12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6z',
+  carpeta: 'M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z',
+};
+
 export default async function Inicio() {
-  // Los planes salen de config_plataforma (los mismos del marketplace); si falla, se usan los valores vigentes
+  // Los planes salen de config_plataforma (los mismos del marketplace); si falla, se usan los vigentes
   let cfg: Record<string, unknown> | null = null;
+  let fotosDemo = 0;
+  let tira: { src: string; w: number; h: number }[] = [];
   try {
     cfg = (await db().from('config_plataforma').select('*').maybeSingle()).data;
+    const { data: ev } = await db().from('gv_events').select('id,active').eq('slug', DEMO).maybeSingle();
+    if (ev?.active) {
+      const { data: fotos, count } = await db()
+        .from('gv_photos')
+        .select('thumb_path,width,height', { count: 'exact' })
+        .eq('event_id', ev.id)
+        .eq('hidden', false)
+        .order('created_at', { ascending: false })
+        .limit(12);
+      fotosDemo = count ?? 0;
+      tira = (fotos ?? []).map((f) => ({ src: publicUrl(f.thumb_path as string), w: f.width as number, h: f.height as number }));
+    }
   } catch {}
   const gratis = Number(cfg?.comision_gratis_pct ?? 10);
   const pro = Number(cfg?.comision_pro_pct ?? 2);
   const cuota = Number(cfg?.cuota_pro_mensual ?? 25000);
-
-  // La demo se muestra solo cuando el evento de ejemplo ya tiene fotos; si no, quedan los mosaicos
-  let fotosDemo = 0;
-  try {
-    const { data: ev } = await db().from('gv_events').select('id,active').eq('slug', DEMO).maybeSingle();
-    if (ev?.active) {
-      const { count } = await db().from('gv_photos').select('id', { count: 'exact', head: true }).eq('event_id', ev.id).eq('hidden', false);
-      fotosDemo = count ?? 0;
-    }
-  } catch {}
   const conDemo = fotosDemo >= FOTOS_PARA_MOSTRAR;
+  const qr = await QRCode.toString(`${siteUrl()}/e/${DEMO}`, { type: 'svg', margin: 0, errorCorrectionLevel: 'M', color: { dark: '#09090b', light: '#ffffff' } });
 
   return (
-    <main className="lp" data-theme="oscuro">
+    <main className="lp">
       <header className="lp-nav">
-        <span className="lp-marca">Fotos en vivo</span>
-        <nav className="row">
-          <Link href="/ingresar" className="lp-link">
-            Ingresar
+        <div className="lp-w">
+          <Link href="/" className="lp-marca">
+            Fotos en vivo
           </Link>
-          <Link href="/registro" className="btn">
-            Crear cuenta
-          </Link>
-        </nav>
+          <div className="lp-nav-sec">
+            <a href="#funciones" className="lp-link">
+              Funciones
+            </a>
+            <a href="#planes" className="lp-link">
+              Planes
+            </a>
+            <a href="#preguntas" className="lp-link">
+              Preguntas
+            </a>
+          </div>
+          <nav>
+            <Link href="/ingresar" className="lp-link lp-ingresar">
+              Ingresar
+            </Link>
+            <Link href="/registro" className="btn">
+              Crear cuenta
+            </Link>
+          </nav>
+        </div>
       </header>
 
       <section className="lp-hero">
-        <div className="lp-hero-txt">
-          <h1>Las fotos del evento, mientras el evento sucede.</h1>
-          <p>
-            Tus invitados escanean un QR y ven cada foto en su teléfono a los segundos de que la subís. Con tu nombre y tu
-            WhatsApp al pie de cada galería.
-          </p>
-          <div className="row">
-            <Link href="/registro" className="btn lp-cta">
-              Crear mi cuenta
-            </Link>
-            {conDemo ? (
-              <a href={`/e/${DEMO}`} target="_blank" rel="noreferrer" className="btn ghost lp-cta">
-                Ver galería de ejemplo ↗
-              </a>
-            ) : (
-              <Link href="/ingresar" className="btn ghost lp-cta">
-                Ya tengo cuenta
+        <div className="lp-w">
+          <div className="lp-hero-txt">
+            <h1>
+              Tus invitados ven las fotos <em>mientras</em> sucede el evento.
+            </h1>
+            <p>
+              Escanean un QR y cada foto aparece en su teléfono segundos después de que la exportás. Galerías en vivo con tu marca,
+              para fotógrafos de eventos.
+            </p>
+            <div className="lp-ctas">
+              <Link href="/registro" className="btn">
+                Crear mi cuenta
               </Link>
-            )}
-          </div>
-        </div>
-
-        {conDemo ? (
-          <figure className="lp-tel">
-            <div className="lp-tel-marco">
-              <div className="lp-tel-pantalla">
-                <iframe src={`/e/${DEMO}`} title="Galería de ejemplo funcionando" loading="lazy" />
-              </div>
+              {conDemo ? (
+                <a href={`/e/${DEMO}`} target="_blank" rel="noreferrer" className="btn ghost">
+                  Ver galería de ejemplo
+                </a>
+              ) : (
+                <Link href="/ingresar" className="btn ghost">
+                  Ya tengo cuenta
+                </Link>
+              )}
             </div>
-            <figcaption>
+            <div className="lp-garantias">
+              {['Sin apps para los invitados', 'Con tu logo y tu WhatsApp', 'QR listo al instante'].map((t) => (
+                <span key={t}>
+                  <Ico d={I.check} size={15} /> {t}
+                </span>
+              ))}
+            </div>
+          </div>
+
+          <div className="lp-escena">
+            <figure className="lp-tel">
+              <div className="lp-tel-marco">
+                <div className="lp-tel-pantalla">
+                  <span className="lp-tel-isla" aria-hidden />
+                  {conDemo ? (
+                    <iframe src={`/e/${DEMO}`} title="Galería de ejemplo funcionando" loading="lazy" />
+                  ) : (
+                    <div className="lp-mosaico" aria-hidden>
+                      {TONOS.map((t, i) => (
+                        <span key={i} style={{ background: t, animationDelay: `${0.3 + i * 0.35}s` }} />
+                      ))}
+                    </div>
+                  )}
+                </div>
+              </div>
+            </figure>
+            <div className="lp-flota f1" aria-hidden>
+              <span className="lp-flota-ico">
+                <Ico d={I.imagen} />
+              </span>
+              <span>
+                <b>Foto nueva en la galería</b>
+                <small>DSC_0412 · recién subida</small>
+              </span>
+            </div>
+            <div className="lp-flota f2" aria-hidden>
+              <span className="lp-flota-ico">
+                <Ico d={I.ojo} />
+              </span>
+              <span>
+                <b>Tus invitados la ven ya</b>
+                <small>sin recargar la página</small>
+              </span>
+            </div>
+          </div>
+          {conDemo && (
+            <p className="lp-escena-pie">
               Es una galería real: deslizá y tocá una foto.{' '}
               <a href={`/e/${DEMO}`} target="_blank" rel="noreferrer">
-                Abrirla en otra pestaña
+                Abrirla completa
               </a>
-            </figcaption>
-          </figure>
-        ) : (
-        <div className="lp-mosaico" aria-hidden>
-          <span className="lp-vivo">
-            <i /> En vivo
-          </span>
-          <div className="lp-cols">
-            {[0, 1, 2].map((c) => (
-              <div key={c} className="lp-col">
-                {TONOS.filter((_, i) => i % 3 === c).map((t, k) => {
-                  const i = k * 3 + c;
-                  return <span key={i} style={{ background: t, aspectRatio: `1 / ${ALTOS[i]}`, animationDelay: `${0.25 + i * 0.32}s` }} />;
-                })}
+            </p>
+          )}
+        </div>
+      </section>
+
+      {tira.length >= FOTOS_PARA_MOSTRAR && (
+        <section className="lp-tira">
+          <div className="lp-w">
+            <div className="lp-tira-cab lp-rev">
+              <h2>Así se ve una galería en vivo.</h2>
+              <a href={`/e/${DEMO}`} target="_blank" rel="noreferrer" className="btn ghost">
+                Ver la galería de ejemplo
+              </a>
+            </div>
+            <div className="lp-tira-fotos">
+              {tira.map((f) => (
+                <img key={f.src} src={f.src} alt="" loading="lazy" width={f.w} height={f.h} className="lp-rev" />
+              ))}
+            </div>
+          </div>
+        </section>
+      )}
+
+      <section className="lp-sec" id="funciones">
+        <div className="lp-w">
+          <div className="lp-sec-cab lp-centro lp-rev">
+            <h2>Todo lo que pasa en el evento, resuelto.</h2>
+            <p className="lp-sec-bajada">Vos sacás fotos. La plataforma se encarga de achicarlas, subirlas y mostrarlas en cada teléfono.</p>
+          </div>
+          <div className="lp-bento">
+            <article className="lp-cel c-a lp-rev">
+              <h3>Las fotos suben solas</h3>
+              <p>Elegís la carpeta donde exporta Lightroom. Cada foto nueva se achica, sube y aparece en la galería. Sin instalar nada, sin repetidas.</p>
+              <div className="lp-cel-demo lp-carpeta" aria-hidden>
+                <div>
+                  <span>
+                    <Ico d={I.carpeta} size={14} /> DSC_0410.jpg
+                  </span>
+                  <em>✓ en la galería</em>
+                </div>
+                <div>
+                  <span>
+                    <Ico d={I.carpeta} size={14} /> DSC_0411.jpg
+                  </span>
+                  <em>✓ en la galería</em>
+                </div>
+                <div className="subiendo">
+                  <span>
+                    <Ico d={I.carpeta} size={14} /> DSC_0412.jpg
+                  </span>
+                  <em>subiendo…</em>
+                </div>
               </div>
+            </article>
+            <article className="lp-cel c-b lp-rev">
+              <h3>QR y cartel listos</h3>
+              <p>Cartel A5 para imprimir o el QR en alta para tu diseño.</p>
+              <div className="lp-cel-demo">
+                <div className="lp-qr" dangerouslySetInnerHTML={{ __html: qr }} />
+              </div>
+            </article>
+            <article className="lp-cel c-c lp-rev">
+              <h3>Tu marca al pie</h3>
+              <p>Tu logo o nombre y tu WhatsApp en cada galería. Cada invitado sabe quién sacó las fotos.</p>
+              <div className="lp-cel-demo">
+                <span className="lp-credito">
+                  Fotos de <b>Tu Estudio</b> <i>WhatsApp</i>
+                </span>
+              </div>
+            </article>
+            <article className="lp-cel c-d lp-rev">
+              <h3>Vos decidís qué se puede</h3>
+              <p>Descargar, compartir o solo mirar. El cambio llega al instante a quien la tenga abierta.</p>
+              <div className="lp-cel-demo lp-llaves" aria-hidden>
+                <div>
+                  Descargar <span className="lp-llave on" />
+                </div>
+                <div>
+                  Compartir <span className="lp-llave on" />
+                </div>
+                <div>
+                  Solo ver <span className="lp-llave" />
+                </div>
+              </div>
+            </article>
+            <article className="lp-cel c-e lp-rev">
+              <h3>Pedidos de impresión</h3>
+              <p>Tu cliente elige fotos, tamaños y copias. Te llega un mail y bajás un ZIP ordenado por tamaño.</p>
+              <div className="lp-cel-demo lp-pedido" aria-hidden>
+                <div>
+                  <span>10×15</span>
+                  <b>24 copias</b>
+                </div>
+                <div>
+                  <span>15×21</span>
+                  <b>8 copias</b>
+                </div>
+              </div>
+            </article>
+          </div>
+        </div>
+      </section>
+
+      <section className="lp-sec">
+        <div className="lp-w">
+          <div className="lp-sec-cab lp-centro lp-rev">
+            <h2>Listo en tres pasos.</h2>
+          </div>
+          <ol className="lp-pasos">
+            <li className="lp-rev">
+              <b>Creás el evento</b>
+              <span>Nombre, portada y estilo. El link y el QR quedan listos al instante.</span>
+            </li>
+            <li className="lp-rev">
+              <b>Ponés el QR en el salón</b>
+              <span>Imprimís el cartel A5 para las mesas o la entrada, o lo sumás a tu diseño.</span>
+            </li>
+            <li className="lp-rev">
+              <b>Sacás fotos</b>
+              <span>Con la carpeta elegida, cada foto que exportás aparece en los teléfonos de los invitados.</span>
+            </li>
+          </ol>
+        </div>
+      </section>
+
+      <section className="lp-sec" id="planes">
+        <div className="lp-w">
+          <div className="lp-sec-cab lp-centro lp-rev">
+            <h2>Hoy, sin costo.</h2>
+            <p className="lp-sec-bajada">
+              La galería en vivo se usa gratis. Cuando llegue la venta de fotos, se cobra una comisión sobre lo que vendas, según tu plan.
+            </p>
+          </div>
+          <div className="lp-planes">
+            <article className="lp-plan lp-rev">
+              <h3>Gratis</h3>
+              <p className="lp-precio">
+                {gratis}%<small>por venta</small>
+              </p>
+              <ul>
+                <li>
+                  <Ico d={I.check} size={15} />
+                  <span>Sin cuota mensual</span>
+                </li>
+                <li>
+                  <Ico d={I.check} size={15} />
+                  <span>Pagás solo cuando vendés</span>
+                </li>
+                <li>
+                  <Ico d={I.check} size={15} />
+                  <span>Galería en vivo, QR y tu marca incluidos</span>
+                </li>
+              </ul>
+            </article>
+            <article className="lp-plan pro lp-rev">
+              <h3>
+                Pro <span className="lp-plan-chip">Para los que venden seguido</span>
+              </h3>
+              <p className="lp-precio">
+                {pro}%<small>por venta</small>
+              </p>
+              <ul>
+                <li>
+                  <Ico d={I.check} size={15} />
+                  <span>{pesos(cuota)} por mes</span>
+                </li>
+                <li>
+                  <Ico d={I.check} size={15} />
+                  <span>Conviene si vendés más de {pesos(Math.round(cuota / ((gratis - pro) / 100)))} por mes</span>
+                </li>
+                <li>
+                  <Ico d={I.check} size={15} />
+                  <span>Todo lo del plan Gratis</span>
+                </li>
+              </ul>
+            </article>
+          </div>
+          <p className="lp-planes-nota">Venta de fotos: próximamente. Revisamos cada cuenta nueva antes de habilitarla.</p>
+        </div>
+      </section>
+
+      <section className="lp-sec" id="preguntas">
+        <div className="lp-w lp-faq-w">
+          <div className="lp-rev">
+            <h2>Preguntas frecuentes</h2>
+          </div>
+          <div className="lp-faq">
+            {PREGUNTAS.map(([p, r]) => (
+              <details key={p}>
+                <summary>{p}</summary>
+                <p>{r}</p>
+              </details>
             ))}
           </div>
         </div>
-        )}
       </section>
 
-      <section className="lp-sec">
-        <h2>Cómo funciona</h2>
-        <ol className="lp-pasos">
-          <li>
-            <b>Creás el evento</b>
-            <span>Nombre, portada, estilo claro u oscuro. El link y el QR quedan listos al instante.</span>
-          </li>
-          <li>
-            <b>Imprimís el cartel</b>
-            <span>Un cartel A5 con el QR para las mesas o la entrada. También podés bajar el QR en alta para tu diseño.</span>
-          </li>
-          <li>
-            <b>Las fotos suben solas</b>
-            <span>
-              Elegís la carpeta donde exporta Lightroom y cada foto nueva se achica, sube y aparece en todos los teléfonos. Sin
-              instalar nada.
-            </span>
-          </li>
-        </ol>
-      </section>
-
-      <section className="lp-sec">
-        <h2>Lo que incluye</h2>
-        <dl className="lp-inc">
-          <div>
-            <dt>Tu marca en cada galería</dt>
-            <dd>Tu logo o tu nombre y tu WhatsApp, discretos al pie. Cada invitado sabe quién sacó las fotos.</dd>
+      <section className="lp-final">
+        <div className="lp-w">
+          <div className="lp-final-caja lp-rev">
+            <h2>Tu próximo evento, en vivo.</h2>
+            <p>Creá tu cuenta, armá el evento y llevá el QR. Tus invitados hacen el resto.</p>
+            <Link href="/registro" className="btn">
+              Crear mi cuenta
+            </Link>
           </div>
-          <div>
-            <dt>Descargar, compartir o solo ver</dt>
-            <dd>Vos decidís si los invitados pueden bajar y compartir las fotos. El cambio les llega al instante.</dd>
-          </div>
-          <div>
-            <dt>Pedidos de impresión</dt>
-            <dd>Tu cliente elige fotos, tamaños y copias. Te llega un mail y bajás el pedido en un ZIP ordenado por tamaño.</dd>
-          </div>
-          <div>
-            <dt>Acceso para tu cliente</dt>
-            <dd>Con un usuario y clave propios puede ocultar o borrar fotos de su galería antes de que las vean todos.</dd>
-          </div>
-        </dl>
-      </section>
-
-      <section className="lp-sec">
-        <h2>Planes</h2>
-        <div className="lp-planes-col">
-        <p className="lp-planes-intro">
-          Hoy la galería en vivo se usa <b>sin costo</b>. La <b>venta de fotos</b> llega pronto, y ahí se cobra una comisión
-          sobre lo que vendas, según tu plan:
-        </p>
-        <div className="lp-planes">
-          <article>
-            <h3>Gratis</h3>
-            <p className="lp-precio">
-              {gratis} %<small> por venta</small>
-            </p>
-            <p>Sin cuota mensual. Pagás solo cuando vendés.</p>
-          </article>
-          <article className="pro">
-            <h3>Pro</h3>
-            <p className="lp-precio">
-              {pro} %<small> por venta</small>
-            </p>
-            <p>Más {pesos(cuota)} por mes. Conviene cuando vendés seguido.</p>
-          </article>
         </div>
-        <p className="lp-nota">Revisamos cada cuenta nueva antes de habilitarla.</p>
-        </div>
-      </section>
-
-      <section className="lp-sec">
-        <h2>Preguntas frecuentes</h2>
-        <div className="lp-faq">
-          {PREGUNTAS.map(([p, r]) => (
-            <details key={p}>
-              <summary>{p}</summary>
-              <p>{r}</p>
-            </details>
-          ))}
-        </div>
-      </section>
-
-      <section className="lp-fin">
-        <h2>Probalo en tu próximo evento.</h2>
-        <Link href="/registro" className="btn lp-cta">
-          Crear mi cuenta
-        </Link>
       </section>
 
       <footer className="lp-pie">
-        <span>Fotos en vivo</span>
-        <Link href="/ingresar">Ingresar</Link>
+        <div className="lp-w">
+          <span>Fotos en vivo</span>
+          <Link href="/ingresar">Ingresar</Link>
+        </div>
       </footer>
     </main>
   );

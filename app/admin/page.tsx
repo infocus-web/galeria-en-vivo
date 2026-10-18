@@ -20,8 +20,7 @@ export default async function AdminHome() {
     <main className="pn" data-theme="oscuro">
       <div className="pn-top">
         <div>
-          <h2 style={{ marginBottom: 6 }}>Panel</h2>
-          <h1>Galerías en vivo</h1>
+          <h1>Panel</h1>
         </div>
         <div className="row">
           <Link className="btn ghost" href="/admin/fotografos">

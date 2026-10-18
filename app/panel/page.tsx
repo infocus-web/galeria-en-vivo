@@ -23,7 +23,6 @@ export default async function Panel() {
     <main className="pn" data-theme="oscuro">
       <div className="pn-top">
         <div>
-          <h2 style={{ marginBottom: 6 }}>Mis eventos</h2>
           <h1>{f.nombre}</h1>
         </div>
         <div className="row">
