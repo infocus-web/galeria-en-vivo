@@ -664,3 +664,19 @@ a { color: inherit; }
 .vc-entrega-tit { font-size: 13px; color: var(--muted); }
 .vc-minimo { font-size: 13.5px; line-height: 1.45; padding: 10px 12px; border-radius: 12px; background: var(--menta); color: var(--menta-tinta); }
 .vc-opcion input[type='radio'] { accent-color: var(--fg); }
+
+/* Lupa del visor (galerías en venta, solo con mouse) */
+.lb-stage.con-lupa { cursor: crosshair; }
+.lb-lupa {
+  position: absolute; left: 0; top: 0; z-index: 4; display: none;
+  width: 200px; height: 200px; border-radius: 50%; pointer-events: none;
+  border: 3px solid rgba(255,255,255,.92); box-shadow: 0 8px 28px rgba(0,0,0,.5);
+  background-repeat: no-repeat; background-color: #111; will-change: transform;
+}
+.lb-lupa-pista {
+  position: absolute; left: 50%; bottom: 14px; z-index: 3; transform: translateX(-50%);
+  padding: 6px 14px; border-radius: 999px; background: rgba(14,13,12,.72); color: #f2efe9;
+  font-size: 12.5px; white-space: nowrap; pointer-events: none;
+  transition: opacity .25s var(--ease), transform .25s var(--ease);
+}
+.lb-lupa-pista.fuera { opacity: 0; transform: translate(-50%, 6px); }

@@ -379,6 +379,7 @@ export default function Gallery(props: Props) {
           allowDownload={settings.allowDownload}
           allowShare={settings.allowShare}
           eventName={name}
+          lupa={!!venta}
           extra={venta ? (p) => <BotonVisor elegida={carrito.sel.has(p.id)} precio={precioFoto} onClick={() => carrito.alternar(p.id)} /> : undefined}
         />
       )}
@@ -437,6 +438,7 @@ export function Lightbox({
   allowShare,
   eventName,
   extra,
+  lupa = false,
 }: {
   photos: ClientPhoto[];
   index: number;
@@ -447,6 +449,8 @@ export function Lightbox({
   eventName: string;
   /** Botones extra en la barra de abajo (lo usa el panel del cliente) */
   extra?: (p: ClientPhoto) => React.ReactNode;
+  /** Lupa que sigue al mouse para revisar la nitidez (galerías en venta) */
+  lupa?: boolean;
 }) {
   const p = photos[index];
   // id de la foto cuya versión HD ya terminó de cargar (así no se pisa al cambiar rápido de foto)
@@ -456,6 +460,17 @@ export function Lightbox({
   const [sharing, setSharing] = useState(false);
   const track = useRef<HTMLDivElement>(null);
   const touch = useRef<{ x: number; y: number; t: number } | null>(null);
+
+  // ───── Lupa: un círculo que agranda la zona bajo el mouse (solo con mouse, no en celular) ─────
+  const lente = useRef<HTMLDivElement>(null);
+  const [conMouse, setConMouse] = useState(false);
+  const [pista, setPista] = useState(true);
+  useEffect(() => {
+    if (!lupa) return;
+    const mq = window.matchMedia('(hover: hover) and (pointer: fine)');
+    setConMouse(mq.matches);
+  }, [lupa]);
+  const lupaActiva = lupa && conMouse;
 
   const go = useCallback(
     (d: number) => {
@@ -555,6 +570,33 @@ export function Lightbox({
       zoomAt(2.5, px, py);
     }
     applyZ(true);
+  };
+
+  const LADO_LUPA = 200;
+  /** Ubica la lupa bajo el mouse y muestra esa zona agrandada (la foto en su tamaño real, mínimo 2×). */
+  const moverLupa = (cx: number, cy: number) => {
+    const el = lente.current;
+    const r = stage.current?.getBoundingClientRect();
+    if (!el || !r || z.current.s > 1.02) return;
+    // Rectángulo que ocupa la foto dentro del visor (object-fit: contain)
+    const esc = Math.min(r.width / p.w, r.height / p.h);
+    const w = p.w * esc;
+    const h = p.h * esc;
+    const x0 = (r.width - w) / 2;
+    const y0 = (r.height - h) / 2;
+    const mx = cx - r.left;
+    const my = cy - r.top;
+    if (mx < x0 || mx > x0 + w || my < y0 || my > y0 + h) return ocultarLupa();
+    const f = Math.min(3.5, Math.max(2, 1 / esc));
+    el.style.display = 'block';
+    el.style.transform = `translate3d(${mx - LADO_LUPA / 2}px, ${my - LADO_LUPA / 2}px, 0)`;
+    el.style.backgroundImage = `url("${p.web}")`;
+    el.style.backgroundSize = `${w * f}px ${h * f}px`;
+    el.style.backgroundPosition = `${-((mx - x0) * f - LADO_LUPA / 2)}px ${-((my - y0) * f - LADO_LUPA / 2)}px`;
+    if (pista) setPista(false);
+  };
+  const ocultarLupa = () => {
+    if (lente.current) lente.current.style.display = 'none';
   };
 
   // Al cambiar de foto vuelve a tamaño normal
@@ -736,16 +778,22 @@ export function Lightbox({
       </div>
 
       <div
-        className={`lb-stage${zoomed ? ' zoomed' : ''}`}
+        className={`lb-stage${zoomed ? ' zoomed' : ''}${lupaActiva && !zoomed ? ' con-lupa' : ''}`}
         ref={stage}
         onTouchStart={onTouchStart}
         onTouchMove={onTouchMove}
         onTouchEnd={onTouchEnd}
         onDoubleClick={(e) => toggleZoom(e.clientX, e.clientY)}
         onMouseDown={onMouseDown}
-        onMouseMove={onMouseMove}
+        onMouseMove={(e) => {
+          onMouseMove(e);
+          if (lupaActiva) moverLupa(e.clientX, e.clientY);
+        }}
         onMouseUp={onMouseUp}
-        onMouseLeave={onMouseUp}
+        onMouseLeave={() => {
+          onMouseUp();
+          ocultarLupa();
+        }}
       >
         <div className="lb-track" ref={track}>
           <div className="lb-zoom" ref={zoomEl}>
@@ -767,6 +815,14 @@ export function Lightbox({
           </div>
         </div>
         {!loaded && <span className="lb-loading" aria-label="Cargando en HD" />}
+        {lupaActiva && !zoomed && (
+          <>
+            <div className="lb-lupa" key={p.id} ref={lente} aria-hidden />
+            <span className={`lb-lupa-pista${pista ? '' : ' fuera'}`} aria-hidden>
+              Pasá el mouse por la foto para verla en detalle
+            </span>
+          </>
+        )}
         {!zoomed && index > 0 && (
           <button className="lb-nav lb-prev" onClick={() => go(-1)} aria-label="Anterior">
             <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6">

@@ -2,22 +2,35 @@
 
 import { useActionState } from 'react';
 import { login } from '../actions';
+import CampoClave from '../../cuenta/CampoClave';
 
+/** Entrada del administrador de la plataforma: mismo diseño que la de los fotógrafos. */
 export default function LoginPage() {
   const [state, action, pending] = useActionState(login, null);
   return (
-    <main className="login">
-      <form action={action} className="pn-card f">
-        <h1 style={{ fontFamily: 'var(--serif)', fontWeight: 400, fontSize: 32 }}>Galería en vivo</h1>
-        <label>
-          Contraseña
-          <input type="password" name="password" autoFocus required autoComplete="current-password" />
-        </label>
-        {state?.error && <p className="err">{state.error}</p>}
-        <button className="btn" disabled={pending}>
-          {pending ? 'Entrando…' : 'Entrar'}
-        </button>
-      </form>
+    <main className="ct" data-theme="oscuro">
+      <span className="ct-marca">Fotos en vivo</span>
+      <section className="ct-card">
+        <h1>Administración</h1>
+        <p className="ct-bajada">Acceso del administrador de la plataforma. Los fotógrafos entran por «Ingresar».</p>
+        <form action={action} className="f">
+          <label>
+            Contraseña
+            <CampoClave autoComplete="current-password" />
+          </label>
+          {state?.error && (
+            <p className="err" role="alert">
+              {state.error}
+            </p>
+          )}
+          <button className="btn ct-btn" disabled={pending}>
+            {pending ? 'Entrando…' : 'Entrar'}
+          </button>
+          <p className="ct-alt">
+            ¿Sos fotógrafo? <a href="/ingresar">Ingresá acá</a>
+          </p>
+        </form>
+      </section>
     </main>
   );
 }
