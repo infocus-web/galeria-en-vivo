@@ -2,7 +2,7 @@ import type { Metadata } from 'next';
 import { notFound } from 'next/navigation';
 import { origen } from '@/lib/mp';
 import { pesos } from '@/lib/precios';
-import { BUCKET_VENTAS, db, publicUrl, type EventRow } from '@/lib/server';
+import { db, publicUrl, type EventRow } from '@/lib/server';
 import { FOTOS_POR_ZIP, confirmarVenta, fotosDeVenta, ventaPorToken } from '@/lib/ventas';
 import { Esperar, VaciarCarrito } from './Esperar';
 
@@ -34,19 +34,9 @@ export default async function Compra({ params, searchParams }: Props) {
 
   const fotos: { id: string; thumb: string; url: string; w: number; h: number }[] = [];
   if (v.estado === 'aprobado') {
-    const lista = await fotosDeVenta(v);
-    for (let i = 0; i < lista.length; i += 500) {
-      const parte = lista.slice(i, i + 500);
-      const { data } = await sb.storage.from(BUCKET_VENTAS).createSignedUrls(
-        parte.map((x) => x.hd_path),
-        60 * 60 * 24,
-        { download: true }
-      );
-      parte.forEach((x, k) => {
-        const url = data?.[k]?.signedUrl;
-        if (url) fotos.push({ id: x.id, thumb: publicUrl(x.thumb_path), url, w: x.width, h: x.height });
-      });
-    }
+    // Cada foto se baja por /api/compra/<token>/foto/<id>, que verifica la compra y la lee de Drive
+    for (const x of await fotosDeVenta(v))
+      fotos.push({ id: x.id, thumb: publicUrl(x.thumb_path), url: `/api/compra/${v.token}/foto/${x.id}`, w: x.width, h: x.height });
   }
   const partes = Math.ceil(fotos.length / FOTOS_POR_ZIP);
   const copias = v.copias.reduce((s, c) => s + c.cant, 0);

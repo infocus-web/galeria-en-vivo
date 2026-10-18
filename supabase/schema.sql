@@ -135,3 +135,9 @@ insert into storage.buckets (id, name, public) values ('galeria-ventas', 'galeri
 -- fotografos: Instagram o web del estudio (opcional, se pide al registrarse)
 -- alter table public.fotografos add column instagram text;
 -- alter table public.fotografos add column instagram_en_galeria boolean not null default false;
+
+-- Fotos HD en el Google Drive de la plataforma (migración galeria_hd_en_drive)
+-- alter table public.gv_photos add column hd_drive_id text;
+-- alter table public.gv_events add column drive_carpeta_id text;
+-- create table public.gv_integraciones (clave text primary key, cuenta text, token_cifrado text not null,
+--   datos jsonb not null default '{}', actualizado_en timestamptz not null default now());  -- RLS sin políticas

@@ -1,5 +1,6 @@
 import { Zip, ZipPassThrough } from 'fflate';
-import { BUCKET_VENTAS, db } from '@/lib/server';
+import { db } from '@/lib/server';
+import { leerHD } from '@/lib/hd';
 import { FOTOS_POR_ZIP as POR_PARTE, fotosDeVenta, ventaPorToken } from '@/lib/ventas';
 
 export const runtime = 'nodejs';
@@ -35,15 +36,15 @@ export async function GET(req: Request, { params }: { params: Promise<{ token: s
         if (final) ctrl.close();
       });
       for (const f of fotos) {
-        const { data } = await sb.storage.from(BUCKET_VENTAS).download(f.hd_path);
-        if (!data) continue;
+        const datos = await leerHD(f);
+        if (!datos) continue;
         // Nombre original de la cámara, sin repetir
         let nombre = (f.original_name || f.id).replace(/\.[^.]+$/, '').replace(/[\/:*?"<>|]/g, '_');
         while (usados.has(nombre)) nombre += '_';
         usados.add(nombre);
         const entrada = new ZipPassThrough(`${nombre}.jpg`); // los JPG ya vienen comprimidos
         zip.add(entrada);
-        entrada.push(new Uint8Array(await data.arrayBuffer()), true);
+        entrada.push(datos, true);
       }
       zip.end();
     },

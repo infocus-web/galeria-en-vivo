@@ -141,7 +141,7 @@ export async function mailCliente(ev: EventRow, subject: string, parrafos: strin
 export async function purgeAlbum(eventId: string) {
   const sb = db();
   for (;;) {
-    const { data: photos } = await sb.from('gv_photos').select('id,thumb_path,web_path,hd_path').eq('event_id', eventId).limit(500);
+    const { data: photos } = await sb.from('gv_photos').select('id,thumb_path,web_path,hd_path,hd_drive_id').eq('event_id', eventId).limit(500);
     if (!photos?.length) break;
     await borrarArchivos(photos);
     await sb.from('gv_photos').delete().in('id', photos.map((p) => p.id));

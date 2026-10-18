@@ -565,3 +565,4 @@ html:not([data-modo='noche']) .pn.cli .alb-tag.gratis { color: #1f6538; }
 .vt .vt-lugar { margin-left: 30px; width: calc(100% - 30px); }
 .vt-grupo .vt-envio { padding: 10px 12px; }
 .pn .vs-entrega { font-size: 13px; color: var(--fg-2); overflow-wrap: anywhere; }
+.pn .drive-mover { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; padding: 12px 14px; border-radius: 12px; background: var(--bg-2); font-size: 13.5px; line-height: 1.45; color: var(--fg-2); }

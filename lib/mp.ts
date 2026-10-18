@@ -57,9 +57,14 @@ function firmar(texto: string) {
   return createHmac('sha256', clave()).update(texto).digest('base64url');
 }
 
+/** «state» firmado para una conexión OAuth (Mercado Pago, Google Drive): id + hora + firma. */
+export function crearState(id: string) {
+  const datos = `${id}.${Date.now()}`;
+  return `${datos}.${firmar(datos)}`;
+}
+
 export function urlConectar(fotografoId: string, base: string) {
-  const datos = `${fotografoId}.${Date.now()}`;
-  const state = `${datos}.${firmar(datos)}`;
+  const state = crearState(fotografoId);
   const u = new URL(AUTH);
   u.searchParams.set('client_id', process.env.MP_CLIENT_ID!);
   u.searchParams.set('response_type', 'code');

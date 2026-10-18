@@ -162,7 +162,7 @@ export async function updateEvent(id: string, _: unknown, form: FormData) {
 export async function deletePhoto(form: FormData) {
   const id = String(form.get('id'));
   const sb = db();
-  const { data } = await sb.from('gv_photos').select('event_id,thumb_path,web_path,hd_path').eq('id', id).maybeSingle();
+  const { data } = await sb.from('gv_photos').select('event_id,thumb_path,web_path,hd_path,hd_drive_id').eq('id', id).maybeSingle();
   if (!data) return;
   await requireAccesoEvento(data.event_id);
   await sb.from('gv_photos').delete().eq('id', id);
@@ -180,7 +180,7 @@ export async function deleteEvent(form: FormData) {
 
   // Borra los archivos de a tandas
   for (;;) {
-    const { data: photos } = await sb.from('gv_photos').select('id,thumb_path,web_path,hd_path').eq('event_id', id).limit(500);
+    const { data: photos } = await sb.from('gv_photos').select('id,thumb_path,web_path,hd_path,hd_drive_id').eq('event_id', id).limit(500);
     if (!photos?.length) break;
     await borrarArchivos(photos);
     await sb.from('gv_photos').delete().in('id', photos.map((p) => p.id));
@@ -287,7 +287,7 @@ export async function deletePhotos(eventId: string, ids: string[]) {
   for (let i = 0; i < lista.length; i += 200) {
     const tanda = lista.slice(i, i + 200);
     // Solo fotos de este evento: los ids de otro evento se ignoran
-    const { data } = await sb.from('gv_photos').select('id,thumb_path,web_path,hd_path').eq('event_id', eventId).in('id', tanda);
+    const { data } = await sb.from('gv_photos').select('id,thumb_path,web_path,hd_path,hd_drive_id').eq('event_id', eventId).in('id', tanda);
     if (!data?.length) continue;
     await sb.from('gv_photos').delete().in('id', data.map((p) => p.id));
     await borrarArchivos(data);
@@ -390,4 +390,27 @@ export async function estadoCopiasVenta(form: FormData) {
   const { admin } = await requireAccesoEvento(data.event_id as string);
   await sb.from('gv_ventas').update({ estado_copias: estado }).eq('id', id);
   revalidatePath(panelEvento(data.event_id as string, admin));
+}
+
+/** Desconecta el Google Drive de la plataforma (las fotos que ya están ahí no se tocan). */
+export async function desconectarDriveAccion() {
+  await requireAdmin();
+  const { desconectarDrive } = await import('@/lib/drive');
+  await desconectarDrive();
+  revalidatePath('/admin');
+}
+
+export type EstadoMover = { movidas: number; quedan: number; error?: string } | null;
+
+/** Mueve a Drive una tanda de las HD que siguen en Supabase. */
+export async function moverHDAccion(_: EstadoMover): Promise<EstadoMover> {
+  await requireAdmin();
+  const { moverHDaDrive } = await import('@/lib/hd');
+  try {
+    const r = await moverHDaDrive(25);
+    revalidatePath('/admin');
+    return r;
+  } catch (e) {
+    return { movidas: 0, quedan: -1, error: (e as Error).message || 'No se pudo mover. Probá de nuevo.' };
+  }
 }

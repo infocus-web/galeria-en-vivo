@@ -1,5 +1,6 @@
 import { zipSync, strToU8 } from 'fflate';
-import { BUCKET, BUCKET_VENTAS, db, getPrintOrder, printSizesOf, type EventRow } from '@/lib/server';
+import { BUCKET, db, getPrintOrder, printSizesOf, type EventRow } from '@/lib/server';
+import { leerHD, tieneHD, type FotoHD } from '@/lib/hd';
 import { accesoEvento } from '@/lib/acceso';
 
 export const runtime = 'nodejs';
@@ -42,15 +43,13 @@ export async function GET(req: Request) {
   // Rutas de las imágenes
   const { data: photos } = await sb
     .from('gv_photos')
-    .select('id,web_path,hd_path')
+    .select('id,web_path,hd_path,hd_drive_id')
     .in(
       'id',
       items.map((i) => i.id)
     );
-  // En eventos en venta la galería tiene marca de agua: para imprimir se usa la foto limpia del bucket privado
-  const pathOf = new Map(
-    (photos ?? []).map((p) => [p.id as string, p.hd_path ? { bucket: BUCKET_VENTAS, path: p.hd_path as string } : { bucket: BUCKET, path: p.web_path as string }])
-  );
+  // En eventos en venta la galería tiene marca de agua: para imprimir se usa la foto limpia (Drive o bucket privado)
+  const pathOf = new Map((photos ?? []).map((p) => [p.id as string, p as { web_path: string } & FotoHD]));
 
   const files: Record<string, Uint8Array> = {};
   const lineas: string[] = [];
@@ -62,9 +61,13 @@ export async function GET(req: Request) {
       items.slice(k, k + 6).map(async (i) => {
         const arch = pathOf.get(i.id);
         if (!arch) return void faltan.push(i.name);
-        const { data } = await sb.storage.from(arch.bucket).download(arch.path);
-        if (!data) return void faltan.push(i.name);
-        const buf = new Uint8Array(await data.arrayBuffer());
+        let buf: Uint8Array | null = null;
+        if (tieneHD(arch)) buf = await leerHD(arch);
+        else {
+          const { data } = await sb.storage.from(BUCKET).download(arch.web_path);
+          buf = data ? new Uint8Array(await data.arrayBuffer()) : null;
+        }
+        if (!buf) return void faltan.push(i.name);
         const carpeta = `${i.size} cm`;
         const archivo = i.qty > 1 ? `${i.name} (x${i.qty}).jpg` : `${i.name}.jpg`;
         files[`${carpeta}/${archivo}`] = buf;
