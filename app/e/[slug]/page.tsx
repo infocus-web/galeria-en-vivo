@@ -1,5 +1,5 @@
 import type { Metadata } from 'next';
-import { getEventBySlug, getPhotos, publicUrl, toClient, type PhotoRow } from '@/lib/server';
+import { db, getEventBySlug, getPhotos, publicUrl, toClient, type PhotoRow } from '@/lib/server';
 import Gallery from './Gallery';
 import { albumStatus } from '@/lib/album';
 
@@ -19,6 +19,19 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
       description: 'Mirá las fotos en vivo',
       images: ev.cover_path ? [publicUrl(ev.cover_path)] : undefined,
     },
+  };
+}
+
+/** Nombre, logo y WhatsApp del fotógrafo para el crédito al pie. */
+async function creditoDe(fotografoId?: string | null) {
+  if (!fotografoId) return null;
+  const { data } = await db().from('fotografos').select('nombre,logo_path,whatsapp,color_marca').eq('id', fotografoId).maybeSingle();
+  if (!data) return null;
+  return {
+    nombre: data.nombre as string,
+    logo: data.logo_path ? publicUrl(data.logo_path as string) : null,
+    whatsapp: (data.whatsapp as string | null) || null,
+    color: (data.color_marca as string | null) || null,
   };
 }
 
@@ -64,7 +77,7 @@ export default async function EventPage({ params }: Props) {
     );
   }
 
-  const photos = (await allPhotos(ev.id)).map(toClient);
+  const [photos, credito] = await Promise.all([allPhotos(ev.id).then((l) => l.map(toClient)), creditoDe(ev.fotografo_id)]);
 
   return (
     <Gallery
@@ -79,6 +92,7 @@ export default async function EventPage({ params }: Props) {
       allowShare={ev.allow_share}
       initial={photos}
       order={ev.sort_order === 'asc' ? 'asc' : 'desc'}
+      credito={credito}
     />
   );
 }

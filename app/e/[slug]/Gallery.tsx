@@ -16,7 +16,30 @@ type Props = {
   initial: ClientPhoto[];
   /** 'asc' = de la primera a la última (por número de cámara); 'desc' = más nuevas arriba */
   order?: 'asc' | 'desc';
+  /** Marca del fotógrafo dueño del evento (crédito discreto al pie) */
+  credito?: { nombre: string; logo: string | null; whatsapp: string | null; color?: string | null } | null;
 };
+
+/** Link de WhatsApp: números argentinos sin código de país pasan a 549… */
+function waLink(numero: string) {
+  let d = numero.replace(/\D/g, '');
+  if (!d.startsWith('54')) d = `549${d.replace(/^0/, '')}`;
+  return `https://wa.me/${d}`;
+}
+
+function Credito({ nombre, logo, whatsapp, color }: { nombre: string; logo: string | null; whatsapp: string | null; color?: string | null }) {
+  return (
+    <p className="g-credito" style={color ? ({ '--marca': color } as React.CSSProperties) : undefined}>
+      <span className="g-credito-de">Fotos de</span>
+      {logo ? <img src={logo} alt={nombre} /> : <b>{nombre}</b>}
+      {whatsapp && (
+        <a className="g-credito-wa" href={waLink(whatsapp)} target="_blank" rel="noreferrer">
+          WhatsApp
+        </a>
+      )}
+    </p>
+  );
+}
 
 const PAGE = 60;
 const POLL_MS = 15000;
@@ -304,7 +327,12 @@ export default function Gallery(props: Props) {
         </section>
       )}
       <div ref={sentinel} className="g-sentinel" />
-      {photos.length > 0 && <footer className="g-foot">{name}</footer>}
+      {(photos.length > 0 || props.credito) && (
+        <footer className="g-foot">
+          {photos.length > 0 && <span>{name}</span>}
+          {props.credito && <Credito {...props.credito} />}
+        </footer>
+      )}
 
       {open !== null && photos[open] && (
         <Lightbox

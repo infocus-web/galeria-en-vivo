@@ -97,3 +97,11 @@ create table if not exists public.gv_payments (
   created_at timestamptz not null default now()
 );
 alter table public.gv_payments enable row level security;
+
+-- Plataforma (etapa 1): cada evento pertenece a un fotógrafo (tabla fotografos del marketplace)
+alter table public.gv_events add column if not exists fotografo_id uuid
+  references public.fotografos(id) on delete set null;
+create index if not exists gv_events_fotografo_idx on public.gv_events (fotografo_id);
+-- Los eventos anteriores quedaron asignados a Infocus Producciones (de8d8d51-…).
+-- proteger_campos_fotografo(): ahora también deja pasar a la service role
+--   if public.es_admin() or auth.role() = 'service_role' then return new; end if;
