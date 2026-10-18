@@ -392,3 +392,46 @@ html[data-modo='noche'] .lp-tel-marco { background: #2e2e31; box-shadow: var(--s
   body:has(> :is(.lp, .ct, .pn, .login)) > .modo-btn { padding: 12px; }
   .modo-txt { display: none; }
 }
+
+/* ───────── Panel del cliente (/cliente/fotos) ─────────
+   Las reglas viejas de globals.css ponían texto blanco sobre el acento y fondos #fff fijos:
+   con la menta clara y el modo Noche quedaban ilegibles. Acá usan la paleta de la plataforma. */
+.pn.cli .cli-b {
+  border-radius: 999px; padding: 10px 18px; font-weight: 600;
+  background: var(--card); color: var(--fg); border: 1px solid var(--line-2);
+  transition: transform .15s var(--ease), background-color .2s, border-color .2s, color .2s;
+}
+.pn.cli .cli-b.on { background: var(--boton); color: var(--boton-ink); border-color: transparent; }
+.pn.cli .cli-b:disabled { opacity: .55; cursor: default; transform: none; }
+@media (hover: hover) and (pointer: fine) {
+  .pn.cli .cli-b:hover { background: var(--bg-3); }
+  .pn.cli .cli-b.on:hover { background: var(--boton-hover); }
+}
+.pn.cli .cli-b:focus-visible, .pn.cli .cli-tabs button:focus-visible { outline: 2px solid var(--accent-borde); outline-offset: 3px; }
+
+.pn.cli .cli-tabs button { color: var(--fg-2); background: var(--card); border-color: var(--line-2); }
+.pn.cli .cli-tabs button.on { background: var(--boton); color: var(--boton-ink); border-color: transparent; }
+
+.pn.cli .cli-ph.print .cli-img { outline: 3px solid var(--accent-borde); }
+.pn.cli .cli-badge.pr { background: var(--accent); color: var(--accent-ink); }
+
+.pn.cli .cli-order {
+  background: var(--card); color: var(--fg); border-color: var(--line-2); box-shadow: var(--sombra);
+}
+.pn.cli .cli-order b { color: var(--fg); }
+.pn.cli .cli-sent { color: var(--muted); }
+
+.pn.cli .alb { background: var(--card); border-color: var(--line-2); }
+.pn.cli .alb.por_vencer { border-color: color-mix(in srgb, var(--warn) 45%, transparent); background: color-mix(in srgb, var(--warn) 7%, var(--card)); }
+.pn.cli .alb.vencido { border-color: color-mix(in srgb, var(--bad) 40%, transparent); background: color-mix(in srgb, var(--bad) 6%, var(--card)); }
+.pn.cli .alb-opt { background: var(--bg-2); border-color: var(--line-2); }
+.pn.cli .alb-tag.gratis { color: var(--ok); border-color: color-mix(in srgb, var(--ok) 40%, transparent); }
+
+.pn.cli .cli-ok { background: var(--accent-soft); color: var(--accent-txt); }
+.pn.cli .cli-hist-it { background: var(--card); border-color: var(--line-2); }
+.pn.cli .cli-st { background: var(--bg-3); color: var(--fg-2) !important; }
+.pn.cli .cli-st.impreso { background: var(--accent-soft); color: var(--accent-txt) !important; }
+
+.pn.cli .cli-modal-box { background: var(--card); color: var(--fg); box-shadow: var(--sombra-alta); }
+.pn.cli .cli-modal-box h3 { color: var(--fg); }
+.pn.cli .cli-modal-sizes span { background: var(--bg-3); }

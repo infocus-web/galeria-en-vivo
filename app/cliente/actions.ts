@@ -66,6 +66,8 @@ export async function setPrintOptions(id: string, size: string, qty: number) {
   const s = sizes.includes(size) ? size : sizes[0];
   const q = Math.max(1, Math.min(99, Math.round(qty) || 1));
   await db().from('gv_photos').update({ print_size: s, print_qty: q }).eq('id', id).eq('event_id', ev.id);
+  // Sin esto la pantalla vuelve al tamaño anterior al terminar la acción (useOptimistic)
+  revalidatePath('/cliente/fotos');
 }
 
 /** El cliente confirma el pedido: queda registrado y le llega un mail al fotógrafo. */
