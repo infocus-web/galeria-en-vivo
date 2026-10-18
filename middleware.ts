@@ -22,7 +22,7 @@ async function admin(req: NextRequest) {
 }
 
 /**
- * /panel, /ingresar y /registro: renueva la sesión de Supabase Auth.
+ * /panel, /ingresar, /registro y /nueva-clave: renueva la sesión de Supabase Auth.
  * Es un chequeo rápido; cada página y acción vuelve a verificar en el servidor.
  */
 async function fotografos(req: NextRequest) {
@@ -52,9 +52,9 @@ async function fotografos(req: NextRequest) {
     url.search = '';
     return NextResponse.redirect(url);
   };
-  if (!user && pathname.startsWith('/panel')) return ir('/ingresar');
+  if (!user && (pathname.startsWith('/panel') || pathname === '/nueva-clave')) return ir('/ingresar');
   if (user && (pathname === '/ingresar' || pathname === '/registro')) return ir('/panel');
   return res;
 }
 
-export const config = { matcher: ['/admin/:path*', '/panel/:path*', '/ingresar', '/registro'] };
+export const config = { matcher: ['/admin/:path*', '/panel/:path*', '/ingresar', '/registro', '/nueva-clave'] };

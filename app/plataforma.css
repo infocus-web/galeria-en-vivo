@@ -21,6 +21,24 @@
 .ct-alt a { color: var(--fg); text-underline-offset: 3px; text-decoration-color: rgba(242, 239, 233, .35); }
 .ct-opt { color: #8f8a82; font-size: 12px; margin-left: 4px; }
 .ct-nota { font-size: 13px; color: #e8c88a; }
+.ct-clave { position: relative; display: block; }
+.ct-clave input { width: 100%; padding-right: 86px !important; }
+.ct-clave button {
+  position: absolute; top: 50%; right: 6px; transform: translateY(-50%);
+  padding: 7px 10px; border-radius: 7px; font-size: 12px; color: var(--muted);
+  transition: color .15s, background-color .15s, transform .15s var(--ease);
+}
+.ct-clave button:active { transform: translateY(-50%) scale(.96); }
+.ct-clave button:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+@media (hover: hover) and (pointer: fine) { .ct-clave button:hover { color: var(--fg); background: rgba(242, 239, 233, .06); } }
+.ct-olvide { justify-self: end; margin-top: -6px; font-size: 13px; color: var(--muted); text-underline-offset: 3px; }
+@media (hover: hover) and (pointer: fine) { .ct-olvide:hover { color: var(--fg); } }
+/* Autocompletado de Chrome: mantiene los colores de la página en vez del azul del navegador */
+.f input:-webkit-autofill, .f input:-webkit-autofill:hover, .f input:-webkit-autofill:focus {
+  -webkit-text-fill-color: var(--fg); caret-color: var(--fg);
+  box-shadow: 0 0 0 1000px var(--bg) inset;
+  transition: background-color 9999s;
+}
 .ct-listo h2 { font-family: var(--serif); font-weight: 400; font-size: 26px; margin-bottom: 8px; }
 .ct-listo p { font-size: 14px; margin-bottom: 10px; text-wrap: pretty; }
 .ct-listo { animation: aparece .3s var(--ease) both; }

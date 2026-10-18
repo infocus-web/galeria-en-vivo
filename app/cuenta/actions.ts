@@ -64,3 +64,29 @@ export async function salir() {
   await (await supabaseSesion()).auth.signOut();
   redirect('/ingresar');
 }
+
+/** Manda el link para elegir una contraseña nueva. Siempre responde lo mismo (no revela si el mail existe). */
+export async function pedirRecuperacion(_: EstadoCuenta, f: FormData): Promise<EstadoCuenta> {
+  const email = texto(f, 'email').toLowerCase();
+  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return { error: 'Revisá el mail: no parece válido.' };
+
+  const { error } = await (await supabaseSesion()).auth.resetPasswordForEmail(email, {
+    redirectTo: `${await urlDelSitio()}/auth/callback?next=/nueva-clave`,
+  });
+  if (error?.code?.startsWith('over_')) return { error: traducir(error) };
+  return { ok: `Si ${email} tiene cuenta, te llega un mail con un link para elegir una contraseña nueva. Abrilo en este mismo navegador.` };
+}
+
+/** Guarda la contraseña nueva (la sesión viene del link del mail). */
+export async function nuevaClave(_: EstadoCuenta, f: FormData): Promise<EstadoCuenta> {
+  const password = String(f.get('password') ?? '');
+  if (password.length < 8) return { error: 'La contraseña tiene que tener al menos 8 caracteres.' };
+  if (password !== String(f.get('repetir') ?? '')) return { error: 'Las dos contraseñas no coinciden.' };
+
+  const { error } = await (await supabaseSesion()).auth.updateUser({ password });
+  if (error) {
+    if (error.code === 'same_password') return { error: 'Es igual a la anterior: elegí otra.' };
+    return { error: traducir(error) };
+  }
+  redirect('/panel');
+}

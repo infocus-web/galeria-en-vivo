@@ -2,7 +2,8 @@
 
 import Link from 'next/link';
 import { useActionState } from 'react';
-import { ingresar, registrarse, type EstadoCuenta } from './actions';
+import { ingresar, nuevaClave, pedirRecuperacion, registrarse, type EstadoCuenta } from './actions';
+import CampoClave from './CampoClave';
 
 function Aviso({ estado }: { estado: EstadoCuenta }) {
   if (estado?.error)
@@ -27,8 +28,11 @@ export function FormIngreso({ linkVencido }: { linkVencido?: boolean }) {
       </label>
       <label>
         Contraseña
-        <input type="password" name="password" required autoComplete="current-password" />
+        <CampoClave autoComplete="current-password" />
       </label>
+      <Link href="/recuperar" className="ct-olvide">
+        Olvidé mi contraseña
+      </Link>
       <Aviso estado={estado} />
       <button className="btn ct-btn" disabled={pending}>
         {pending ? 'Ingresando…' : 'Ingresar'}
@@ -72,7 +76,7 @@ export function FormRegistro() {
         <span>
           Contraseña <span className="ct-opt">al menos 8 caracteres</span>
         </span>
-        <input type="password" name="password" required minLength={8} autoComplete="new-password" />
+        <CampoClave autoComplete="new-password" minLength={8} />
       </label>
       <Aviso estado={estado} />
       <button className="btn ct-btn" disabled={pending}>
@@ -81,6 +85,57 @@ export function FormRegistro() {
       <p className="ct-alt">
         ¿Ya tenés cuenta? <Link href="/ingresar">Ingresá</Link>
       </p>
+    </form>
+  );
+}
+
+export function FormRecuperar() {
+  const [estado, accion, pending] = useActionState(pedirRecuperacion, null);
+
+  if (estado?.ok)
+    return (
+      <div className="ct-listo" role="status">
+        <h2>Revisá tu mail</h2>
+        <p>{estado.ok}</p>
+        <p className="ct-alt">Si no aparece en unos minutos, mirá en la carpeta de spam.</p>
+      </div>
+    );
+
+  return (
+    <form action={accion} className="f">
+      <label>
+        Mail de tu cuenta
+        <input type="email" name="email" required autoComplete="email" autoFocus />
+      </label>
+      <Aviso estado={estado} />
+      <button className="btn ct-btn" disabled={pending}>
+        {pending ? 'Enviando…' : 'Mandarme el link'}
+      </button>
+      <p className="ct-alt">
+        <Link href="/ingresar">Volver a ingresar</Link>
+      </p>
+    </form>
+  );
+}
+
+export function FormNuevaClave() {
+  const [estado, accion, pending] = useActionState(nuevaClave, null);
+  return (
+    <form action={accion} className="f">
+      <label>
+        <span>
+          Contraseña nueva <span className="ct-opt">al menos 8 caracteres</span>
+        </span>
+        <CampoClave autoComplete="new-password" minLength={8} />
+      </label>
+      <label>
+        Repetila
+        <CampoClave name="repetir" autoComplete="new-password" minLength={8} />
+      </label>
+      <Aviso estado={estado} />
+      <button className="btn ct-btn" disabled={pending}>
+        {pending ? 'Guardando…' : 'Guardar y entrar'}
+      </button>
     </form>
   );
 }
