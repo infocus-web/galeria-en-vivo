@@ -1,5 +1,5 @@
 import { NextResponse } from 'next/server';
-import { db, siteUrl } from '@/lib/server';
+import { db } from '@/lib/server';
 import { bearer, hashToken, nuevoCodigo, nuevoSecreto, nuevoToken } from '@/lib/tokensSubida';
 
 export const runtime = 'nodejs';
@@ -31,7 +31,8 @@ export async function POST(req: Request) {
         codigo: data.codigo,
         secreto,
         expira: data.expira_en,
-        url: `${siteUrl()}/panel/vincular?codigo=${data.codigo}`,
+        // La misma web a la que habla el programa (producción o un preview)
+        url: `${new URL(req.url).origin}/panel/vincular?codigo=${data.codigo}`,
       });
     }
     if (error.code !== '23505') return NextResponse.json({ error: error.message }, { status: 500 });
