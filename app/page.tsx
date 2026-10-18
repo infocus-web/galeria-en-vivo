@@ -17,6 +17,22 @@ const ALTOS = [1.3, 0.8, 1, 1.25, 0.75, 1.1, 0.9, 1.3, 1, 0.8, 1.2, 0.95];
 
 const pesos = (n: number) => `$${n.toLocaleString('es-AR')}`;
 
+// Evento público que se muestra funcionando dentro del celular del inicio
+const DEMO = 'ejemplo';
+const FOTOS_PARA_MOSTRAR = 6;
+
+const PREGUNTAS: [string, string][] = [
+  ['¿Los invitados tienen que instalar algo?', 'No. Escanean el QR y la galería se abre en el navegador del teléfono. Las fotos nuevas aparecen solas, sin recargar.'],
+  [
+    '¿Qué necesito para subir las fotos?',
+    'Una computadora con Chrome o Edge. Elegís la carpeta donde exportás y cada foto nueva sube sola mientras la pestaña está abierta. También podés arrastrarlas a mano.',
+  ],
+  ['¿Las fotos pierden calidad?', 'Los invitados ven y descargan una versión de 2048 px, ideal para el teléfono y para compartir. Los originales quedan siempre con vos.'],
+  ['¿Cuánto tiempo queda online la galería?', '60 días desde que creás el evento. Después la galería se cierra y las fotos se borran del servidor.'],
+  ['¿Puedo sacar una foto de la galería?', 'Sí, desde tu panel, en cualquier momento. Tu cliente también puede ocultar o borrar fotos con su propio acceso.'],
+  ['¿Cuándo llega la venta de fotos?', 'Estamos terminándola: precios por evento, cobro por Mercado Pago directo a tu cuenta y entrega automática en alta.'],
+];
+
 export default async function Inicio() {
   // Los planes salen de config_plataforma (los mismos del marketplace); si falla, se usan los valores vigentes
   let cfg: Record<string, unknown> | null = null;
@@ -26,6 +42,17 @@ export default async function Inicio() {
   const gratis = Number(cfg?.comision_gratis_pct ?? 10);
   const pro = Number(cfg?.comision_pro_pct ?? 2);
   const cuota = Number(cfg?.cuota_pro_mensual ?? 25000);
+
+  // La demo se muestra solo cuando el evento de ejemplo ya tiene fotos; si no, quedan los mosaicos
+  let fotosDemo = 0;
+  try {
+    const { data: ev } = await db().from('gv_events').select('id,active').eq('slug', DEMO).maybeSingle();
+    if (ev?.active) {
+      const { count } = await db().from('gv_photos').select('id', { count: 'exact', head: true }).eq('event_id', ev.id).eq('hidden', false);
+      fotosDemo = count ?? 0;
+    }
+  } catch {}
+  const conDemo = fotosDemo >= FOTOS_PARA_MOSTRAR;
 
   return (
     <main className="lp" data-theme="oscuro">
@@ -52,12 +79,33 @@ export default async function Inicio() {
             <Link href="/registro" className="btn lp-cta">
               Crear mi cuenta
             </Link>
-            <Link href="/ingresar" className="btn ghost lp-cta">
-              Ya tengo cuenta
-            </Link>
+            {conDemo ? (
+              <a href={`/e/${DEMO}`} target="_blank" rel="noreferrer" className="btn ghost lp-cta">
+                Ver galería de ejemplo ↗
+              </a>
+            ) : (
+              <Link href="/ingresar" className="btn ghost lp-cta">
+                Ya tengo cuenta
+              </Link>
+            )}
           </div>
         </div>
 
+        {conDemo ? (
+          <figure className="lp-tel">
+            <div className="lp-tel-marco">
+              <div className="lp-tel-pantalla">
+                <iframe src={`/e/${DEMO}`} title="Galería de ejemplo funcionando" loading="lazy" />
+              </div>
+            </div>
+            <figcaption>
+              Es una galería real: deslizá y tocá una foto.{' '}
+              <a href={`/e/${DEMO}`} target="_blank" rel="noreferrer">
+                Abrirla en otra pestaña
+              </a>
+            </figcaption>
+          </figure>
+        ) : (
         <div className="lp-mosaico" aria-hidden>
           <span className="lp-vivo">
             <i /> En vivo
@@ -73,6 +121,7 @@ export default async function Inicio() {
             ))}
           </div>
         </div>
+        )}
       </section>
 
       <section className="lp-sec">
@@ -87,8 +136,11 @@ export default async function Inicio() {
             <span>Un cartel A5 con el QR para las mesas o la entrada. También podés bajar el QR en alta para tu diseño.</span>
           </li>
           <li>
-            <b>Subís las fotos</b>
-            <span>Desde el navegador, arrastrándolas. Se achican antes de subir y aparecen solas en todos los teléfonos.</span>
+            <b>Las fotos suben solas</b>
+            <span>
+              Elegís la carpeta donde exporta Lightroom y cada foto nueva se achica, sube y aparece en todos los teléfonos. Sin
+              instalar nada.
+            </span>
           </li>
         </ol>
       </section>
@@ -117,6 +169,11 @@ export default async function Inicio() {
 
       <section className="lp-sec">
         <h2>Planes</h2>
+        <div className="lp-planes-col">
+        <p className="lp-planes-intro">
+          Hoy la galería en vivo se usa <b>sin costo</b>. La <b>venta de fotos</b> llega pronto, y ahí se cobra una comisión
+          sobre lo que vendas, según tu plan:
+        </p>
         <div className="lp-planes">
           <article>
             <h3>Gratis</h3>
@@ -134,6 +191,19 @@ export default async function Inicio() {
           </article>
         </div>
         <p className="lp-nota">Revisamos cada cuenta nueva antes de habilitarla.</p>
+        </div>
+      </section>
+
+      <section className="lp-sec">
+        <h2>Preguntas frecuentes</h2>
+        <div className="lp-faq">
+          {PREGUNTAS.map(([p, r]) => (
+            <details key={p}>
+              <summary>{p}</summary>
+              <p>{r}</p>
+            </details>
+          ))}
+        </div>
       </section>
 
       <section className="lp-fin">
