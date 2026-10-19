@@ -27,7 +27,8 @@ export default function LoginPage() {
             {pending ? 'Entrando…' : 'Entrar'}
           </button>
           <p className="ct-alt">
-            ¿Sos fotógrafo? <a href="/ingresar">Ingresá acá</a>
+            Lo habitual es entrar con tu cuenta en <a href="/ingresar">Ingresar</a>: ahí tenés todo, incluida la plataforma. Esta
+            contraseña queda como respaldo.
           </p>
         </form>
       </section>

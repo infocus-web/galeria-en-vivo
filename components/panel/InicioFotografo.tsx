@@ -2,7 +2,6 @@ import Link from 'next/link';
 import type { Fotografo } from '@/lib/acceso';
 import { datosInicio, type EventoInicio, type Paso } from '@/lib/inicio';
 import { publicUrl } from '@/lib/server';
-import { salir } from '@/app/cuenta/actions';
 import NewEventForm from '@/app/admin/NewEventForm';
 import { CopiarLink, IrANuevo } from './AccionesInicio';
 
@@ -23,7 +22,7 @@ export default async function InicioFotografo({ f, vista = false }: { f: Fotogra
   const { eventos, numeros, pasos } = await datosInicio(f);
   const hechos = pasos.filter((p) => p.hecho).length;
   const siguiente = pasos.find((p) => !p.hecho)?.id;
-  const hrefEvento = (id: string) => (vista ? `/admin/${id}` : `/panel/eventos/${id}`);
+  const hrefEvento = (id: string) => `/panel/eventos/${id}`;
 
   return (
     <main className="pn ini" data-theme="oscuro">
@@ -36,7 +35,7 @@ export default async function InicioFotografo({ f, vista = false }: { f: Fotogra
           <span>
             Estás viendo el panel de <b>{f.nombre}</b> tal como lo ve. Los formularios están ocultos.
           </span>
-          <Link href="/admin/fotografos">Volver a Fotógrafos</Link>
+          <Link href="/panel/plataforma">Volver a Fotógrafos</Link>
         </p>
       )}
 
@@ -62,12 +61,6 @@ export default async function InicioFotografo({ f, vista = false }: { f: Fotogra
         </div>
         {!vista && (
           <nav className="ini-nav" aria-label="Cuenta">
-            <Link className="btn ghost" href="/panel/estudio">
-              Mi estudio
-            </Link>
-            <form action={salir}>
-              <button className="btn ghost">Salir</button>
-            </form>
             {aprobado && (
               <IrANuevo className="btn">
                 <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden>
@@ -249,7 +242,7 @@ function Icono({ d }: { d: string }) {
   );
 }
 
-function TarjetaEvento({ e, href }: { e: EventoInicio; href: string }) {
+export function TarjetaEvento({ e, href }: { e: EventoInicio; href: string }) {
   const st = e.estado;
   const vence =
     st.estado === 'archivado'

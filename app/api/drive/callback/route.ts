@@ -10,7 +10,7 @@ export const dynamic = 'force-dynamic';
 export async function GET(req: Request) {
   const base = await origen();
   const q = new URL(req.url).searchParams;
-  const volver = (estado: string) => NextResponse.redirect(`${base}/admin?drive=${estado}`);
+  const volver = (estado: string) => NextResponse.redirect(`${base}/panel/plataforma/drive?drive=${estado}`);
   const code = q.get('code');
   if (!code || leerState(q.get('state') || '') !== 'admin' || !(await esAdmin())) return volver('error');
   try {
