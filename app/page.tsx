@@ -2,6 +2,7 @@ import type { Metadata } from 'next';
 import Link from 'next/link';
 import QRCode from 'qrcode';
 import { db, publicUrl, siteUrl } from '@/lib/server';
+import CabeceraScroll from '@/components/CabeceraScroll';
 
 // Se regenera cada 5 minutos: así aparece la galería de ejemplo apenas tiene fotos
 export const revalidate = 300;
@@ -53,6 +54,7 @@ export default async function Inicio() {
   let cfg: Record<string, unknown> | null = null;
   let fotosDemo = 0;
   let tira: { src: string; w: number; h: number }[] = [];
+
   try {
     cfg = (await db().from('config_plataforma').select('*').maybeSingle()).data;
     const { data: ev } = await db().from('gv_events').select('id,active').eq('slug', DEMO).maybeSingle();
@@ -66,6 +68,7 @@ export default async function Inicio() {
         .limit(12);
       fotosDemo = count ?? 0;
       tira = (fotos ?? []).map((f) => ({ src: publicUrl(f.thumb_path as string), w: f.width as number, h: f.height as number }));
+
     }
   } catch {}
   const gratis = Number(cfg?.comision_gratis_pct ?? 10);
@@ -76,6 +79,7 @@ export default async function Inicio() {
 
   return (
     <main className="lp">
+      <CabeceraScroll />
       <header className="lp-nav">
         <div className="lp-w">
           <Link href="/" className="lp-marca">
@@ -105,36 +109,83 @@ export default async function Inicio() {
 
       <section className="lp-hero">
         <div className="lp-w">
-          <div className="lp-hero-txt">
-            <h1>
-              Tus invitados ven las fotos <em>mientras</em> sucede el evento.
-            </h1>
-            <p>
-              Escanean un QR y cada foto aparece en su teléfono segundos después de que la exportás. Galerías en vivo con tu marca,
-              para fotógrafos de eventos.
-            </p>
-            <div className="lp-ctas">
-              <Link href="/registro" className="btn">
-                Crear mi cuenta
-              </Link>
-              {conDemo ? (
-                <a href={`/e/${DEMO}`} target="_blank" rel="noreferrer" className="btn ghost">
-                  Ver galería de ejemplo
-                </a>
-              ) : (
-                <Link href="/ingresar" className="btn ghost">
-                  Ya tengo cuenta
-                </Link>
-              )}
-            </div>
-            <div className="lp-garantias">
-              {['Sin apps para los invitados', 'Con tu logo y tu WhatsApp', 'QR listo al instante'].map((t) => (
-                <span key={t}>
-                  <Ico d={I.check} size={15} /> {t}
+          <div className="lp-hero-grid">
+            <div className="lp-hero-txt">
+              <div className="lp-kicker">
+                <span className="lp-kicker-punto" aria-hidden />
+                <span>Galerías en vivo</span>
+                <span className="lp-kicker-sep" aria-hidden>
+                  ·
                 </span>
-              ))}
+                <span className="lp-kicker-gris">Para fotógrafos de eventos</span>
+              </div>
+              <h1>
+                Tus invitados ven las fotos <em>mientras</em> sucede el evento.
+              </h1>
+              <p>
+                Escanean un QR y cada foto aparece en su teléfono segundos después de que la exportás. Con tu marca, desde tu propio
+                panel.
+              </p>
+              <div className="lp-ctas">
+                <Link href="/registro" className="btn">
+                  Crear mi cuenta
+                </Link>
+                {conDemo ? (
+                  <a href={`/e/${DEMO}`} target="_blank" rel="noreferrer" className="btn ghost">
+                    Ver galería de ejemplo
+                  </a>
+                ) : (
+                  <Link href="/ingresar" className="btn ghost">
+                    Ya tengo cuenta
+                  </Link>
+                )}
+              </div>
+              <div className="lp-garantias">
+                {['Sin apps para los invitados', 'Con tu logo y tu WhatsApp', 'QR listo al instante'].map((t) => (
+                  <span key={t}>
+                    <Ico d={I.check} size={15} /> {t}
+                  </span>
+                ))}
+              </div>
             </div>
+
+            <figure className="lp-foto">
+              <img src="/marca/portada.webp" alt="Invitados de una fiesta sacándose una foto con el celular" width={1600} height={1067} fetchPriority="high" />
+              <span className="lp-foto-scrim" aria-hidden />
+              <span className="lp-foto-live">
+                <i aria-hidden />
+                En vivo
+              </span>
+              <figcaption className="lp-foto-card">
+                <span className="lp-foto-card-cab">
+                  <b>
+                    <span aria-hidden>⚡</span> Foto nueva en la galería
+                  </b>
+                  <span>DSC_0412 · recién subida</span>
+                </span>
+                <span>Los invitados escanean el QR del evento y la ven en su teléfono sin recargar la página.</span>
+              </figcaption>
+            </figure>
           </div>
+
+          <dl className="lp-datos">
+            <div>
+              <dd>QR</dd>
+              <dt>Listo al crear el evento</dt>
+            </div>
+            <div>
+              <dd className="ambar">2048 px</dd>
+              <dt>Fotos para ver y descargar</dt>
+            </div>
+            <div>
+              <dd>0 apps</dd>
+              <dt>Para los invitados</dt>
+            </div>
+            <div>
+              <dd>60 días</dd>
+              <dt>Online por evento</dt>
+            </div>
+          </dl>
 
           <div className="lp-escena">
             <figure className="lp-tel">
@@ -200,6 +251,40 @@ export default async function Inicio() {
           </div>
         </section>
       )}
+
+      <section className="lp-banda">
+        <div className="lp-w">
+          <div className="lp-banda-caja lp-rev">
+            <img src="/marca/invitados.webp" alt="" width={1400} height={934} loading="lazy" />
+            <span className="lp-banda-scrim" aria-hidden />
+            <div className="lp-banda-txt">
+              <p className="lp-kicker">
+                <span className="lp-kicker-punto" aria-hidden />
+                <span>Mientras pasa</span>
+              </p>
+              <h2>Mientras sacás, ellos ya la están viendo.</h2>
+              <p>
+                Cada foto que exportás llega en segundos al teléfono de cada invitado. Sin apps, sin esperar a la entrega, sin pasar
+                fotos por WhatsApp.
+              </p>
+            </div>
+            <dl className="lp-banda-datos">
+              <div>
+                <dt>Subida</dt>
+                <dd>Automática</dd>
+              </div>
+              <div>
+                <dt>Llega en</dt>
+                <dd>Segundos</dd>
+              </div>
+              <div>
+                <dt>Formato</dt>
+                <dd>2048 px</dd>
+              </div>
+            </dl>
+          </div>
+        </div>
+      </section>
 
       <section className="lp-sec" id="funciones">
         <div className="lp-w">
@@ -378,6 +463,7 @@ export default async function Inicio() {
       <section className="lp-final">
         <div className="lp-w">
           <div className="lp-final-caja lp-rev">
+            <img className="lp-final-foto" src="/marca/camara.webp" alt="" width={1800} height={1201} loading="lazy" />
             <h2>Tu próximo evento, en vivo.</h2>
             <p>Creá tu cuenta, armá el evento y llevá el QR. Tus invitados hacen el resto.</p>
             <Link href="/registro" className="btn">
