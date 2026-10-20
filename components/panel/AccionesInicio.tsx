@@ -12,6 +12,12 @@ export function IrANuevo({ className, children }: { className?: string; children
         const caja = document.getElementById('nuevo-evento');
         if (!caja) return;
         e.preventDefault();
+        // En Inicio el formulario es un diálogo que se abre encima; en Eventos, una caja al costado
+        if (caja instanceof HTMLDialogElement) {
+          caja.showModal();
+          caja.querySelector<HTMLInputElement>('input[name="name"]')?.focus();
+          return;
+        }
         caja.scrollIntoView({ behavior: 'smooth', block: 'center' });
         caja.classList.remove('ini-resalta');
         void caja.offsetWidth; // reinicia la animación si se toca dos veces
@@ -55,5 +61,34 @@ export function CopiarLink({ link }: { link: string }) {
       </svg>
       {ok ? 'Copiado' : 'Copiar link'}
     </button>
+  );
+}
+
+/** «Nuevo evento» como diálogo: se abre desde el botón azul y se cierra con Esc, la cruz o tocando afuera. */
+export function DialogoNuevo({ children }: { children: React.ReactNode }) {
+  const ref = useRef<HTMLDialogElement>(null);
+  return (
+    <dialog
+      id="nuevo-evento"
+      ref={ref}
+      className="ap-dialogo"
+      aria-labelledby="nuevo-tit"
+      onClick={(e) => {
+        if (e.target === ref.current) ref.current?.close();
+      }}
+    >
+      <div className="ap-dialogo-in">
+        <div className="ap-dialogo-cab">
+          <h2 id="nuevo-tit">Nuevo evento</h2>
+          <button type="button" className="ap-cerrar" onClick={() => ref.current?.close()} aria-label="Cerrar">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" aria-hidden>
+              <path d="M6 6l12 12M18 6L6 18" />
+            </svg>
+          </button>
+        </div>
+        <p className="ap-dialogo-txt">Ponele un nombre y listo: después cargás las fotos, el QR y, si querés, los precios.</p>
+        {children}
+      </div>
+    </dialog>
   );
 }
