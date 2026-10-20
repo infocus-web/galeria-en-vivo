@@ -1,11 +1,19 @@
 'use client';
 
 import { useEffect, useMemo, useRef, useState, useTransition } from 'react';
-import type { ClientPhoto } from '@/lib/server';
+import type { ClientPhoto, TipoLupa } from '@/lib/server';
 import { cotizar, pesos, totalCopias, type Copia, type EntregaCopias, type PrecioLista } from '@/lib/precios';
 import { iniciarCompra } from './comprar';
 
-export type VentaInfo = { precios: PrecioLista[]; estudio: string; cobra: boolean; whatsapp: string | null; entrega: EntregaCopias };
+export type VentaInfo = {
+  precios: PrecioLista[];
+  estudio: string;
+  cobra: boolean;
+  whatsapp: string | null;
+  entrega: EntregaCopias;
+  /** Lupa del visor que eligió el fotógrafo */
+  lupa: TipoLupa;
+};
 
 /** Formas de entrega que ofrece el evento (si no configuró ninguna, se asume retiro). */
 const formasEntrega = (e: EntregaCopias) => ({ retiro: e.retiro || !e.envio, envio: e.envio });
@@ -122,7 +130,7 @@ export function VentaCabecera({ venta, total, carrito, abrir }: { venta: VentaIn
   );
 }
 
-/** Botón «+» sobre cada miniatura. */
+/** Botón «Agregar» / «En el carrito» sobre cada miniatura: dice qué hace, no solo un ícono. */
 export function MarcaTile({ elegida, onClick }: { elegida: boolean; onClick: () => void }) {
   return (
     <button
@@ -132,11 +140,12 @@ export function MarcaTile({ elegida, onClick }: { elegida: boolean; onClick: () 
         onClick();
       }}
       aria-pressed={elegida}
-      aria-label={elegida ? 'Quitar del carrito' : 'Agregar al carrito'}
+      aria-label={elegida ? 'En el carrito. Tocá para quitarla' : 'Agregar al carrito'}
     >
-      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round">
+      <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
         {elegida ? <path d="M5 12.5l4.5 4.5L19 7.5" /> : <path d="M12 5v14M5 12h14" />}
       </svg>
+      <span>{elegida ? 'En el carrito' : 'Agregar'}</span>
     </button>
   );
 }
