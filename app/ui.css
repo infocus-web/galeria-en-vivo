@@ -1595,7 +1595,7 @@ html:not([data-modo="noche"]) .app-main::before { background: rgba(245, 158, 11,
 .lp-cel { transition: border-color .3s, transform .3s cubic-bezier(0.23, 1, 0.32, 1); }
 
 /* ───────── Ingreso y registro: pantalla partida con la foto del fotógrafo ───────── */
-.ct { display: grid; grid-template-columns: 1fr; place-content: stretch; padding: 0; gap: 0; min-height: 100dvh; }
+.ct { display: grid; grid-template-columns: 1fr; place-content: stretch; justify-items: stretch; align-items: stretch; padding: 0; gap: 0; min-height: 100dvh; }
 @media (min-width: 960px) { .ct { grid-template-columns: 1.1fr 1fr; } }
 .ct-foto {
   position: relative; overflow: hidden; display: none; isolation: isolate;
