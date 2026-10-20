@@ -113,14 +113,14 @@ export default async function Inicio() {
         <div className="lp-w">
           <div className="lp-hero-grid">
             <div className="lp-hero-txt">
-              <p className="lp-kicker">
+              <div className="lp-kicker">
                 <span className="lp-kicker-punto" aria-hidden />
                 <span>Galerías en vivo</span>
                 <span className="lp-kicker-sep" aria-hidden>
                   ·
                 </span>
                 <span className="lp-kicker-gris">Para fotógrafos de eventos</span>
-              </p>
+              </div>
               <h1>
                 Tus invitados ven las fotos <em>mientras</em> sucede el evento.
               </h1>

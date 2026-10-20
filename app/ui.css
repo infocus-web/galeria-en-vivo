@@ -1427,12 +1427,12 @@ html[data-modo="noche"] body > .modo-btn { background: #fbbf24; color: #000; bor
 @media (min-width: 1024px) { .lp-hero-grid { grid-template-columns: 7fr 5fr; gap: 56px; } }
 .lp-hero .lp-hero-txt { text-align: left; }
 .lp-hero h1 { margin: 0 0 24px; max-width: 15ch; font-size: clamp(40px, 5.4vw, 64px); }
-.lp-hero-txt > p:not(.lp-kicker) { margin: 0 0 32px; max-width: 44ch; }
+.lp-hero-txt > p { margin: 0 0 32px; max-width: 44ch; }
 .lp-hero .lp-ctas { justify-content: flex-start; }
 .lp-hero .lp-garantias { justify-content: flex-start; margin: 28px 0 0; width: auto; padding-top: 18px; }
 @media (max-width: 1023px) {
   .lp-hero .lp-hero-txt { text-align: center; }
-  .lp-hero h1, .lp-hero-txt > p:not(.lp-kicker) { margin-left: auto; margin-right: auto; }
+  .lp-hero h1, .lp-hero-txt > p { margin-left: auto; margin-right: auto; }
   .lp-hero .lp-ctas, .lp-hero .lp-garantias, .lp-kicker { justify-content: center; }
 }
 
@@ -1544,3 +1544,8 @@ html:not([data-modo="noche"]) .app-main::before { background: rgba(245, 158, 11,
   .lp-hero-txt > *, .lp-foto, .lp-foto-card, .lp-kicker-punto, .lp-foto-live i { animation: none; }
   .lp-foto img, .app .ini-ev-foto img { transition: none; }
 }
+
+/* Portada sin galería de ejemplo: fondo oscuro con el texto de la tarjeta, sin mosaico */
+.lp-foto-reserva { background: radial-gradient(120% 80% at 70% 20%, rgba(251, 191, 36, 0.16), transparent 60%), linear-gradient(160deg, #1c1917, #0a0a0a); }
+.lp-foto-reserva span { display: none; }
+.lp-kicker { flex-wrap: wrap; }
