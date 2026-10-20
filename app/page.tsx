@@ -54,23 +54,21 @@ export default async function Inicio() {
   let cfg: Record<string, unknown> | null = null;
   let fotosDemo = 0;
   let tira: { src: string; w: number; h: number }[] = [];
-  // Foto grande de la portada: la más nueva de la galería de ejemplo, en su versión web
-  let portada: string | null = null;
+
   try {
     cfg = (await db().from('config_plataforma').select('*').maybeSingle()).data;
     const { data: ev } = await db().from('gv_events').select('id,active').eq('slug', DEMO).maybeSingle();
     if (ev?.active) {
       const { data: fotos, count } = await db()
         .from('gv_photos')
-        .select('thumb_path,web_path,width,height', { count: 'exact' })
+        .select('thumb_path,width,height', { count: 'exact' })
         .eq('event_id', ev.id)
         .eq('hidden', false)
         .order('created_at', { ascending: false })
         .limit(12);
       fotosDemo = count ?? 0;
       tira = (fotos ?? []).map((f) => ({ src: publicUrl(f.thumb_path as string), w: f.width as number, h: f.height as number }));
-      const vertical = (fotos ?? []).find((f) => (f.height as number) > (f.width as number)) ?? fotos?.[0];
-      if (vertical) portada = publicUrl(vertical.web_path as string);
+
     }
   } catch {}
   const gratis = Number(cfg?.comision_gratis_pct ?? 10);
@@ -152,15 +150,7 @@ export default async function Inicio() {
             </div>
 
             <figure className="lp-foto">
-              {portada ? (
-                <img src={portada} alt="Foto de la galería de ejemplo" loading="eager" />
-              ) : (
-                <div className="lp-foto-reserva" aria-hidden>
-                  {TONOS.slice(0, 4).map((t, i) => (
-                    <span key={i} style={{ background: t }} />
-                  ))}
-                </div>
-              )}
+              <img src="/marca/portada.webp" alt="Invitados de una fiesta sacándose una foto con el celular" width={1600} height={1067} fetchPriority="high" />
               <span className="lp-foto-scrim" aria-hidden />
               <span className="lp-foto-live">
                 <i aria-hidden />
@@ -171,7 +161,7 @@ export default async function Inicio() {
                   <b>
                     <span aria-hidden>⚡</span> Foto nueva en la galería
                   </b>
-                  <span>{conDemo ? `${fotosDemo.toLocaleString('es-AR')} fotos` : 'recién subida'}</span>
+                  <span>DSC_0412 · recién subida</span>
                 </span>
                 <span>Los invitados escanean el QR del evento y la ven en su teléfono sin recargar la página.</span>
               </figcaption>
@@ -261,6 +251,40 @@ export default async function Inicio() {
           </div>
         </section>
       )}
+
+      <section className="lp-banda">
+        <div className="lp-w">
+          <div className="lp-banda-caja lp-rev">
+            <img src="/marca/invitados.webp" alt="" width={1400} height={934} loading="lazy" />
+            <span className="lp-banda-scrim" aria-hidden />
+            <div className="lp-banda-txt">
+              <p className="lp-kicker">
+                <span className="lp-kicker-punto" aria-hidden />
+                <span>Mientras pasa</span>
+              </p>
+              <h2>Mientras sacás, ellos ya la están viendo.</h2>
+              <p>
+                Cada foto que exportás llega en segundos al teléfono de cada invitado. Sin apps, sin esperar a la entrega, sin pasar
+                fotos por WhatsApp.
+              </p>
+            </div>
+            <dl className="lp-banda-datos">
+              <div>
+                <dt>Subida</dt>
+                <dd>Automática</dd>
+              </div>
+              <div>
+                <dt>Llega en</dt>
+                <dd>Segundos</dd>
+              </div>
+              <div>
+                <dt>Formato</dt>
+                <dd>2048 px</dd>
+              </div>
+            </dl>
+          </div>
+        </div>
+      </section>
 
       <section className="lp-sec" id="funciones">
         <div className="lp-w">
@@ -439,6 +463,7 @@ export default async function Inicio() {
       <section className="lp-final">
         <div className="lp-w">
           <div className="lp-final-caja lp-rev">
+            <img className="lp-final-foto" src="/marca/camara.webp" alt="" width={1800} height={1201} loading="lazy" />
             <h2>Tu próximo evento, en vivo.</h2>
             <p>Creá tu cuenta, armá el evento y llevá el QR. Tus invitados hacen el resto.</p>
             <Link href="/registro" className="btn">

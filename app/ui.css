@@ -1549,3 +1549,77 @@ html:not([data-modo="noche"]) .app-main::before { background: rgba(245, 158, 11,
 .lp-foto-reserva { background: radial-gradient(120% 80% at 70% 20%, rgba(251, 191, 36, 0.16), transparent 60%), linear-gradient(160deg, #1c1917, #0a0a0a); }
 .lp-foto-reserva span { display: none; }
 .lp-kicker { flex-wrap: wrap; }
+
+/* ═════════ Fotos de Envato: banda editorial, cierre y pantalla de ingreso ═════════ */
+
+/* Banda editorial: foto grande con el texto encima y una franja de datos */
+.lp-banda { padding: 112px 0 0; }
+.lp-banda-caja {
+  position: relative; overflow: hidden; border-radius: 20px; border: 1px solid rgba(38, 38, 38, .8);
+  min-height: clamp(460px, 56vw, 620px); display: grid; align-content: end; background: #0a0a0a;
+  box-shadow: 0 25px 50px -12px rgba(0, 0, 0, .6);
+}
+.lp-banda-caja > img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; transition: transform 1.2s cubic-bezier(0.23, 1, 0.32, 1); }
+@media (hover: hover) and (pointer: fine) { .lp-banda-caja:hover > img { transform: scale(1.03); } }
+.lp-banda-scrim { position: absolute; inset: 0; background: linear-gradient(to top, rgba(0, 0, 0, .92) 8%, rgba(0, 0, 0, .55) 45%, rgba(0, 0, 0, .1) 80%), linear-gradient(to right, rgba(0, 0, 0, .55), transparent 60%); }
+.lp-banda-txt { position: relative; z-index: 1; padding: clamp(28px, 5vw, 56px); padding-bottom: 28px; max-width: 640px; color: #f4f4f5; }
+.lp-banda-txt .lp-kicker { color: #fbbf24; margin-bottom: 14px; }
+.lp-banda-txt .lp-kicker-punto { background: #fbbf24; }
+.lp-banda-txt h2 { font-family: var(--serif); font-weight: 500; font-size: clamp(32px, 4.6vw, 54px); line-height: 1.1; letter-spacing: -0.015em; color: #fff; margin-bottom: 16px; text-wrap: balance; }
+.lp-banda-txt h2::after { content: ""; display: block; width: 56px; height: 2px; margin-top: 20px; background: #fbbf24; }
+.lp-banda-txt p:not(.lp-kicker) { font-size: 17px; line-height: 1.65; font-weight: 300; color: #d4d4d4; max-width: 48ch; }
+.lp-banda-datos {
+  position: relative; z-index: 1; display: grid; grid-template-columns: repeat(3, 1fr);
+  margin: 0 clamp(16px, 5vw, 56px) clamp(16px, 4vw, 40px); border-top: 1px solid rgba(255, 255, 255, .12);
+}
+.lp-banda-datos > div { padding: 18px 0 0; display: grid; gap: 4px; }
+.lp-banda-datos > div + div { padding-left: 20px; border-left: 1px solid rgba(255, 255, 255, .12); margin-left: 0; }
+.lp-banda-datos dt { font-family: var(--mono); font-size: 10.5px; letter-spacing: .12em; text-transform: uppercase; color: #a3a3a3; }
+.lp-banda-datos dd { margin: 0; font-family: var(--serif); font-weight: 600; font-size: clamp(18px, 2vw, 24px); color: #fff; }
+
+/* Cierre con la foto de la cámara de fondo */
+.lp-final-caja { position: relative; overflow: hidden; isolation: isolate; }
+.lp-final-foto { position: absolute; inset: 0; z-index: -2; width: 100%; height: 100%; object-fit: cover; opacity: .55; }
+.lp-final-caja::before { content: ""; position: absolute; inset: 0; z-index: -1; background: radial-gradient(80% 90% at 50% 50%, rgba(0, 0, 0, .55), rgba(0, 0, 0, .9)); }
+
+/* Detalle fino: línea ámbar bajo los títulos de sección y numeración tipo cámara en las funciones */
+.lp-sec-cab h2::after { content: ""; display: block; width: 48px; height: 2px; margin: 22px auto 0; background: var(--accent); }
+.lp-faq-w h2::after { content: ""; display: block; width: 48px; height: 2px; margin-top: 22px; background: var(--accent); }
+.lp-bento { counter-reset: fn; }
+.lp-cel { counter-increment: fn; }
+.lp-cel::before {
+  content: "0" counter(fn); position: absolute; top: 24px; right: 26px;
+  font-family: var(--mono); font-size: 11px; letter-spacing: .12em; color: var(--muted);
+}
+@media (hover: hover) and (pointer: fine) { .lp-cel:hover { border-color: color-mix(in srgb, var(--accent) 45%, transparent); } }
+.lp-cel { transition: border-color .3s, transform .3s cubic-bezier(0.23, 1, 0.32, 1); }
+
+/* ───────── Ingreso y registro: pantalla partida con la foto del fotógrafo ───────── */
+.ct { display: grid; grid-template-columns: 1fr; place-content: stretch; padding: 0; gap: 0; min-height: 100dvh; }
+@media (min-width: 960px) { .ct { grid-template-columns: 1.1fr 1fr; } }
+.ct-foto {
+  position: relative; overflow: hidden; display: none; isolation: isolate;
+  background: #0a0a0a url("/marca/fotografo.webp") center / cover no-repeat;
+}
+@media (min-width: 960px) { .ct-foto { display: flex; flex-direction: column; justify-content: flex-end; padding: 56px; } }
+.ct-foto::before { content: ""; position: absolute; inset: 0; z-index: -1; background: linear-gradient(to top, rgba(0, 0, 0, .9), rgba(0, 0, 0, .25) 55%, rgba(0, 0, 0, .35)); }
+.ct-foto-live {
+  position: absolute; top: 28px; left: 28px; display: inline-flex; align-items: center; gap: 8px;
+  padding: 6px 12px; border-radius: 6px; background: rgba(0, 0, 0, .65); border: 1px solid rgba(255, 255, 255, .1);
+  font-family: var(--mono); font-size: 11px; font-weight: 600; letter-spacing: .08em; text-transform: uppercase; color: #fff;
+}
+.ct-foto-live i { width: 8px; height: 8px; border-radius: 50%; background: #ef4444; animation: av-pulso 2s cubic-bezier(0.4, 0, 0.6, 1) infinite; }
+.ct-foto blockquote { margin: 0; max-width: 18ch; animation: av-sube .8s cubic-bezier(0.23, 1, 0.32, 1) .2s both; }
+.ct-foto blockquote p { font-family: var(--serif); font-weight: 500; font-style: italic; font-size: clamp(34px, 3.4vw, 46px); line-height: 1.12; color: #fff; }
+.ct-foto blockquote span { display: block; margin-top: 18px; padding-top: 16px; border-top: 1px solid rgba(255, 255, 255, .18); font-size: 11px; font-weight: 600; letter-spacing: .14em; text-transform: uppercase; color: #fbbf24; }
+.ct-lado { display: grid; place-content: center; justify-items: center; gap: 28px; padding: 48px 16px; }
+@media (max-width: 959px) {
+  .ct-lado { min-height: 100dvh; background: linear-gradient(rgba(9, 9, 11, .86), rgba(9, 9, 11, .94)), url("/marca/fotografo.webp") center / cover no-repeat; }
+  html:not([data-modo="noche"]) .ct-lado { background: var(--bg); }
+}
+.ct-card { width: min(100%, 420px); animation: av-sube .6s cubic-bezier(0.23, 1, 0.32, 1) both; }
+
+@media (prefers-reduced-motion: reduce) {
+  .lp-banda-caja > img, .lp-cel { transition: none; }
+  .ct-foto blockquote, .ct-card, .ct-foto-live i { animation: none; }
+}
