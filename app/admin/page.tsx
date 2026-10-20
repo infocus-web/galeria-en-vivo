@@ -19,6 +19,12 @@ export default async function AdminHome({ searchParams }: { searchParams: Promis
   ]);
   const events = (data ?? []) as EventRow[];
   const nombres = new Map((fots ?? []).map((f) => [f.id as string, f.nombre as string]));
+  // Un grupo por fotógrafo; primero el que creó el evento más reciente (los eventos ya vienen ordenados así)
+  const grupos = new Map<string, EventRow[]>();
+  for (const e of events) {
+    const clave = e.fotografo_id ?? '';
+    grupos.set(clave, [...(grupos.get(clave) ?? []), e]);
+  }
 
   return (
     <main className="pn" data-theme="oscuro">
@@ -51,7 +57,19 @@ export default async function AdminHome({ searchParams }: { searchParams: Promis
       {events.length === 0 ? (
         <p style={{ color: 'var(--muted)' }}>Todavía no creaste ningún evento.</p>
       ) : (
-        <ListaEventos events={events} hrefBase="/admin" fotografos={nombres} />
+        <div className="ev-grupos">
+          {[...grupos].map(([id, evs]) => (
+            <section key={id || 'sin'} className="ev-grupo" aria-labelledby={`grupo-${id || 'sin'}`}>
+              <h3 id={`grupo-${id || 'sin'}`}>
+                {(id && nombres.get(id)) || 'Sin fotógrafo'}
+                <span>
+                  {evs.length} {evs.length === 1 ? 'evento' : 'eventos'}
+                </span>
+              </h3>
+              <ListaEventos events={evs} hrefBase="/admin" />
+            </section>
+          ))}
+        </div>
       )}
     </main>
   );
