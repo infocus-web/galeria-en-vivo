@@ -1279,3 +1279,211 @@ html[data-modo="noche"] .app :is(.ini-logo, .app-yo-logo) { background: #ffffff;
   .app .ap-dialogo, .app .ap-dialogo::backdrop { transition: none; }
   .app .ap-link span { transition: none; }
 }
+
+/* ═════════════════════════════════════════════════════════════════════════
+   Toda la web con estilo Apple: portada pública (.lp), ingreso y registro (.ct),
+   login del admin (.login), panel del cliente y páginas legales usan los mismos
+   tokens que el panel (gris #f5f5f7, blanco, #1d1d1f, un solo azul, letra del sistema).
+   La galería del invitado (/e) conserva sus estilos por evento.
+   ═════════════════════════════════════════════════════════════════════════ */
+:is(.lp, .ct, .pn, .login, .app) {
+  --bg: #f5f5f7;
+  --bg-2: #f5f5f7;
+  --bg-3: #e8e8ed;
+  --card: #ffffff;
+  --fg: #1d1d1f;
+  --fg-2: #424245;
+  --muted: #6e6e73;
+  --line: rgba(0, 0, 0, 0.08);
+  --line-2: #d2d2d7;
+  --accent: #0071e3;
+  --accent-hover: #0077ed;
+  --accent-ink: #ffffff;
+  --accent-txt: #0066cc;
+  --accent-borde: #0071e3;
+  --accent-soft: rgba(0, 113, 227, 0.1);
+  --oro: #6e6e73;
+  --oro-claro: #d2d2d7;
+  --ok: #1d7f37;
+  --warn: #a64a00;
+  --bad: #d70015;
+  --live: #ff3b30;
+  --oscuro: #000000;
+  --boton: #0071e3;
+  --boton-hover: #0077ed;
+  --boton-ink: #ffffff;
+  --gris-btn: #e8e8ed;
+  --gris-btn-hover: #dcdce1;
+  --sans: -apple-system, BlinkMacSystemFont, "SF Pro Text", "SF Pro Display", "Helvetica Neue", "Segoe UI Variable Text", "Segoe UI", system-ui, sans-serif;
+  --serif: var(--sans);
+  --marca: var(--sans);
+  --mono: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+  --r-card: 18px;
+  --sombra: 0 1px 1px rgba(0, 0, 0, 0.02), 0 2px 8px -2px rgba(0, 0, 0, 0.04);
+  --sombra-alta: 0 4px 10px -4px rgba(0, 0, 0, 0.06), 0 22px 44px -18px rgba(0, 0, 0, 0.18);
+  color-scheme: light;
+  font-family: var(--sans);
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+}
+html[data-modo="noche"] :is(.lp, .ct, .pn, .login, .app) {
+  --bg: #000000;
+  --bg-2: #000000;
+  --bg-3: #2c2c2e;
+  --card: #1c1c1e;
+  --fg: #f5f5f7;
+  --fg-2: #d2d2d7;
+  --muted: #98989d;
+  --line: rgba(255, 255, 255, 0.1);
+  --line-2: rgba(255, 255, 255, 0.18);
+  --accent: #0071e3;
+  --accent-hover: #0a7cf0;
+  --accent-ink: #ffffff;
+  --accent-txt: #2997ff;
+  --accent-borde: #2997ff;
+  --accent-soft: rgba(41, 151, 255, 0.16);
+  --oro: #98989d;
+  --oro-claro: #3a3a3c;
+  --ok: #30d158;
+  --warn: #ff9f0a;
+  --bad: #ff453a;
+  --live: #ff453a;
+  --oscuro: #1c1c1e;
+  --boton: #0071e3;
+  --boton-hover: #0a7cf0;
+  --boton-ink: #ffffff;
+  --gris-btn: #2c2c2e;
+  --gris-btn-hover: #3a3a3c;
+  --sombra: 0 0 0 1px rgba(255, 255, 255, 0.04);
+  --sombra-alta: 0 0 0 1px rgba(255, 255, 255, 0.06), 0 24px 48px -20px rgba(0, 0, 0, 0.9);
+  color-scheme: dark;
+}
+body:has(> :is(.lp, .ct, .pn, .login, .app)) { background: #f5f5f7; }
+html[data-modo="noche"] body:has(> :is(.lp, .ct, .pn, .login, .app)) { background: #000; }
+:is(.lp, .ct, .pn, .login, .app) ::selection { background: rgba(0, 113, 227, 0.22); color: var(--fg); }
+
+/* Botones en toda la plataforma: píldora azul y secundario gris */
+:is(.lp, .ct, .login) .btn {
+  min-height: 40px; padding: 10px 20px; border-radius: 980px; border: 0;
+  font-family: var(--sans); font-size: 15px; font-weight: 500; letter-spacing: -0.01em;
+  background: var(--boton); color: var(--boton-ink);
+}
+:is(.lp, .ct, .login) .btn.ghost { background: transparent; color: var(--accent-txt); box-shadow: inset 0 0 0 1px var(--accent-txt); }
+@media (hover: hover) and (pointer: fine) {
+  :is(.lp, .ct, .login) .btn:hover { background: var(--boton-hover); }
+  :is(.lp, .ct, .login) .btn.ghost:hover { background: var(--accent-txt); color: #fff; }
+}
+
+/* Marca: «Fotos en vivo» en semibold con el punto rojo, sin espaciado ni mayúsculas */
+.lp-marca, .ct-marca {
+  font-family: var(--sans); font-weight: 600; font-size: 17px; letter-spacing: -0.02em; text-transform: none; gap: 9px;
+}
+.lp-marca::before, .ct-marca::before { width: 8px; height: 8px; background: var(--live); box-shadow: 0 0 0 3px color-mix(in srgb, var(--live) 20%, transparent); }
+
+/* Botón Día / Noche flotante */
+body:has(> :is(.lp, .ct, .pn, .login)) > .modo-btn {
+  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", system-ui, sans-serif; font-weight: 500;
+  background: rgba(29, 29, 31, .86); color: #f5f5f7; backdrop-filter: blur(20px); -webkit-backdrop-filter: blur(20px);
+}
+html[data-modo="noche"] body > .modo-btn { background: rgba(245, 245, 247, .9); color: #1d1d1f; }
+
+/* ───────── Portada pública ───────── */
+.lp { background: #fff; }
+html[data-modo="noche"] .lp { background: #000; }
+.lp-nav { background: color-mix(in srgb, var(--card) 80%, transparent); backdrop-filter: saturate(180%) blur(20px); -webkit-backdrop-filter: saturate(180%) blur(20px); border-bottom: 1px solid var(--line); }
+html[data-modo="noche"] .lp-nav { background: rgba(22, 22, 23, .8); }
+.lp-nav > div { height: 52px; }
+.lp-link { font-size: 13px; font-weight: 400; color: var(--fg); opacity: .85; padding: 6px 12px; }
+@media (hover: hover) and (pointer: fine) { .lp-link:hover { opacity: 1; background: transparent; color: var(--fg); } }
+.lp-nav .btn { min-height: 30px; padding: 5px 14px; font-size: 13px; }
+
+.lp-hero { padding-top: 88px; }
+@media (min-width: 960px) { .lp-hero { padding-top: 120px; } }
+.lp-hero h1 { font-weight: 600; font-size: clamp(44px, 7vw, 84px); line-height: 1.04; letter-spacing: -0.04em; max-width: 14ch; margin-bottom: 20px; }
+.lp-hero h1 em { font-family: var(--sans); font-style: normal; font-weight: 600; letter-spacing: inherit; color: var(--muted); }
+.lp-hero-txt > p { font-size: clamp(19px, 2vw, 24px); line-height: 1.35; letter-spacing: -0.012em; color: var(--muted); max-width: 40ch; }
+.lp-ctas { gap: 14px; }
+.lp-ctas .btn { min-height: 48px; padding: 13px 26px; font-size: 17px; }
+.lp-garantias { font-size: 14px; color: var(--muted); margin-top: 28px; }
+.lp-garantias svg { color: var(--accent-txt); }
+
+.lp-escena { margin-top: 72px; border: 0; border-radius: 30px; background: var(--bg); }
+.lp-escena::before { display: none; }
+.lp-flota { border: 0; border-radius: 16px; box-shadow: var(--sombra-alta); }
+.lp-flota.f2 .lp-flota-ico { background: color-mix(in srgb, var(--ok) 12%, transparent); }
+.lp-escena-pie a { color: var(--accent-txt); text-decoration: none; }
+
+.lp-tira { padding: 120px 0 32px; }
+.lp-tira-fotos img { border-radius: 18px; }
+.lp-sec { padding: 120px 0; }
+.lp-sec + .lp-sec { border-top: 0; }
+#funciones, .lp-sec:has(.lp-planes) { background: var(--bg); }
+.lp-sec h2, .lp-tira h2 { font-weight: 600; font-size: clamp(34px, 5vw, 56px); line-height: 1.06; letter-spacing: -0.035em; max-width: 18ch; }
+.lp-sec-bajada { font-size: clamp(18px, 1.8vw, 21px); line-height: 1.4; color: var(--muted); }
+.lp-sec-cab { margin-bottom: 56px; }
+
+.lp-cel, .lp-pasos li, .lp-plan { border: 0; border-radius: 28px; box-shadow: none; background: var(--card); padding: 32px; }
+.lp-sec:not(#funciones):not(:has(.lp-planes)) :is(.lp-cel, .lp-pasos li) { background: var(--bg); }
+html[data-modo="noche"] :is(.lp-cel, .lp-pasos li, .lp-plan) { background: #1c1c1e; }
+.lp-cel h3, .lp-pasos b { font-size: 24px; font-weight: 600; letter-spacing: -0.022em; }
+.lp-cel p, .lp-pasos span { font-size: 17px; line-height: 1.45; color: var(--muted); }
+.lp-carpeta div, .lp-pedido div { border: 0; background: var(--bg); }
+html[data-modo="noche"] :is(.lp-carpeta div, .lp-pedido div) { background: #2c2c2e; }
+.lp-carpeta, .lp-pedido { font-family: var(--sans); font-size: 13.5px; }
+.lp-qr { border: 0; box-shadow: var(--sombra); }
+.lp-llave { border: 0; background: var(--line-2); }
+.lp-llave.on { background: #34c759; }
+.lp-pasos li::before { background: var(--accent); color: #fff; font-weight: 600; }
+
+.lp-plan { padding: 40px; gap: 16px; }
+.lp-plan.pro { border: 0; box-shadow: inset 0 0 0 2px var(--accent); }
+.lp-plan h3 { font-size: 17px; }
+.lp-plan-chip { background: var(--accent); color: #fff; font-weight: 500; }
+.lp-precio { font-weight: 600; font-size: 64px; letter-spacing: -0.045em; }
+.lp-plan li svg { color: var(--accent-txt); }
+.lp-planes-nota { background: transparent; color: var(--muted); font-weight: 400; }
+
+.lp-faq summary { font-size: 19px; font-weight: 500; letter-spacing: -0.015em; padding: 24px 48px 24px 0; }
+.lp-faq summary::after { background: var(--gris-btn); color: var(--fg-2); }
+.lp-faq details[open] summary::after { background: var(--accent); color: #fff; }
+.lp-faq details p { font-size: 17px; line-height: 1.5; color: var(--muted); }
+
+.lp-final { padding: 0 0 120px; }
+.lp-final-caja { border-radius: 30px; background: #000; color: #f5f5f7; padding: clamp(56px, 8vw, 112px) clamp(24px, 6vw, 96px); }
+html[data-modo="noche"] .lp-final-caja { background: #1c1c1e; border: 0; }
+.lp-final-caja h2 { font-weight: 600; font-size: clamp(36px, 5.6vw, 64px); letter-spacing: -0.04em; }
+.lp-final-caja p { font-size: 21px; color: #a1a1a6; }
+.lp-final-caja .btn { min-height: 48px; padding: 13px 26px; font-size: 17px; background: #0071e3; color: #fff; }
+.lp-pie { background: var(--bg); border-top: 0; }
+.lp-pie > div { font-size: 12px; color: var(--muted); padding: 24px 0 72px; }
+.lp-pie a { color: var(--fg-2); text-decoration: none; }
+@media (hover: hover) and (pointer: fine) { .lp-pie a:hover { text-decoration: underline; } }
+
+/* ───────── Ingreso, registro y contraseña ───────── */
+.ct { background: var(--bg); }
+.ct-card { border: 0; border-radius: 22px; padding: 40px 34px; box-shadow: var(--sombra-alta); }
+.ct-card h1 { font-weight: 600; font-size: 32px; letter-spacing: -0.03em; }
+.ct-bajada { font-size: 17px; color: var(--muted); }
+:is(.ct, .login) .f :is(input[type=text], input[type=password], input[type=email], input[type=tel], input[type=number]) {
+  min-height: 46px; border-radius: 12px; font-size: 17px; background: var(--card); border: 1px solid var(--line-2);
+}
+html[data-modo="noche"] :is(.ct, .login) .f :is(input, select) { background: #2c2c2e; border-color: transparent; }
+:is(.ct, .login) .f :is(input, select):focus { border-color: var(--accent-borde); box-shadow: 0 0 0 4px var(--accent-soft); }
+.ct .ct-btn, .ct .f .btn { width: 100%; min-height: 48px; font-size: 17px; }
+.ct-alt a, .ct-olvide { color: var(--accent-txt); text-decoration: none; }
+@media (hover: hover) and (pointer: fine) { :is(.ct-alt a, .ct-olvide):hover { text-decoration: underline; } }
+.login .pn-card { border: 0; box-shadow: var(--sombra-alta); }
+
+/* ───────── Resto del panel: títulos grandes y más aire en todas las secciones ───────── */
+.app .pn { padding-top: 48px; padding-bottom: 88px; }
+.app .pn h1 { font-size: clamp(34px, 4.6vw, 52px); letter-spacing: -0.035em; }
+.app .pn-top { margin-bottom: 44px; align-items: flex-end; }
+.app .pn h2 { font-size: 24px; letter-spacing: -0.02em; }
+.app .pn-card { padding: 30px; border-radius: 22px; }
+@media (max-width: 860px) {
+  .app .pn { padding-top: 28px; padding-bottom: 64px; }
+  .app .pn h1 { font-size: 32px; }
+  .app .pn-top { margin-bottom: 28px; }
+  .app .pn h2 { font-size: 21px; }
+  .app .pn-card { padding: 20px; border-radius: 18px; }
+}
