@@ -8,12 +8,26 @@ export async function middleware(req: NextRequest) {
   return fotografos(req);
 }
 
-/** /admin: contraseña del panel (sin cambios). */
+/** /admin: contraseña de respaldo; con cuenta de admin redirige a la plataforma unificada. */
 async function admin(req: NextRequest) {
   if (req.nextUrl.pathname.startsWith('/admin/login')) return NextResponse.next();
 
   const cookie = req.cookies.get(ADMIN_COOKIE)?.value;
   if (process.env.ADMIN_PASSWORD && cookie === (await adminToken())) return NextResponse.next();
+
+  // Ingreso único: con sesión de cuenta, lo de /admin vive en la plataforma (/panel). Cada página vuelve a verificar.
+  const conSesion = req.cookies.getAll().some((c) => c.name.startsWith('sb-') && c.name.includes('auth-token'));
+  if (conSesion) {
+    const destino = req.nextUrl.clone();
+    const evento = req.nextUrl.pathname.match(/^\/admin\/([0-9a-f-]{36})(\/cartel)?/);
+    destino.pathname = evento
+      ? `/panel/eventos/${evento[1]}${evento[2] ?? ''}`
+      : req.nextUrl.pathname.startsWith('/admin/fotografos')
+        ? '/panel/plataforma'
+        : '/panel/plataforma/eventos';
+    destino.search = '';
+    return NextResponse.redirect(destino);
+  }
 
   const url = req.nextUrl.clone();
   url.pathname = '/admin/login';
