@@ -894,3 +894,36 @@ body:has(> .app) > .modo-btn { display: none !important; }
 @keyframes appSube { from { transform: translateY(100%); } }
 @media print { .app-lado, .app-barra { display: none !important; } .app { display: block; } }
 @media (prefers-reduced-motion: reduce) { .app-hoja, .app-hoja-capa { animation: none; } }
+
+/* Plataforma → Comisiones */
+.cm-sec { margin-top: 18px; display: grid; gap: 12px; }
+.cm-sec h2 { margin: 0; }
+.cm-nota { font-size: 13.5px; color: var(--muted); max-width: 70ch; text-wrap: pretty; }
+.cm-nota a { color: var(--fg); text-underline-offset: 3px; }
+.cm-pct { display: inline-flex; align-items: center; gap: 6px; color: var(--muted); font-size: 14px; }
+.cm-pct input {
+  width: 72px; padding: 9px 10px; border-radius: 10px; text-align: right; font: inherit; font-size: 15px;
+  font-variant-numeric: tabular-nums; background: var(--card); color: var(--fg); border: 1px solid var(--line-2);
+}
+.cm-pct input:focus { outline: none; border-color: var(--accent-txt); box-shadow: 0 0 0 3px var(--accent-soft); }
+.cm-planes { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 14px 22px; }
+.cm-planes label { display: grid; gap: 6px; font-size: 13px; color: var(--muted); }
+.cm-acc { align-self: center; }
+.cm-lista, .cm-ventas { list-style: none; display: grid; }
+.cm-lista li, .cm-ventas li {
+  display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px 18px;
+  padding: 14px 0; border-top: 1px solid var(--line);
+}
+.cm-lista li:first-child, .cm-ventas li:first-child { border-top: 0; }
+.cm-quien { min-width: 0; flex: 1 1 220px; display: grid; gap: 2px; }
+.cm-quien b { font-weight: 600; }
+.cm-quien span { font-size: 13px; color: var(--muted); overflow-wrap: anywhere; }
+.cm-quien a { color: inherit; }
+.cm-tag { font-style: normal; margin-left: 6px; padding: 1px 7px; border-radius: 999px; font-size: 11px; background: var(--accent-soft); color: var(--accent-txt); }
+.cm-cifras { display: flex; gap: 18px; font-size: 13px; color: var(--muted); }
+.cm-cifras b { color: var(--fg); font-weight: 600; font-variant-numeric: tabular-nums; }
+.cm-esp { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.cm-esp .btn { padding: 8px 14px; font-size: 13px; }
+.cm-monto { display: grid; justify-items: end; gap: 2px; }
+.cm-monto b { font-weight: 600; font-variant-numeric: tabular-nums; }
+.cm-monto small { font-size: 12px; color: var(--muted); font-variant-numeric: tabular-nums; }
