@@ -3,7 +3,7 @@ import type { Fotografo } from '@/lib/acceso';
 import { datosInicio, type EventoInicio, type Paso } from '@/lib/inicio';
 import { publicUrl } from '@/lib/server';
 import NewEventForm from '@/app/admin/NewEventForm';
-import { CopiarLink, IrANuevo } from './AccionesInicio';
+import { CopiarLink, DialogoNuevo, IrANuevo } from './AccionesInicio';
 
 const fmt = (n: number) => n.toLocaleString('es-AR');
 const MODO = { venta: 'Venta', libre: 'Descarga libre', ver: 'Solo ver' } as const;
@@ -16,6 +16,8 @@ function saludo() {
 /**
  * Inicio del panel del fotógrafo. Lo usa /panel y, en modo «vista», /admin/fotografos/<id>/ver
  * (el admin ve exactamente lo mismo, sin formularios y con los eventos abriendo en el admin).
+ * Armado al estilo apple.com: saludo grande y centrado, cifras grandes sin cajas, las fotos de los
+ * eventos como protagonistas y «Nuevo evento» en un diálogo que abre el botón azul.
  */
 export default async function InicioFotografo({ f, vista = false }: { f: Fotografo; vista?: boolean }) {
   const aprobado = f.estado === 'aprobado';
@@ -25,7 +27,7 @@ export default async function InicioFotografo({ f, vista = false }: { f: Fotogra
   const hrefEvento = (id: string) => `/panel/eventos/${id}`;
 
   return (
-    <main className="pn ini" data-theme="oscuro">
+    <main className="pn ini ap" data-theme="oscuro">
       {vista && (
         <p className="ini-vista" role="status">
           <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" aria-hidden>
@@ -39,42 +41,39 @@ export default async function InicioFotografo({ f, vista = false }: { f: Fotogra
         </p>
       )}
 
-      <header className="ini-cab">
-        <div className="ini-id">
-          <span className="ini-logo" style={f.color_marca ? ({ '--marca': f.color_marca } as React.CSSProperties) : undefined}>
-            {f.logo_path ? <img src={publicUrl(f.logo_path)} alt="" /> : f.nombre.slice(0, 1).toUpperCase()}
-          </span>
-          <div>
-            <h1>
-              {saludo()}, {f.nombre}
-            </h1>
-            <p className="ini-sub">
-              {aprobado
-                ? eventos.length
-                  ? 'Esto es lo que está pasando con tus galerías.'
-                  : 'Tu cuenta está lista. Armemos tu primera galería.'
-                : f.estado === 'pendiente'
-                  ? 'Estamos revisando tu cuenta.'
-                  : 'Tu cuenta está suspendida.'}
-            </p>
-          </div>
+      <header className="ap-hero">
+        <span className="ap-logo" style={f.color_marca ? ({ '--marca': f.color_marca } as React.CSSProperties) : undefined}>
+          {f.logo_path ? <img src={publicUrl(f.logo_path)} alt="" /> : f.nombre.slice(0, 1).toUpperCase()}
+        </span>
+        <h1>
+          {saludo()}, <span>{f.nombre}.</span>
+        </h1>
+        <p className="ap-hero-sub">
+          {aprobado
+            ? eventos.length
+              ? 'Esto es lo que está pasando con tus galerías.'
+              : 'Tu cuenta está lista. Armemos tu primera galería.'
+            : f.estado === 'pendiente'
+              ? 'Estamos revisando tu cuenta.'
+              : 'Tu cuenta está suspendida.'}
+        </p>
+        <div className="ap-hero-acc">
+          {aprobado && !vista && (
+            <IrANuevo className="btn ap-btn-grande">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden>
+                <path d="M12 5v14M5 12h14" />
+              </svg>
+              Nuevo evento
+            </IrANuevo>
+          )}
+          <a className="ap-link" href="/e/ejemplo" target="_blank" rel="noreferrer">
+            Ver una galería de ejemplo <span aria-hidden>›</span>
+          </a>
         </div>
-        {!vista && (
-          <nav className="ini-nav" aria-label="Cuenta">
-            {aprobado && (
-              <IrANuevo className="btn">
-                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden>
-                  <path d="M12 5v14M5 12h14" />
-                </svg>
-                Nuevo evento
-              </IrANuevo>
-            )}
-          </nav>
-        )}
       </header>
 
       {f.estado === 'pendiente' && (
-        <section className="pn-aviso" role="status">
+        <section className="pn-aviso ap-angosto" role="status">
           <h3>Tu cuenta está en revisión</h3>
           <p>
             Revisamos cada cuenta antes de habilitarla y te avisamos por mail. Mientras tanto, completá{' '}
@@ -83,34 +82,42 @@ export default async function InicioFotografo({ f, vista = false }: { f: Fotogra
         </section>
       )}
       {f.estado === 'suspendido' && (
-        <section className="pn-aviso malo" role="status">
+        <section className="pn-aviso malo ap-angosto" role="status">
           <h3>Tu cuenta está suspendida</h3>
           <p>No podés crear ni editar eventos. Escribinos para resolverlo.</p>
         </section>
       )}
 
       {aprobado && (
-        <p className="ini-num" aria-label="Resumen">
-          <span>
-            <b>{fmt(numeros.eventos)}</b> {numeros.eventos === 1 ? 'evento' : 'eventos'}
-          </span>
-          <span>
-            <b>{fmt(numeros.fotos)}</b> {numeros.fotos === 1 ? 'foto publicada' : 'fotos publicadas'}
-          </span>
-          <span>
-            <b>${fmt(numeros.vendidoMes)}</b> vendidos este mes
-            {numeros.comprasMes > 0 && <em> · {numeros.comprasMes} {numeros.comprasMes === 1 ? 'compra' : 'compras'}</em>}
-          </span>
+        <dl className="ap-cifras" aria-label="Resumen">
+          <div>
+            <dt>{numeros.eventos === 1 ? 'Evento' : 'Eventos'}</dt>
+            <dd>{fmt(numeros.eventos)}</dd>
+          </div>
+          <div>
+            <dt>{numeros.fotos === 1 ? 'Foto publicada' : 'Fotos publicadas'}</dt>
+            <dd>{fmt(numeros.fotos)}</dd>
+          </div>
+          <div>
+            <dt>
+              Vendido este mes
+              {numeros.comprasMes > 0 && ` · ${numeros.comprasMes} ${numeros.comprasMes === 1 ? 'compra' : 'compras'}`}
+            </dt>
+            <dd>${fmt(numeros.vendidoMes)}</dd>
+          </div>
           {numeros.pedidos > 0 && (
-            <span className="ini-num-alerta">
-              <b>{numeros.pedidos}</b> {numeros.pedidos === 1 ? 'pedido para imprimir' : 'pedidos para imprimir'}
-            </span>
+            <div className="ap-cifra-alerta">
+              <dt>{numeros.pedidos === 1 ? 'Pedido para imprimir' : 'Pedidos para imprimir'}</dt>
+              <dd>
+                <Link href="/panel/pedidos">{numeros.pedidos}</Link>
+              </dd>
+            </div>
           )}
-        </p>
+        </dl>
       )}
 
       {aprobado && hechos < pasos.length && (
-        <section className="ini-pasos" aria-labelledby="pasos-tit">
+        <section className="ini-pasos ap-angosto" aria-labelledby="pasos-tit">
           <div className="ini-pasos-cab">
             <h2 id="pasos-tit">Primeros pasos</h2>
             <span className="ini-pasos-cuenta">
@@ -145,79 +152,77 @@ export default async function InicioFotografo({ f, vista = false }: { f: Fotogra
         </section>
       )}
 
-      <div className="ini-cuerpo">
-        <section className="ini-eventos" aria-labelledby="ev-tit">
-          <div className="ini-sec-cab">
-            <h2 id="ev-tit">Tus eventos</h2>
-            {eventos.length > 0 && <span className="ini-cuenta">{eventos.length}</span>}
-          </div>
-          {eventos.length === 0 ? (
-            <div className="ini-vacio">
-              <div className="ini-vacio-fotos" aria-hidden>
-                <span />
-                <span />
-                <span />
-              </div>
-              <h3>Tu primera galería en vivo</h3>
-              <p>
-                Creás el evento, imprimís el QR y, mientras sacás fotos, los invitados las ven aparecer en el celular. Si querés, también
-                las venden.
-              </p>
-              <div className="row">
-                {aprobado && !vista && <IrANuevo className="btn">Crear mi primer evento</IrANuevo>}
-                <a className="btn ghost" href="/e/ejemplo" target="_blank" rel="noreferrer">
-                  Ver una galería de ejemplo ↗
-                </a>
-              </div>
-            </div>
-          ) : (
-            <div className="ini-grilla">
-              {eventos.map((e) => (
-                <TarjetaEvento key={e.id} e={e} href={hrefEvento(e.id)} />
-              ))}
-            </div>
+      <section className="ap-eventos" aria-labelledby="ev-tit">
+        <div className="ap-sec-cab">
+          <h2 id="ev-tit">Tus eventos.</h2>
+          {eventos.length > 0 && (
+            <Link className="ap-link" href="/panel/eventos">
+              Ver todos <span aria-hidden>›</span>
+            </Link>
           )}
-        </section>
-
-        <aside className="ini-lado">
-          {aprobado && !vista && (
-            <section className="ini-nuevo" id="nuevo-evento" aria-labelledby="nuevo-tit">
-              <h2 id="nuevo-tit">Nuevo evento</h2>
-              <NewEventForm desde="panel" />
-            </section>
-          )}
-
-          <section className="ini-ayuda" aria-labelledby="ayuda-tit">
-            <h2 id="ayuda-tit">Cómo funciona</h2>
-            <ol>
-              <li>
-                <Icono d="M4 4h6v6H4zM14 4h6v6h-6zM4 14h6v6H4zM14 14h2v2h-2zM18 18h2v2h-2zM14 18h2M18 14h2" />
-                <span>
-                  <b>Imprimí el QR</b> del evento y ponelo en las mesas o en la entrada.
-                </span>
-              </li>
-              <li>
-                <Icono d="M4 8h3l2-3h6l2 3h3v11H4zM12 17a4 4 0 1 0 0-8 4 4 0 0 0 0 8z" />
-                <span>
-                  <b>Subí mientras sacás.</b> Elegí la carpeta donde exportás y cada foto aparece sola.
-                </span>
-              </li>
-              <li>
-                <Icono d="M3 7h18v10H3zM3 10h18M7 14h3" />
-                <span>
-                  <b>Vendé si querés.</b> Marca de agua, carrito y cobro por Mercado Pago, directo a tu cuenta.
-                </span>
-              </li>
-            </ol>
-            <div className="ini-ayuda-links">
-              <a href="/e/ejemplo" target="_blank" rel="noreferrer">
-                Mirá una galería de ejemplo ↗
+        </div>
+        {eventos.length === 0 ? (
+          <div className="ini-vacio ap-angosto">
+            <div className="ini-vacio-fotos" aria-hidden>
+              <span />
+              <span />
+              <span />
+            </div>
+            <h3>Tu primera galería en vivo</h3>
+            <p>
+              Creás el evento, imprimís el QR y, mientras sacás fotos, los invitados las ven aparecer en el celular. Si querés, también
+              las venden.
+            </p>
+            <div className="row">
+              {aprobado && !vista && <IrANuevo className="btn">Crear mi primer evento</IrANuevo>}
+              <a className="btn ghost" href="/e/ejemplo" target="_blank" rel="noreferrer">
+                Ver una galería de ejemplo ↗
               </a>
-              <a href="mailto:alderpol@gmail.com?subject=Consulta%20Fotos%20en%20vivo">¿Dudas? Escribinos</a>
             </div>
-          </section>
-        </aside>
-      </div>
+          </div>
+        ) : (
+          <div className="ini-grilla ap-grilla">
+            {eventos.slice(0, 6).map((e) => (
+              <TarjetaEvento key={e.id} e={e} href={hrefEvento(e.id)} />
+            ))}
+          </div>
+        )}
+      </section>
+
+      <section className="ap-funciona" aria-labelledby="ayuda-tit">
+        <h2 id="ayuda-tit">Cómo funciona.</h2>
+        <ol>
+          <li>
+            <Icono d="M4 4h6v6H4zM14 4h6v6h-6zM4 14h6v6H4zM14 14h2v2h-2zM18 18h2v2h-2zM14 18h2M18 14h2" />
+            <b>Imprimí el QR</b>
+            <span>Ponelo en las mesas o en la entrada del evento.</span>
+          </li>
+          <li>
+            <Icono d="M4 8h3l2-3h6l2 3h3v11H4zM12 17a4 4 0 1 0 0-8 4 4 0 0 0 0 8z" />
+            <b>Subí mientras sacás</b>
+            <span>Elegí la carpeta donde exportás y cada foto aparece sola.</span>
+          </li>
+          <li>
+            <Icono d="M3 7h18v10H3zM3 10h18M7 14h3" />
+            <b>Vendé si querés</b>
+            <span>Marca de agua, carrito y cobro por Mercado Pago, directo a tu cuenta.</span>
+          </li>
+        </ol>
+        <p className="ap-funciona-pie">
+          <Link className="ap-link" href="/panel/ayuda">
+            Ver la ayuda <span aria-hidden>›</span>
+          </Link>
+          <a className="ap-link" href="mailto:alderpol@gmail.com?subject=Consulta%20Fotos%20en%20vivo">
+            Escribinos <span aria-hidden>›</span>
+          </a>
+        </p>
+      </section>
+
+      {aprobado && !vista && (
+        <DialogoNuevo>
+          <NewEventForm desde="panel" />
+        </DialogoNuevo>
+      )}
     </main>
   );
 }
@@ -235,7 +240,7 @@ function PasoLink({ p, vista, children }: { p: Paso; vista: boolean; children: R
 function Icono({ d }: { d: string }) {
   return (
     <span className="ini-ico" aria-hidden>
-      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round">
+      <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round">
         <path d={d} />
       </svg>
     </span>

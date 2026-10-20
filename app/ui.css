@@ -1168,3 +1168,114 @@ html[data-modo="noche"] .app .app-filtros a.on { background: #f5f5f7; color: #1d
 
 /* Los logos de los estudios suelen ser oscuros: van siempre sobre blanco, también de noche */
 html[data-modo="noche"] .app :is(.ini-logo, .app-yo-logo) { background: #ffffff; }
+
+/* ═════════ Inicio armado al estilo apple.com (.ap) ═════════
+   Saludo grande y centrado, cifras grandes sin cajas, eventos de a dos con la foto
+   como protagonista, «Cómo funciona» en tres columnas al pie, Nuevo evento en un diálogo. */
+.app .pn.ap { max-width: 1120px; padding-top: 56px; padding-bottom: 96px; }
+.app .ap-angosto { max-width: 920px; margin-left: auto; margin-right: auto; }
+
+/* Portada */
+.app .ap-hero { display: grid; justify-items: center; text-align: center; gap: 14px; margin-bottom: 64px; }
+.app .ap-logo {
+  width: 64px; height: 64px; border-radius: 16px; display: grid; place-items: center; overflow: hidden;
+  background: #fff; box-shadow: var(--sombra); font-weight: 600; font-size: 26px; color: var(--marca, #1d1d1f);
+}
+.app .ap-logo img { width: 100%; height: 100%; object-fit: contain; padding: 8px; }
+.app .ap .ap-hero h1 {
+  font-size: clamp(36px, 6vw, 64px); font-weight: 600; letter-spacing: -0.035em; line-height: 1.05;
+  max-width: 16ch; text-wrap: balance;
+}
+.app .ap .ap-hero h1 span { color: var(--muted); }
+.app .ap-hero-sub { font-size: clamp(19px, 2vw, 24px); line-height: 1.3; letter-spacing: -0.012em; color: var(--muted); max-width: 32ch; }
+.app .ap-hero-acc { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 14px 28px; margin-top: 10px; }
+.app .ap-btn-grande { min-height: 48px; padding: 13px 26px; font-size: 17px; }
+
+/* Enlace azul con chevron, el de «Más información ›» */
+.app .ap-link {
+  display: inline-flex; align-items: baseline; gap: 4px; color: var(--accent-txt); text-decoration: none;
+  font-size: 17px; letter-spacing: -0.01em;
+}
+.app .ap-link span { transition: transform .2s var(--ease); }
+@media (hover: hover) and (pointer: fine) {
+  .app .ap-link:hover { text-decoration: underline; text-underline-offset: 3px; }
+  .app .ap-link:hover span { transform: translateX(2px); }
+}
+
+/* Cifras grandes */
+.app .ap-cifras {
+  display: flex; flex-wrap: wrap; justify-content: center; gap: 28px 72px; margin: 0 auto 72px; text-align: center;
+}
+.app .ap-cifras div { display: flex; flex-direction: column-reverse; gap: 4px; }
+.app .ap-cifras dd { margin: 0; font-size: clamp(40px, 5vw, 56px); font-weight: 600; letter-spacing: -0.035em; line-height: 1; font-variant-numeric: tabular-nums; color: var(--fg); }
+.app .ap-cifras dd a { color: inherit; text-decoration: none; }
+.app .ap-cifras dt { font-size: 15px; color: var(--muted); }
+.app .ap-cifra-alerta dd, .app .ap-cifra-alerta dt { color: var(--warn); }
+.app .ap .ini-pasos { margin-bottom: 72px; }
+
+/* Eventos */
+.app .ap-eventos { margin-bottom: 96px; }
+.app .ap-sec-cab { display: flex; align-items: baseline; justify-content: space-between; gap: 16px; margin-bottom: 22px; }
+.app .ap .ap-sec-cab h2, .app .ap .ap-funciona h2 { font-size: clamp(28px, 3.4vw, 40px); font-weight: 600; letter-spacing: -0.03em; margin: 0; }
+.app .ap-grilla { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 24px; }
+.app .ap .ini-ev { border-radius: 22px; }
+.app .ap .ini-ev-foto { aspect-ratio: 3 / 2; }
+.app .ap .ini-ev-txt { padding: 20px 24px 4px; gap: 6px; }
+.app .ap .ini-ev h3 { font-size: 22px; font-weight: 600; letter-spacing: -0.022em; }
+.app .ap .ini-ev-subt { font-size: 15px; }
+.app .ap .ini-ev-meta { font-size: 14px; color: var(--muted); }
+.app .ap .ini-ev-acc { padding: 12px 20px 22px; }
+
+/* Cómo funciona */
+.app .ap-funciona { text-align: center; padding: 72px 32px 64px; border-radius: 28px; background: var(--card); box-shadow: var(--sombra); }
+.app .ap-funciona ol { list-style: none; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 40px; margin: 48px auto 40px; max-width: 920px; }
+.app .ap-funciona li { display: grid; justify-items: center; gap: 10px; }
+.app .ap-funciona .ini-ico { width: 52px; height: 52px; border-radius: 14px; background: var(--bg-2); color: var(--accent-txt); }
+.app .ap-funciona li b { font-size: 19px; font-weight: 600; letter-spacing: -0.015em; color: var(--fg); }
+.app .ap-funciona li span:last-child { font-size: 15px; line-height: 1.45; color: var(--muted); max-width: 26ch; }
+.app .ap-funciona-pie { display: flex; justify-content: center; flex-wrap: wrap; gap: 12px 36px; }
+
+/* Diálogo «Nuevo evento» */
+.app .ap-dialogo {
+  width: min(520px, calc(100vw - 32px)); padding: 0; border: 0; border-radius: 22px;
+  background: var(--card); color: var(--fg); box-shadow: 0 30px 80px -20px rgba(0, 0, 0, .45);
+  opacity: 0; transform: scale(.96);
+  transition: opacity .22s var(--ease), transform .22s var(--ease), overlay .22s allow-discrete, display .22s allow-discrete;
+}
+.app .ap-dialogo[open] { opacity: 1; transform: none; }
+@starting-style { .app .ap-dialogo[open] { opacity: 0; transform: scale(.96); } }
+.app .ap-dialogo::backdrop {
+  background: rgba(0, 0, 0, 0); backdrop-filter: blur(0);
+  transition: background-color .22s, backdrop-filter .22s, overlay .22s allow-discrete, display .22s allow-discrete;
+}
+.app .ap-dialogo[open]::backdrop { background: rgba(0, 0, 0, .32); backdrop-filter: blur(6px); }
+@starting-style { .app .ap-dialogo[open]::backdrop { background: rgba(0, 0, 0, 0); backdrop-filter: blur(0); } }
+.app .ap-dialogo-in { padding: 28px 28px 30px; display: grid; gap: 10px; }
+.app .ap-dialogo-cab { display: flex; align-items: center; justify-content: space-between; }
+.app .ap-dialogo h2 { margin: 0; font-size: 26px; font-weight: 600; letter-spacing: -0.025em; }
+.app .ap-dialogo-txt { font-size: 15px; color: var(--muted); margin-bottom: 8px; text-wrap: pretty; }
+.app .ap-dialogo .cols2 { grid-template-columns: 1fr; }
+.app .ap-cerrar {
+  width: 30px; height: 30px; border-radius: 50%; display: grid; place-items: center; border: 0; cursor: pointer;
+  background: var(--gris-btn); color: var(--fg-2); transition: background-color .15s, transform .15s var(--ease);
+}
+.app .ap-cerrar:active { transform: scale(.92); }
+@media (hover: hover) and (pointer: fine) { .app .ap-cerrar:hover { background: var(--gris-btn-hover); } }
+
+@media (max-width: 860px) {
+  .app .pn.ap { padding-top: 32px; padding-bottom: 64px; }
+  .app .ap-hero { margin-bottom: 44px; }
+  .app .ap .ap-hero h1 { font-size: 34px; }
+  .app .ap-hero-sub { font-size: 18px; }
+  .app .ap-cifras { gap: 22px 40px; margin-bottom: 48px; }
+  .app .ap-cifras dd { font-size: 38px; }
+  .app .ap-grilla { grid-template-columns: 1fr; gap: 18px; }
+  .app .ap .ap-sec-cab h2, .app .ap .ap-funciona h2 { font-size: 28px; }
+  .app .ap-funciona { padding: 48px 20px 40px; border-radius: 22px; }
+  .app .ap-funciona ol { grid-template-columns: 1fr; gap: 32px; margin: 32px auto; }
+  .app .ap-eventos { margin-bottom: 64px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .app .ap-dialogo, .app .ap-dialogo::backdrop { transition: none; }
+  .app .ap-link span { transition: none; }
+}
