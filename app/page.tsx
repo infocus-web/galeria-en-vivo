@@ -394,6 +394,7 @@ export default async function Inicio() {
             <Link href="/privacidad">Privacidad</Link>
             <Link href="/terminos">Términos</Link>
             <Link href="/ingresar">Ingresar</Link>
+            <Link href="/admin">Admin</Link>
           </span>
         </div>
       </footer>
