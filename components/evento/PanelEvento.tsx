@@ -153,7 +153,7 @@ export default async function PanelEvento({ ev, admin }: { ev: EventRow; admin: 
             <summary>Avanzado: script de la notebook</summary>
             <p>
               Solo si usás el programa de consola de la carpeta <code>uploader</code>. Para subir desde una carpeta sin
-              instalar nada, usá <b>Subida automática</b>, más abajo.
+              instalar nada, usá <b>Subida automática</b>.
             </p>
             <div className="code">{cmd}</div>
             <CopyButton text={cmd} label="Copiar comando" />
