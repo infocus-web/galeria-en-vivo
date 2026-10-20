@@ -1623,3 +1623,5 @@ html:not([data-modo="noche"]) .app-main::before { background: rgba(245, 158, 11,
   .lp-banda-caja > img, .lp-cel { transition: none; }
   .ct-foto blockquote, .ct-card, .ct-foto-live i { animation: none; }
 }
+/* En la banda la etiqueta va alineada a la izquierda también en el celular */
+.lp-banda-txt .lp-kicker { justify-content: flex-start; }
