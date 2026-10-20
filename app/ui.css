@@ -927,3 +927,244 @@ body:has(> .app) > .modo-btn { display: none !important; }
 .cm-monto { display: grid; justify-items: end; gap: 2px; }
 .cm-monto b { font-weight: 600; font-variant-numeric: tabular-nums; }
 .cm-monto small { font-size: 12px; color: var(--muted); font-variant-numeric: tabular-nums; }
+
+/* ═════════════════════════════════════════════════════════════════════════
+   Panel con estilo Apple (marco .app: panel del fotógrafo y Plataforma)
+   Gris claro #f5f5f7 de fondo, tarjetas blancas sin borde, tipografía de sistema
+   grande y ajustada, un solo acento azul para acciones. Noche: negro y #1c1c1e.
+   Va al final para ganarle a las capas de arriba; la página pública (.lp),
+   el ingreso (.ct) y la galería del invitado no cambian.
+   ═════════════════════════════════════════════════════════════════════════ */
+.app, .app .pn {
+  --bg: #f5f5f7;
+  --bg-2: #f5f5f7;
+  --bg-3: #e8e8ed;
+  --card: #ffffff;
+  --fg: #1d1d1f;
+  --fg-2: #424245;
+  --muted: #6e6e73;
+  --line: rgba(0, 0, 0, 0.08);
+  --line-2: #d2d2d7;
+  --accent: #0071e3;
+  --accent-hover: #0077ed;
+  --accent-ink: #ffffff;
+  --accent-txt: #0066cc;
+  --accent-borde: #0071e3;
+  --accent-soft: rgba(0, 113, 227, 0.1);
+  --ok: #1d7f37;
+  --warn: #a64a00;
+  --bad: #d70015;
+  --live: #ff3b30;
+  --boton: #0071e3;
+  --boton-hover: #0077ed;
+  --boton-ink: #ffffff;
+  --gris-btn: #e8e8ed;
+  --gris-btn-hover: #dcdce1;
+  --sans: -apple-system, BlinkMacSystemFont, "SF Pro Text", "SF Pro Display", "Helvetica Neue", "Segoe UI Variable Text", "Segoe UI", system-ui, sans-serif;
+  --serif: var(--sans);
+  --marca: var(--sans);
+  --mono: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+  --r-card: 18px;
+  --sombra: 0 1px 1px rgba(0, 0, 0, 0.02), 0 2px 8px -2px rgba(0, 0, 0, 0.04);
+  --sombra-alta: 0 4px 10px -4px rgba(0, 0, 0, 0.06), 0 22px 44px -18px rgba(0, 0, 0, 0.18);
+  color-scheme: light;
+  font-family: var(--sans);
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+}
+html[data-modo="noche"] :is(.app, .app .pn) {
+  --bg: #000000;
+  --bg-2: #000000;
+  --bg-3: #2c2c2e;
+  --card: #1c1c1e;
+  --fg: #f5f5f7;
+  --fg-2: #d2d2d7;
+  --muted: #98989d;
+  --line: rgba(255, 255, 255, 0.1);
+  --line-2: rgba(255, 255, 255, 0.18);
+  --accent: #0071e3;
+  --accent-hover: #0a7cf0;
+  --accent-ink: #ffffff;
+  --accent-txt: #2997ff;
+  --accent-borde: #2997ff;
+  --accent-soft: rgba(41, 151, 255, 0.16);
+  --ok: #30d158;
+  --warn: #ff9f0a;
+  --bad: #ff453a;
+  --live: #ff453a;
+  --boton: #0071e3;
+  --boton-hover: #0a7cf0;
+  --boton-ink: #ffffff;
+  --gris-btn: #2c2c2e;
+  --gris-btn-hover: #3a3a3c;
+  --sombra: 0 0 0 1px rgba(255, 255, 255, 0.04);
+  --sombra-alta: 0 0 0 1px rgba(255, 255, 255, 0.06), 0 24px 48px -20px rgba(0, 0, 0, 0.9);
+  color-scheme: dark;
+}
+body:has(> .app) { background: #f5f5f7; }
+html[data-modo="noche"] body:has(> .app) { background: #000; }
+.app { background: var(--bg); }
+.app ::selection { background: rgba(0, 113, 227, 0.22); color: var(--fg); }
+.app .pn { background: transparent; color: var(--fg); }
+.app :focus-visible { outline: 2px solid var(--accent-borde); outline-offset: 2px; }
+
+/* Tipografía: titulares grandes y ajustados, texto de lectura cómodo */
+.app .pn { font-size: 15px; line-height: 1.47; }
+.app .pn h1 { font-size: clamp(30px, 4.2vw, 44px); font-weight: 600; letter-spacing: -0.025em; line-height: 1.08; text-wrap: balance; }
+.app .pn h2 { font-size: 21px; font-weight: 600; letter-spacing: -0.015em; line-height: 1.2; color: var(--fg); margin-bottom: 14px; text-transform: none; }
+.app .pn h3 { letter-spacing: -0.012em; }
+.app .app-bajada { margin-top: 8px; font-size: 17px; line-height: 1.45; color: var(--muted); max-width: 60ch; }
+.app .pn-top { margin-bottom: 34px; }
+
+/* Botones: píldora azul y secundario gris */
+.app .btn {
+  min-height: 40px; padding: 10px 20px; border-radius: 980px; border: 0;
+  font-family: var(--sans); font-size: 15px; font-weight: 500; letter-spacing: -0.01em;
+  background: var(--boton); color: var(--boton-ink);
+  transition: transform .15s var(--ease), background-color .2s, color .2s;
+}
+.app .btn.ghost { background: var(--gris-btn); color: var(--fg); border: 0; }
+.app .btn.danger { background: transparent; color: var(--bad); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--bad) 45%, transparent); }
+.app .btn:disabled { opacity: .45; }
+@media (hover: hover) and (pointer: fine) {
+  .app .btn:hover { background: var(--boton-hover); }
+  .app .btn.ghost:hover { background: var(--gris-btn-hover); }
+  .app .btn.danger:hover { background: color-mix(in srgb, var(--bad) 8%, transparent); }
+}
+.app .btn:active { transform: scale(.97); }
+
+/* Tarjetas: blancas, sin borde, esquinas suaves */
+.app .pn-card, .app .ini-pasos, .app .ini-nuevo, .app .ini-ayuda, .app .ay-contacto {
+  background: var(--card); border: 0; border-radius: var(--r-card); box-shadow: var(--sombra); padding: 26px;
+}
+.app .pn-ev { gap: 6px; }
+@media (hover: hover) and (pointer: fine) { .app .pn-ev:hover { transform: translateY(-2px); box-shadow: var(--sombra-alta); border-color: transparent; } }
+.app .pn-ev b { font-size: 19px; font-weight: 600; letter-spacing: -0.018em; }
+.app .pn-aviso { border: 0; border-radius: var(--r-card); background: color-mix(in srgb, var(--warn) 9%, var(--card)); }
+.app .pn-aviso.malo { background: color-mix(in srgb, var(--bad) 8%, var(--card)); }
+.app .pn-aviso h3 { font-size: 19px; font-weight: 600; }
+
+/* Etiquetas: gris lleno, sin bordes ni mono */
+.app .pn-tag {
+  font-family: var(--sans); font-size: 12px; font-weight: 500; letter-spacing: 0; padding: 3px 10px;
+  border: 0; border-radius: 980px; background: var(--bg-3); color: var(--fg-2);
+}
+.app .pn-tag.on { color: var(--ok); background: color-mix(in srgb, var(--ok) 12%, transparent); }
+.app .pn-tag.print, .app .pn-tag.alb-por_vencer { color: var(--warn); background: color-mix(in srgb, var(--warn) 12%, transparent); }
+.app .pn-tag.alb-vencido, .app .pn-tag.alb-archivado { color: var(--bad); background: color-mix(in srgb, var(--bad) 10%, transparent); }
+.app .pn-autor { color: var(--accent-txt); font-weight: 500; }
+.app .pn-badge, .app .app-badge { background: var(--live); color: #fff; font-family: var(--sans); }
+.app .pn .link, .app .pn .alb-pagos, .app .pn .up-total b, .app .pn .up-row, .app .pn .pn-ph span { font-family: var(--sans); }
+.app .pn .link { font-size: 13px; color: var(--accent-txt); }
+.app .pn .code { border-radius: 12px; background: var(--bg-2); border: 0; }
+
+/* Formularios: campos limpios, foco azul */
+.app .f label { color: var(--muted); font-size: 13px; font-weight: 500; }
+.app .f :is(input[type=text], input[type=password], input[type=email], input[type=tel], input[type=number], input[type=date], select, input[type=file]) {
+  min-height: 44px; padding: 11px 14px; border-radius: 12px; font-family: var(--sans); font-size: 16px;
+  background: var(--card); color: var(--fg); border: 1px solid var(--line-2);
+}
+html[data-modo="noche"] .app .f :is(input, select) { background: #2c2c2e; border-color: transparent; }
+.app .f :is(input, select):focus { outline: none; border-color: var(--accent-borde); box-shadow: 0 0 0 4px var(--accent-soft); }
+.app .f .chk input, .app input[type=checkbox], .app input[type=radio] { accent-color: var(--accent); }
+.app .f input:-webkit-autofill { box-shadow: 0 0 0 1000px var(--card) inset; -webkit-text-fill-color: var(--fg); }
+.app .err { color: var(--bad); }
+.app .es-ok { color: var(--ok); }
+
+/* Menú lateral: gris como la página, la marca en semibold con el punto rojo */
+.app .app-lado { background: var(--bg); border-right: 1px solid var(--line); padding: 24px 12px 16px; }
+.app .app-marca {
+  font-family: var(--sans); font-size: 17px; font-weight: 600; letter-spacing: -0.02em; text-transform: none;
+  padding: 2px 12px 22px; gap: 9px;
+}
+.app .app-punto { width: 8px; height: 8px; background: var(--live); box-shadow: 0 0 0 3px color-mix(in srgb, var(--live) 20%, transparent); }
+.app .app-grupo + .app-grupo { border-top: 0; padding-top: 14px; }
+.app .app-grupo-tit { font-size: 12px; font-weight: 600; letter-spacing: 0; color: var(--muted); padding: 4px 12px 6px; }
+.app .app-item { padding: 8px 12px; border-radius: 10px; font-size: 14.5px; font-weight: 400; color: var(--fg); letter-spacing: -0.01em; }
+.app .app-item svg { color: var(--accent-txt); opacity: 1; }
+@media (hover: hover) and (pointer: fine) { .app .app-item:hover { background: color-mix(in srgb, var(--fg) 5%, transparent); color: var(--fg); } }
+.app .app-item.on { background: color-mix(in srgb, var(--fg) 8%, transparent); color: var(--fg); font-weight: 600; }
+.app .app-item.on svg { color: var(--accent-txt); }
+.app .app-pie { border-top: 1px solid var(--line); }
+.app .app-yo-logo { background: var(--card); border-radius: 9px; box-shadow: var(--sombra); }
+@media (hover: hover) and (pointer: fine) { .app .app-yo:hover { background: color-mix(in srgb, var(--fg) 5%, transparent); } }
+.app .app-salir, .app .app-modo { color: var(--fg-2); }
+
+/* Filtros como control segmentado */
+.app .app-filtros { gap: 6px; }
+.app .app-filtros a { border: 0; background: var(--gris-btn); color: var(--fg); font-size: 13.5px; padding: 7px 15px; }
+@media (hover: hover) and (pointer: fine) { .app .app-filtros a:hover { background: var(--gris-btn-hover); } }
+.app .app-filtros a.on { background: var(--fg); color: var(--bg); }
+html[data-modo="noche"] .app .app-filtros a.on { background: #f5f5f7; color: #1d1d1f; }
+
+/* Inicio: identidad, números grandes, pasos y tarjetas de eventos */
+.app .ini-logo { background: var(--card); border: 0; box-shadow: var(--sombra); border-radius: 14px; }
+.app .ini-sub { font-size: 17px; }
+.app .ini-vista { background: var(--accent-soft); color: var(--fg); border-radius: 14px; }
+.app .ini-vista a { color: var(--accent-txt); }
+.app .ini-num { gap: 10px 0; margin-bottom: 36px; font-size: 15px; }
+.app .ini-num > span { border-right-color: var(--line); padding-right: 24px; margin-right: 24px; }
+.app .ini-num b { font-size: 30px; font-weight: 600; letter-spacing: -0.025em; }
+.app .ini-barra { background: var(--bg-3); }
+.app .ini-barra span { background: var(--accent); }
+.app .ini-paso-in { border: 0; background: var(--bg-2); border-radius: 14px; }
+@media (hover: hover) and (pointer: fine) { .app a.ini-paso-in:hover { background: var(--bg-3); } }
+.app .ini-paso-marca { border-color: var(--line-2); }
+.app .ini-paso.hecho .ini-paso-marca { background: var(--ok); border-color: var(--ok); color: #fff; }
+.app .ini-paso.sigue .ini-paso-in { background: var(--accent); color: #fff; }
+.app .ini-paso.sigue .ini-paso-marca { border-color: rgba(255, 255, 255, .7); color: #fff; }
+.app .ini-paso.sigue .ini-paso-txt b, .app .ini-paso.sigue .ini-paso-txt small { color: #fff; }
+.app .ini-cuenta { background: var(--bg-3); }
+.app .ini-ev { border-radius: var(--r-card); box-shadow: var(--sombra); }
+.app .ini-ev h3 { font-size: 18px; letter-spacing: -0.018em; }
+.app .ini-ev-chip, .app .ini-ev-modo { background: rgba(0, 0, 0, .5); color: #fff; font-weight: 500; }
+.app .ini-ev-chip i { background: #30d158; box-shadow: 0 0 0 3px rgba(48, 209, 88, .28); }
+.app .ini-mini { border: 0; background: var(--gris-btn); color: var(--fg); font-weight: 500; }
+@media (hover: hover) and (pointer: fine) { .app .ini-mini:hover { background: var(--gris-btn-hover); } }
+.app .ini-mini.ok { background: var(--accent); color: #fff; }
+.app .ini-vacio { border: 0; background: var(--card); border-radius: var(--r-card); box-shadow: var(--sombra); }
+.app .ini-vacio h3 { font-size: 24px; font-weight: 600; }
+.app .ini-vacio-fotos span { border-color: var(--card); }
+.app .ini-vacio-fotos span:nth-child(2) { background: var(--accent); }
+.app .ini-ico { background: var(--bg-2); color: var(--accent-txt); }
+.app .ini-ayuda-links a, .app .ay-item p a, .app .pn-aviso a, .app .cm-nota a { color: var(--accent-txt); text-decoration: none; }
+@media (hover: hover) and (pointer: fine) { .app :is(.ini-ayuda-links, .ay-item p, .pn-aviso, .cm-nota) a:hover { text-decoration: underline; } }
+
+/* Listas (ventas, pedidos, comisiones, ayuda): filas con hairline, cifras alineadas */
+.app .vt-lista-g li, .app .cm-lista li, .app .cm-ventas li, .app .ay-item { border-color: var(--line); }
+.app .vt-lg-monto b, .app .cm-monto b { font-size: 17px; font-weight: 600; letter-spacing: -0.01em; }
+.app .ay-indice a { color: var(--fg-2); }
+.app .ay-item summary { font-size: 17px; font-weight: 500; letter-spacing: -0.012em; }
+.app .ay-item summary::after { border-color: var(--accent-txt); }
+.app .cm-tag { background: var(--accent-soft); color: var(--accent-txt); }
+.app .cm-pct input { border-radius: 10px; border-color: var(--line-2); background: var(--card); }
+.app .vs-cifras div { background: var(--bg-2); border-radius: 14px; }
+.app .vs-cifras b { font-size: 26px; letter-spacing: -0.02em; }
+.app .vs-cifras .vs-neto { background: var(--accent); }
+.app .vs-cifras .vs-neto span, .app .vs-cifras .vs-neto b { color: #fff; }
+.app .vt-modo { border: 0; background: var(--bg-2); border-radius: 14px; box-shadow: inset 0 0 0 1px var(--line); }
+.app .vt-modo.on { background: var(--card); box-shadow: inset 0 0 0 2px var(--accent); }
+.app .vt-modo.on:has(input[value=venta]) { background: var(--card); box-shadow: inset 0 0 0 2px var(--accent); }
+
+/* Celular: barra de pestañas translúcida estilo iOS */
+@media (max-width: 860px) {
+  .app .app-barra {
+    background: color-mix(in srgb, var(--card) 80%, transparent); border-top: 1px solid var(--line);
+    backdrop-filter: saturate(180%) blur(20px); -webkit-backdrop-filter: saturate(180%) blur(20px);
+  }
+  .app .app-barra a, .app .app-barra button { font-size: 10.5px; font-weight: 500; color: var(--muted); }
+  .app .app-barra .on { color: var(--accent-txt); }
+  .app .app-barra .on .app-barra-ico { background: transparent; color: var(--accent-txt); }
+  .app .app-hoja { background: var(--card); border-radius: 14px 14px 0 0; }
+  .app .pn h1 { font-size: 28px; letter-spacing: -0.022em; }
+  .app .ini-logo { width: 44px; height: 44px; border-radius: 11px; }
+  .app .pn-card, .app .ini-pasos, .app .ini-nuevo, .app .ini-ayuda { padding: 20px; }
+  .app .ini-num b { font-size: 24px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .app .btn:active, .app .pn-ev:hover, .app .ini-ev:hover { transform: none; }
+  .app .ini-ev:hover .ini-ev-foto img { transform: none; }
+}
+
+/* Los logos de los estudios suelen ser oscuros: van siempre sobre blanco, también de noche */
+html[data-modo="noche"] .app :is(.ini-logo, .app-yo-logo) { background: #ffffff; }
