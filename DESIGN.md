@@ -1,8 +1,10 @@
 # Design
 
-Sistema visual del **panel** de Fotos en vivo (marco `.app`: panel del fotógrafo y sección Plataforma). Inspirado en apple.com: gris claro, tarjetas blancas sin borde, tipografía de sistema grande y ajustada, un solo acento azul. Vive al final de `app/ui.css` («Panel con estilo Apple») y pisa a las capas de arriba solo dentro de `.app`.
+Sistema visual de **toda la plataforma** de Fotos en vivo: portada pública (`.lp`), ingreso y registro (`.ct`), login del admin (`.login`), panel del fotógrafo y Plataforma (`.app`) y panel del cliente. Inspirado en apple.com: gris claro, blanco, tipografía de sistema grande y ajustada, un solo acento azul. Vive al final de `app/ui.css` («Panel con estilo Apple», «Inicio armado al estilo apple.com» y «Toda la web con estilo Apple»).
 
-Fuera de este sistema: la página pública (`.lp`), el ingreso y registro (`.ct`), la galería del invitado (`/e/…`) y el cartel A5. Cada uno conserva su estilo.
+Fuera de este sistema: la galería del invitado (`/e/…`, con estilo por evento) y el cartel A5.
+
+En la portada pública el fondo es blanco y las bandas de funciones y planes van sobre `#f5f5f7`; el cierre es un bloque negro. En el Inicio del panel, saludo centrado de hasta 64px, cifras de 56px sin cajas, eventos de a dos y «Nuevo evento» en un diálogo.
 
 ## Color
 
