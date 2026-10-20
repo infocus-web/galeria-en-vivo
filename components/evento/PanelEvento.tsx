@@ -146,15 +146,18 @@ export default async function PanelEvento({ ev, admin }: { ev: EventRow; admin: 
             </div>
           </section>
 
+          {/* El script de consola de la notebook (solo admin) queda escondido: la subida desde una carpeta
+              se hace con «Subida automática», que no necesita instalar nada */}
           {admin && (
-          <section className="pn-card" style={{ display: 'grid', gap: 10 }}>
-            <h2 style={{ margin: 0 }}>Subida automática (notebook)</h2>
-            <p style={{ fontSize: 13, color: 'var(--muted)' }}>
-              En la carpeta <code>uploader</code>, cambiá la ruta por la carpeta donde caen las fotos:
+          <details className="pn-card pn-avanzado">
+            <summary>Avanzado: script de la notebook</summary>
+            <p>
+              Solo si usás el programa de consola de la carpeta <code>uploader</code>. Para subir desde una carpeta sin
+              instalar nada, usá <b>Subida automática</b>, más abajo.
             </p>
             <div className="code">{cmd}</div>
             <CopyButton text={cmd} label="Copiar comando" />
-          </section>
+          </details>
           )}
         </aside>
 
