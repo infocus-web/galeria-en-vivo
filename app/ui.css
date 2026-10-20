@@ -1156,7 +1156,8 @@ html[data-modo="noche"] .app .app-filtros a.on { background: #f5f5f7; color: #1d
   .app .app-barra .on { color: var(--accent-txt); }
   .app .app-barra .on .app-barra-ico { background: transparent; color: var(--accent-txt); }
   .app .app-hoja { background: var(--card); border-radius: 14px 14px 0 0; }
-  .app .pn h1 { font-size: 32px; }
+  .app .pn h1 { font-size: 28px; letter-spacing: -0.022em; }
+  .app .ini-logo { width: 44px; height: 44px; border-radius: 11px; }
   .app .pn-card, .app .ini-pasos, .app .ini-nuevo, .app .ini-ayuda { padding: 20px; }
   .app .ini-num b { font-size: 24px; }
 }
@@ -1164,3 +1165,6 @@ html[data-modo="noche"] .app .app-filtros a.on { background: #f5f5f7; color: #1d
   .app .btn:active, .app .pn-ev:hover, .app .ini-ev:hover { transform: none; }
   .app .ini-ev:hover .ini-ev-foto img { transform: none; }
 }
+
+/* Los logos de los estudios suelen ser oscuros: van siempre sobre blanco, también de noche */
+html[data-modo="noche"] .app :is(.ini-logo, .app-yo-logo) { background: #ffffff; }
