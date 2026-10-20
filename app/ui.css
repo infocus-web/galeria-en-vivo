@@ -928,247 +928,6 @@ body:has(> .app) > .modo-btn { display: none !important; }
 .cm-monto b { font-weight: 600; font-variant-numeric: tabular-nums; }
 .cm-monto small { font-size: 12px; color: var(--muted); font-variant-numeric: tabular-nums; }
 
-/* ═════════════════════════════════════════════════════════════════════════
-   Panel con estilo Apple (marco .app: panel del fotógrafo y Plataforma)
-   Gris claro #f5f5f7 de fondo, tarjetas blancas sin borde, tipografía de sistema
-   grande y ajustada, un solo acento azul para acciones. Noche: negro y #1c1c1e.
-   Va al final para ganarle a las capas de arriba; la página pública (.lp),
-   el ingreso (.ct) y la galería del invitado no cambian.
-   ═════════════════════════════════════════════════════════════════════════ */
-.app, .app .pn {
-  --bg: #f5f5f7;
-  --bg-2: #f5f5f7;
-  --bg-3: #e8e8ed;
-  --card: #ffffff;
-  --fg: #1d1d1f;
-  --fg-2: #424245;
-  --muted: #6e6e73;
-  --line: rgba(0, 0, 0, 0.08);
-  --line-2: #d2d2d7;
-  --accent: #0071e3;
-  --accent-hover: #0077ed;
-  --accent-ink: #ffffff;
-  --accent-txt: #0066cc;
-  --accent-borde: #0071e3;
-  --accent-soft: rgba(0, 113, 227, 0.1);
-  --ok: #1d7f37;
-  --warn: #a64a00;
-  --bad: #d70015;
-  --live: #ff3b30;
-  --boton: #0071e3;
-  --boton-hover: #0077ed;
-  --boton-ink: #ffffff;
-  --gris-btn: #e8e8ed;
-  --gris-btn-hover: #dcdce1;
-  --sans: -apple-system, BlinkMacSystemFont, "SF Pro Text", "SF Pro Display", "Helvetica Neue", "Segoe UI Variable Text", "Segoe UI", system-ui, sans-serif;
-  --serif: var(--sans);
-  --marca: var(--sans);
-  --mono: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
-  --r-card: 18px;
-  --sombra: 0 1px 1px rgba(0, 0, 0, 0.02), 0 2px 8px -2px rgba(0, 0, 0, 0.04);
-  --sombra-alta: 0 4px 10px -4px rgba(0, 0, 0, 0.06), 0 22px 44px -18px rgba(0, 0, 0, 0.18);
-  color-scheme: light;
-  font-family: var(--sans);
-  -webkit-font-smoothing: antialiased;
-  -moz-osx-font-smoothing: grayscale;
-}
-html[data-modo="noche"] :is(.app, .app .pn) {
-  --bg: #000000;
-  --bg-2: #000000;
-  --bg-3: #2c2c2e;
-  --card: #1c1c1e;
-  --fg: #f5f5f7;
-  --fg-2: #d2d2d7;
-  --muted: #98989d;
-  --line: rgba(255, 255, 255, 0.1);
-  --line-2: rgba(255, 255, 255, 0.18);
-  --accent: #0071e3;
-  --accent-hover: #0a7cf0;
-  --accent-ink: #ffffff;
-  --accent-txt: #2997ff;
-  --accent-borde: #2997ff;
-  --accent-soft: rgba(41, 151, 255, 0.16);
-  --ok: #30d158;
-  --warn: #ff9f0a;
-  --bad: #ff453a;
-  --live: #ff453a;
-  --boton: #0071e3;
-  --boton-hover: #0a7cf0;
-  --boton-ink: #ffffff;
-  --gris-btn: #2c2c2e;
-  --gris-btn-hover: #3a3a3c;
-  --sombra: 0 0 0 1px rgba(255, 255, 255, 0.04);
-  --sombra-alta: 0 0 0 1px rgba(255, 255, 255, 0.06), 0 24px 48px -20px rgba(0, 0, 0, 0.9);
-  color-scheme: dark;
-}
-body:has(> .app) { background: #f5f5f7; }
-html[data-modo="noche"] body:has(> .app) { background: #000; }
-.app { background: var(--bg); }
-.app ::selection { background: rgba(0, 113, 227, 0.22); color: var(--fg); }
-.app .pn { background: transparent; color: var(--fg); }
-.app :focus-visible { outline: 2px solid var(--accent-borde); outline-offset: 2px; }
-
-/* Tipografía: titulares grandes y ajustados, texto de lectura cómodo */
-.app .pn { font-size: 15px; line-height: 1.47; }
-.app .pn h1 { font-size: clamp(30px, 4.2vw, 44px); font-weight: 600; letter-spacing: -0.025em; line-height: 1.08; text-wrap: balance; }
-.app .pn h2 { font-size: 21px; font-weight: 600; letter-spacing: -0.015em; line-height: 1.2; color: var(--fg); margin-bottom: 14px; text-transform: none; }
-.app .pn h3 { letter-spacing: -0.012em; }
-.app .app-bajada { margin-top: 8px; font-size: 17px; line-height: 1.45; color: var(--muted); max-width: 60ch; }
-.app .pn-top { margin-bottom: 34px; }
-
-/* Botones: píldora azul y secundario gris */
-.app .btn {
-  min-height: 40px; padding: 10px 20px; border-radius: 980px; border: 0;
-  font-family: var(--sans); font-size: 15px; font-weight: 500; letter-spacing: -0.01em;
-  background: var(--boton); color: var(--boton-ink);
-  transition: transform .15s var(--ease), background-color .2s, color .2s;
-}
-.app .btn.ghost { background: var(--gris-btn); color: var(--fg); border: 0; }
-.app .btn.danger { background: transparent; color: var(--bad); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--bad) 45%, transparent); }
-.app .btn:disabled { opacity: .45; }
-@media (hover: hover) and (pointer: fine) {
-  .app .btn:hover { background: var(--boton-hover); }
-  .app .btn.ghost:hover { background: var(--gris-btn-hover); }
-  .app .btn.danger:hover { background: color-mix(in srgb, var(--bad) 8%, transparent); }
-}
-.app .btn:active { transform: scale(.97); }
-
-/* Tarjetas: blancas, sin borde, esquinas suaves */
-.app .pn-card, .app .ini-pasos, .app .ini-nuevo, .app .ini-ayuda, .app .ay-contacto {
-  background: var(--card); border: 0; border-radius: var(--r-card); box-shadow: var(--sombra); padding: 26px;
-}
-.app .pn-ev { gap: 6px; }
-@media (hover: hover) and (pointer: fine) { .app .pn-ev:hover { transform: translateY(-2px); box-shadow: var(--sombra-alta); border-color: transparent; } }
-.app .pn-ev b { font-size: 19px; font-weight: 600; letter-spacing: -0.018em; }
-.app .pn-aviso { border: 0; border-radius: var(--r-card); background: color-mix(in srgb, var(--warn) 9%, var(--card)); }
-.app .pn-aviso.malo { background: color-mix(in srgb, var(--bad) 8%, var(--card)); }
-.app .pn-aviso h3 { font-size: 19px; font-weight: 600; }
-
-/* Etiquetas: gris lleno, sin bordes ni mono */
-.app .pn-tag {
-  font-family: var(--sans); font-size: 12px; font-weight: 500; letter-spacing: 0; padding: 3px 10px;
-  border: 0; border-radius: 980px; background: var(--bg-3); color: var(--fg-2);
-}
-.app .pn-tag.on { color: var(--ok); background: color-mix(in srgb, var(--ok) 12%, transparent); }
-.app .pn-tag.print, .app .pn-tag.alb-por_vencer { color: var(--warn); background: color-mix(in srgb, var(--warn) 12%, transparent); }
-.app .pn-tag.alb-vencido, .app .pn-tag.alb-archivado { color: var(--bad); background: color-mix(in srgb, var(--bad) 10%, transparent); }
-.app .pn-autor { color: var(--accent-txt); font-weight: 500; }
-.app .pn-badge, .app .app-badge { background: var(--live); color: #fff; font-family: var(--sans); }
-.app .pn .link, .app .pn .alb-pagos, .app .pn .up-total b, .app .pn .up-row, .app .pn .pn-ph span { font-family: var(--sans); }
-.app .pn .link { font-size: 13px; color: var(--accent-txt); }
-.app .pn .code { border-radius: 12px; background: var(--bg-2); border: 0; }
-
-/* Formularios: campos limpios, foco azul */
-.app .f label { color: var(--muted); font-size: 13px; font-weight: 500; }
-.app .f :is(input[type=text], input[type=password], input[type=email], input[type=tel], input[type=number], input[type=date], select, input[type=file]) {
-  min-height: 44px; padding: 11px 14px; border-radius: 12px; font-family: var(--sans); font-size: 16px;
-  background: var(--card); color: var(--fg); border: 1px solid var(--line-2);
-}
-html[data-modo="noche"] .app .f :is(input, select) { background: #2c2c2e; border-color: transparent; }
-.app .f :is(input, select):focus { outline: none; border-color: var(--accent-borde); box-shadow: 0 0 0 4px var(--accent-soft); }
-.app .f .chk input, .app input[type=checkbox], .app input[type=radio] { accent-color: var(--accent); }
-.app .f input:-webkit-autofill { box-shadow: 0 0 0 1000px var(--card) inset; -webkit-text-fill-color: var(--fg); }
-.app .err { color: var(--bad); }
-.app .es-ok { color: var(--ok); }
-
-/* Menú lateral: gris como la página, la marca en semibold con el punto rojo */
-.app .app-lado { background: var(--bg); border-right: 1px solid var(--line); padding: 24px 12px 16px; }
-.app .app-marca {
-  font-family: var(--sans); font-size: 17px; font-weight: 600; letter-spacing: -0.02em; text-transform: none;
-  padding: 2px 12px 22px; gap: 9px;
-}
-.app .app-punto { width: 8px; height: 8px; background: var(--live); box-shadow: 0 0 0 3px color-mix(in srgb, var(--live) 20%, transparent); }
-.app .app-grupo + .app-grupo { border-top: 0; padding-top: 14px; }
-.app .app-grupo-tit { font-size: 12px; font-weight: 600; letter-spacing: 0; color: var(--muted); padding: 4px 12px 6px; }
-.app .app-item { padding: 8px 12px; border-radius: 10px; font-size: 14.5px; font-weight: 400; color: var(--fg); letter-spacing: -0.01em; }
-.app .app-item svg { color: var(--accent-txt); opacity: 1; }
-@media (hover: hover) and (pointer: fine) { .app .app-item:hover { background: color-mix(in srgb, var(--fg) 5%, transparent); color: var(--fg); } }
-.app .app-item.on { background: color-mix(in srgb, var(--fg) 8%, transparent); color: var(--fg); font-weight: 600; }
-.app .app-item.on svg { color: var(--accent-txt); }
-.app .app-pie { border-top: 1px solid var(--line); }
-.app .app-yo-logo { background: var(--card); border-radius: 9px; box-shadow: var(--sombra); }
-@media (hover: hover) and (pointer: fine) { .app .app-yo:hover { background: color-mix(in srgb, var(--fg) 5%, transparent); } }
-.app .app-salir, .app .app-modo { color: var(--fg-2); }
-
-/* Filtros como control segmentado */
-.app .app-filtros { gap: 6px; }
-.app .app-filtros a { border: 0; background: var(--gris-btn); color: var(--fg); font-size: 13.5px; padding: 7px 15px; }
-@media (hover: hover) and (pointer: fine) { .app .app-filtros a:hover { background: var(--gris-btn-hover); } }
-.app .app-filtros a.on { background: var(--fg); color: var(--bg); }
-html[data-modo="noche"] .app .app-filtros a.on { background: #f5f5f7; color: #1d1d1f; }
-
-/* Inicio: identidad, números grandes, pasos y tarjetas de eventos */
-.app .ini-logo { background: var(--card); border: 0; box-shadow: var(--sombra); border-radius: 14px; }
-.app .ini-sub { font-size: 17px; }
-.app .ini-vista { background: var(--accent-soft); color: var(--fg); border-radius: 14px; }
-.app .ini-vista a { color: var(--accent-txt); }
-.app .ini-num { gap: 10px 0; margin-bottom: 36px; font-size: 15px; }
-.app .ini-num > span { border-right-color: var(--line); padding-right: 24px; margin-right: 24px; }
-.app .ini-num b { font-size: 30px; font-weight: 600; letter-spacing: -0.025em; }
-.app .ini-barra { background: var(--bg-3); }
-.app .ini-barra span { background: var(--accent); }
-.app .ini-paso-in { border: 0; background: var(--bg-2); border-radius: 14px; }
-@media (hover: hover) and (pointer: fine) { .app a.ini-paso-in:hover { background: var(--bg-3); } }
-.app .ini-paso-marca { border-color: var(--line-2); }
-.app .ini-paso.hecho .ini-paso-marca { background: var(--ok); border-color: var(--ok); color: #fff; }
-.app .ini-paso.sigue .ini-paso-in { background: var(--accent); color: #fff; }
-.app .ini-paso.sigue .ini-paso-marca { border-color: rgba(255, 255, 255, .7); color: #fff; }
-.app .ini-paso.sigue .ini-paso-txt b, .app .ini-paso.sigue .ini-paso-txt small { color: #fff; }
-.app .ini-cuenta { background: var(--bg-3); }
-.app .ini-ev { border-radius: var(--r-card); box-shadow: var(--sombra); }
-.app .ini-ev h3 { font-size: 18px; letter-spacing: -0.018em; }
-.app .ini-ev-chip, .app .ini-ev-modo { background: rgba(0, 0, 0, .5); color: #fff; font-weight: 500; }
-.app .ini-ev-chip i { background: #30d158; box-shadow: 0 0 0 3px rgba(48, 209, 88, .28); }
-.app .ini-mini { border: 0; background: var(--gris-btn); color: var(--fg); font-weight: 500; }
-@media (hover: hover) and (pointer: fine) { .app .ini-mini:hover { background: var(--gris-btn-hover); } }
-.app .ini-mini.ok { background: var(--accent); color: #fff; }
-.app .ini-vacio { border: 0; background: var(--card); border-radius: var(--r-card); box-shadow: var(--sombra); }
-.app .ini-vacio h3 { font-size: 24px; font-weight: 600; }
-.app .ini-vacio-fotos span { border-color: var(--card); }
-.app .ini-vacio-fotos span:nth-child(2) { background: var(--accent); }
-.app .ini-ico { background: var(--bg-2); color: var(--accent-txt); }
-.app .ini-ayuda-links a, .app .ay-item p a, .app .pn-aviso a, .app .cm-nota a { color: var(--accent-txt); text-decoration: none; }
-@media (hover: hover) and (pointer: fine) { .app :is(.ini-ayuda-links, .ay-item p, .pn-aviso, .cm-nota) a:hover { text-decoration: underline; } }
-
-/* Listas (ventas, pedidos, comisiones, ayuda): filas con hairline, cifras alineadas */
-.app .vt-lista-g li, .app .cm-lista li, .app .cm-ventas li, .app .ay-item { border-color: var(--line); }
-.app .vt-lg-monto b, .app .cm-monto b { font-size: 17px; font-weight: 600; letter-spacing: -0.01em; }
-.app .ay-indice a { color: var(--fg-2); }
-.app .ay-item summary { font-size: 17px; font-weight: 500; letter-spacing: -0.012em; }
-.app .ay-item summary::after { border-color: var(--accent-txt); }
-.app .cm-tag { background: var(--accent-soft); color: var(--accent-txt); }
-.app .cm-pct input { border-radius: 10px; border-color: var(--line-2); background: var(--card); }
-.app .vs-cifras div { background: var(--bg-2); border-radius: 14px; }
-.app .vs-cifras b { font-size: 26px; letter-spacing: -0.02em; }
-.app .vs-cifras .vs-neto { background: var(--accent); }
-.app .vs-cifras .vs-neto span, .app .vs-cifras .vs-neto b { color: #fff; }
-.app .vt-modo { border: 0; background: var(--bg-2); border-radius: 14px; box-shadow: inset 0 0 0 1px var(--line); }
-.app .vt-modo.on { background: var(--card); box-shadow: inset 0 0 0 2px var(--accent); }
-.app .vt-modo.on:has(input[value=venta]) { background: var(--card); box-shadow: inset 0 0 0 2px var(--accent); }
-
-/* Celular: barra de pestañas translúcida estilo iOS */
-@media (max-width: 860px) {
-  .app .app-barra {
-    background: color-mix(in srgb, var(--card) 80%, transparent); border-top: 1px solid var(--line);
-    backdrop-filter: saturate(180%) blur(20px); -webkit-backdrop-filter: saturate(180%) blur(20px);
-  }
-  .app .app-barra a, .app .app-barra button { font-size: 10.5px; font-weight: 500; color: var(--muted); }
-  .app .app-barra .on { color: var(--accent-txt); }
-  .app .app-barra .on .app-barra-ico { background: transparent; color: var(--accent-txt); }
-  .app .app-hoja { background: var(--card); border-radius: 14px 14px 0 0; }
-  .app .pn h1 { font-size: 28px; letter-spacing: -0.022em; }
-  .app .ini-logo { width: 44px; height: 44px; border-radius: 11px; }
-  .app .pn-card, .app .ini-pasos, .app .ini-nuevo, .app .ini-ayuda { padding: 20px; }
-  .app .ini-num b { font-size: 24px; }
-}
-@media (prefers-reduced-motion: reduce) {
-  .app .btn:active, .app .pn-ev:hover, .app .ini-ev:hover { transform: none; }
-  .app .ini-ev:hover .ini-ev-foto img { transform: none; }
-}
-
-/* Los logos de los estudios suelen ser oscuros: van siempre sobre blanco, también de noche */
-html[data-modo="noche"] .app :is(.ini-logo, .app-yo-logo) { background: #ffffff; }
-
 /* ═════════ Inicio armado al estilo apple.com (.ap) ═════════
    Saludo grande y centrado, cifras grandes sin cajas, eventos de a dos con la foto
    como protagonista, «Cómo funciona» en tres columnas al pie, Nuevo evento en un diálogo. */
@@ -1184,7 +943,7 @@ html[data-modo="noche"] .app :is(.ini-logo, .app-yo-logo) { background: #ffffff;
 .app .ap-logo img { width: 100%; height: 100%; object-fit: contain; padding: 8px; }
 .app .ap .ap-hero h1 {
   font-size: clamp(36px, 6vw, 64px); font-weight: 600; letter-spacing: -0.035em; line-height: 1.05;
-  max-width: 16ch; text-wrap: balance;
+  max-width: 22ch; text-wrap: balance;
 }
 .app .ap .ap-hero h1 span { color: var(--muted); }
 .app .ap-hero-sub { font-size: clamp(19px, 2vw, 24px); line-height: 1.3; letter-spacing: -0.012em; color: var(--muted); max-width: 32ch; }
@@ -1278,4 +1037,377 @@ html[data-modo="noche"] .app :is(.ini-logo, .app-yo-logo) { background: #ffffff;
 @media (prefers-reduced-motion: reduce) {
   .app .ap-dialogo, .app .ap-dialogo::backdrop { transition: none; }
   .app .ap-link span { transition: none; }
+}
+
+/* El foco del menú queda dentro del ítem, no lo desborda */
+.app .app-item:focus-visible { outline-offset: -2px; }
+
+/* ═════════════════════════════════════════════════════════════════════════
+   Estilo de la web de AI Studio (fotos-en-vivo-_-fotografía-profesional):
+   negro zinc #09090b, ámbar #fbbf24 como único acento, titulares en Playfair Display,
+   texto en Plus Jakarta Sans, cifras y etiquetas técnicas en JetBrains Mono,
+   botones de 8 px en mayúsculas espaciadas y tarjetas neutral-900 con borde neutral-800.
+   Noche es el modo por defecto; Día es la variante clara (zinc-50 y blanco).
+   Aplica a la portada (.lp), el ingreso (.ct), el login del admin (.login) y la plataforma (.app, .pn).
+   La galería del invitado (/e) conserva su estilo por evento.
+   ═════════════════════════════════════════════════════════════════════════ */
+:is(.lp, .ct, .pn, .login, .app),
+.app .pn {
+  --bg: #fafafa;
+  --bg-2: #f4f4f5;
+  --bg-3: #e4e4e7;
+  --card: #ffffff;
+  --fg: #18181b;
+  --fg-2: #3f3f46;
+  --muted: #71717a;
+  --line: #e4e4e7;
+  --line-2: #d4d4d8;
+  --accent: #fbbf24;
+  --accent-hover: #fcd34d;
+  --accent-ink: #000000;
+  --accent-txt: #b45309;
+  --accent-borde: #f59e0b;
+  --accent-soft: rgba(245, 158, 11, 0.12);
+  --oro: #b45309;
+  --oro-claro: #f59e0b;
+  --ok: #15803d;
+  --warn: #b45309;
+  --bad: #dc2626;
+  --live: #ef4444;
+  --oscuro: #09090b;
+  --boton: #fbbf24;
+  --boton-hover: #fcd34d;
+  --boton-ink: #000000;
+  --gris-btn: #f4f4f5;
+  --gris-btn-hover: #e4e4e7;
+  --serif: "Playfair Display", Georgia, serif;
+  --sans: "Plus Jakarta Sans", system-ui, -apple-system, "Segoe UI", sans-serif;
+  --marca: var(--serif);
+  --mono: "JetBrains Mono", ui-monospace, Consolas, monospace;
+  --r-card: 16px;
+  --sombra: none;
+  --sombra-alta: 0 25px 50px -12px rgba(0, 0, 0, 0.25);
+  --glow: 0 10px 25px -6px rgba(251, 191, 36, 0.25);
+  color-scheme: light;
+  font-family: var(--sans);
+  -webkit-font-smoothing: antialiased;
+}
+html[data-modo="noche"] :is(.lp, .ct, .pn, .login, .app),
+html[data-modo="noche"] .app .pn {
+  --bg: #09090b;
+  --bg-2: #09090b;
+  --bg-3: #171717;
+  --card: #0f0f11;
+  --fg: #f4f4f5;
+  --fg-2: #d4d4d4;
+  --muted: #a3a3a3;
+  --line: rgba(38, 38, 38, 0.8);
+  --line-2: #404040;
+  --accent: #fbbf24;
+  --accent-hover: #fcd34d;
+  --accent-ink: #000000;
+  --accent-txt: #fbbf24;
+  --accent-borde: #fbbf24;
+  --accent-soft: rgba(251, 191, 36, 0.1);
+  --oro: #fbbf24;
+  --oro-claro: #fcd34d;
+  --ok: #4ade80;
+  --warn: #fbbf24;
+  --bad: #f87171;
+  --live: #ef4444;
+  --oscuro: #000000;
+  --boton: #fbbf24;
+  --boton-hover: #fcd34d;
+  --boton-ink: #000000;
+  --gris-btn: rgba(23, 23, 23, 0.8);
+  --gris-btn-hover: #262626;
+  --sombra: none;
+  --sombra-alta: 0 25px 50px -12px rgba(0, 0, 0, 0.6);
+  --glow: 0 10px 25px -6px rgba(251, 191, 36, 0.2);
+  color-scheme: dark;
+}
+body:has(> :is(.lp, .ct, .pn, .login, .app)) { background: #fafafa; }
+html[data-modo="noche"] body:has(> :is(.lp, .ct, .pn, .login, .app)) { background: #09090b; }
+.app, .lp, .ct, .login { background: var(--bg); color: var(--fg); }
+:is(.lp, .ct, .pn, .login, .app) ::selection { background: #fbbf24; color: #000; }
+html[data-modo="noche"] :is(.lp, .ct, .pn, .login, .app) { scrollbar-color: #27272a #09090b; }
+.app :focus-visible, .lp :focus-visible, .ct :focus-visible { outline: 2px solid var(--accent-borde); outline-offset: 2px; }
+
+/* Titulares en Playfair Display */
+:is(.lp, .ct, .login, .app) :is(h1, h2, h3),
+.app .pn :is(h1, h2, h3),
+.ct-card h1, .login h1 {
+  font-family: var(--serif) !important; font-weight: 500; letter-spacing: -0.015em; color: var(--fg);
+}
+.app .pn h1 { font-size: clamp(32px, 4.2vw, 48px); line-height: 1.12; text-wrap: balance; }
+.app .pn h2 { font-size: 24px; line-height: 1.2; margin-bottom: 16px; text-transform: none; }
+.app .pn h3 { font-size: 20px; }
+.app .app-bajada, .lp-sec-bajada, .ct-bajada { font-weight: 300; color: var(--fg-2); }
+.app .app-bajada { font-size: 17px; line-height: 1.6; margin-top: 10px; max-width: 62ch; }
+.app .pn { padding-top: 48px; padding-bottom: 88px; }
+.app .pn-top { margin-bottom: 40px; align-items: flex-end; }
+
+/* Botones: 8 px, mayúsculas espaciadas, ámbar con brillo */
+:is(.lp, .ct, .login, .app) .btn {
+  min-height: 44px; padding: 12px 22px; border-radius: 8px; border: 1px solid transparent;
+  font-family: var(--sans); font-size: 12px; font-weight: 600; letter-spacing: 0.08em; text-transform: uppercase;
+  background: var(--boton); color: var(--boton-ink); box-shadow: var(--glow);
+  transition: transform .15s cubic-bezier(0.23, 1, 0.32, 1), background-color .2s, border-color .2s, color .2s;
+}
+:is(.lp, .ct, .login, .app) .btn.ghost { background: var(--gris-btn); color: var(--fg-2); border-color: var(--line); box-shadow: none; }
+:is(.lp, .ct, .login, .app) .btn.danger { background: transparent; color: var(--bad); border-color: color-mix(in srgb, var(--bad) 40%, transparent); box-shadow: none; }
+:is(.lp, .ct, .login, .app) .btn:active { transform: scale(.95); }
+:is(.lp, .ct, .login, .app) .btn:disabled { opacity: .5; }
+@media (hover: hover) and (pointer: fine) {
+  :is(.lp, .ct, .login, .app) .btn:hover { background: var(--boton-hover); }
+  :is(.lp, .ct, .login, .app) .btn.ghost:hover { background: var(--gris-btn-hover); color: var(--fg); border-color: var(--line-2); }
+  :is(.lp, .ct, .login, .app) .btn.danger:hover { background: color-mix(in srgb, var(--bad) 10%, transparent); }
+}
+
+/* Tarjetas: neutral-900 con borde neutral-800, 16 px */
+.app :is(.pn-card, .ini-pasos, .ini-nuevo, .ini-ayuda, .ay-contacto, .ini-vacio, .ap-funciona),
+.lp :is(.lp-cel, .lp-pasos li, .lp-plan),
+.ct-card, .login .pn-card {
+  background: var(--card); border: 1px solid var(--line); border-radius: var(--r-card); box-shadow: none;
+}
+html[data-modo="noche"] .app :is(.pn-card, .ini-pasos, .ini-nuevo, .ini-ayuda, .ay-contacto, .ini-vacio, .ap-funciona),
+html[data-modo="noche"] .lp :is(.lp-cel, .lp-pasos li, .lp-plan),
+html[data-modo="noche"] :is(.ct-card, .login .pn-card) {
+  background: rgba(23, 23, 23, 0.3); border-color: rgba(38, 38, 38, 0.6);
+}
+.app .pn-card { padding: 28px; }
+.app .pn-ev b { font-family: var(--serif); font-weight: 500; font-size: 22px; }
+@media (hover: hover) and (pointer: fine) { .app .pn-ev:hover { border-color: var(--line-2); transform: none; box-shadow: none; } }
+.app .pn-aviso { border-radius: var(--r-card); border: 1px solid color-mix(in srgb, var(--warn) 40%, transparent); background: color-mix(in srgb, var(--warn) 8%, var(--card)); }
+
+/* Etiquetas técnicas en mono, mayúsculas */
+.app .pn-tag, .ini-ev-chip, .ini-ev-modo {
+  font-family: var(--mono); font-size: 10.5px; font-weight: 500; letter-spacing: 0.06em; text-transform: uppercase;
+  border-radius: 6px; padding: 3px 8px;
+}
+.app .pn-tag { border: 1px solid var(--line); background: transparent; color: var(--fg-2); }
+.app .pn-tag.on { color: var(--ok); border-color: color-mix(in srgb, var(--ok) 40%, transparent); background: color-mix(in srgb, var(--ok) 8%, transparent); }
+.app .pn-tag.print, .app .pn-tag.alb-por_vencer { color: var(--warn); border-color: color-mix(in srgb, var(--warn) 40%, transparent); background: var(--accent-soft); }
+.app .pn-tag.alb-vencido, .app .pn-tag.alb-archivado { color: var(--bad); border-color: color-mix(in srgb, var(--bad) 40%, transparent); background: transparent; }
+.app .ini-ev-chip, .app .ini-ev-modo { background: rgba(0, 0, 0, 0.7); color: #fff; border: 1px solid rgba(255, 255, 255, 0.1); backdrop-filter: blur(12px); }
+.app .ini-ev-chip i { background: #ef4444; box-shadow: none; animation: av-pulso 2s cubic-bezier(0.4, 0, 0.6, 1) infinite; }
+@keyframes av-pulso { 50% { opacity: .5; } }
+.app .pn-badge, .app .app-badge { background: var(--accent); color: #000; font-family: var(--mono); }
+.app .pn-autor { color: var(--accent-txt); font-weight: 600; }
+.app .pn .link, .app .pn .code { font-family: var(--mono); }
+.app .pn .code { background: var(--bg-3); border: 1px solid var(--line); border-radius: 8px; }
+.app .pn .link { color: var(--accent-txt); }
+
+/* Campos: neutral-900, borde neutral-800, foco ámbar */
+:is(.app, .ct, .login, .lp) .f label { font-size: 11px; font-weight: 600; letter-spacing: 0.06em; text-transform: uppercase; color: var(--fg-2); }
+:is(.app, .ct, .login) .f :is(input[type=text], input[type=password], input[type=email], input[type=tel], input[type=number], input[type=date], select, input[type=file], textarea) {
+  min-height: 44px; padding: 10px 14px; border-radius: 8px; font-family: var(--sans); font-size: 15px;
+  background: var(--bg-2); color: var(--fg); border: 1px solid var(--line); box-shadow: none;
+}
+html[data-modo="noche"] :is(.app, .ct, .login) .f :is(input, select, textarea) { background: #171717; border-color: #262626; }
+:is(.app, .ct, .login) .f :is(input, select, textarea):focus { outline: none; border-color: var(--accent-borde); box-shadow: none; }
+:is(.app, .ct, .login) .f input::placeholder { color: var(--muted); }
+:is(.app, .ct, .login) .f input:-webkit-autofill { box-shadow: 0 0 0 1000px var(--bg-2) inset; -webkit-text-fill-color: var(--fg); }
+.app input[type=checkbox], .app input[type=radio], .ct input[type=checkbox] { accent-color: #fbbf24; }
+.app .err, .ct .err { color: var(--bad); }
+.app .es-ok { color: var(--ok); }
+
+/* Marca: wordmark en Playfair, mayúsculas espaciadas, con el punto rojo «en vivo» */
+.lp-marca, .ct-marca, .app .app-marca {
+  font-family: var(--serif) !important; font-weight: 600; font-size: 19px; letter-spacing: 0.08em; text-transform: uppercase; color: var(--fg);
+}
+.lp-marca::before, .ct-marca::before { width: 8px; height: 8px; background: var(--live); box-shadow: 0 0 0 3px rgba(239, 68, 68, 0.2); animation: av-pulso 2s cubic-bezier(0.4, 0, 0.6, 1) infinite; }
+.app .app-punto { background: var(--live); box-shadow: 0 0 0 3px rgba(239, 68, 68, 0.2); animation: av-pulso 2s cubic-bezier(0.4, 0, 0.6, 1) infinite; }
+
+/* Menú lateral */
+.app .app-lado { background: var(--bg); border-right: 1px solid var(--line); padding: 24px 12px 16px; }
+.app .app-marca { padding: 2px 12px 24px; gap: 10px; font-size: 16px; }
+.app .app-grupo + .app-grupo { border-top: 1px solid var(--line); padding-top: 14px; }
+.app .app-grupo-tit { font-size: 10.5px; font-weight: 600; letter-spacing: 0.12em; text-transform: uppercase; color: var(--muted); }
+.app .app-item { padding: 9px 12px; border-radius: 8px; font-size: 14px; font-weight: 500; color: var(--fg-2); border: 1px solid transparent; }
+.app .app-item svg { color: var(--muted); opacity: 1; }
+@media (hover: hover) and (pointer: fine) { .app .app-item:hover { background: var(--gris-btn); color: var(--fg); } }
+.app .app-item.on { background: var(--gris-btn); border-color: var(--line); color: var(--fg); font-weight: 600; }
+.app .app-item.on svg { color: var(--accent-txt); }
+.app .app-item:focus-visible { outline-offset: -2px; }
+.app .app-pie { border-top: 1px solid var(--line); }
+.app .app-yo-logo { background: #fff; border-radius: 8px; border: 1px solid var(--line); }
+.app .app-salir, .app .app-modo { color: var(--muted); }
+
+/* Filtros */
+/* Filtros como en la galería de AI Studio: barra con pestañas, la activa en gris elevado */
+.app .app-filtros {
+  display: flex; flex-wrap: nowrap; gap: 6px; padding: 6px; width: fit-content; max-width: 100%;
+  overflow-x: auto; scrollbar-width: none; border-radius: 16px; border: 1px solid var(--line); background: var(--bg-2);
+}
+html[data-modo="noche"] .app .app-filtros { background: #0a0a0a; border-color: rgba(38, 38, 38, 0.8); }
+.app .app-filtros a {
+  flex: none; padding: 9px 16px; border-radius: 12px; border: 1px solid transparent; background: transparent;
+  color: var(--muted); font-size: 12.5px; font-weight: 500; white-space: nowrap;
+}
+@media (hover: hover) and (pointer: fine) { .app .app-filtros a:hover { color: var(--fg); background: var(--gris-btn); } }
+.app .app-filtros a.on { background: var(--card); border-color: var(--line-2); color: var(--fg); font-weight: 600; box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.1); }
+html[data-modo="noche"] .app .app-filtros a.on { background: #262626; border-color: rgba(64, 64, 64, 0.8); }
+
+/* Inicio del panel (.ap) en este estilo */
+.app .ap-logo { background: #fff; border: 1px solid var(--line); box-shadow: none; border-radius: 12px; }
+.app .ini-logo { background: #fff; border: 1px solid var(--line); }
+.app .ap .ap-hero h1 { font-family: var(--serif); font-weight: 500; font-size: clamp(36px, 5.4vw, 60px); letter-spacing: -0.02em; line-height: 1.12; max-width: 22ch; }
+.app .ap .ap-hero h1 span { color: var(--accent-txt); font-style: italic; }
+.app .ap-hero-sub { font-weight: 300; color: var(--fg-2); font-size: clamp(17px, 1.8vw, 19px); }
+.app .ap-btn-grande { min-height: 48px; padding: 14px 26px; font-size: 12px; }
+.app .ap-link { color: var(--accent-txt); font-size: 13px; font-weight: 600; letter-spacing: 0.06em; text-transform: uppercase; }
+.app .ap-cifras { gap: 16px; margin-bottom: 64px; display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); max-width: 880px; }
+.app .ap-cifras > div { padding: 18px; border-radius: 12px; border: 1px solid var(--line); background: var(--card); align-items: center; }
+html[data-modo="noche"] .app .ap-cifras > div { background: rgba(23, 23, 23, 0.3); }
+.app .ap-cifras dd { font-family: var(--serif); font-weight: 700; font-size: clamp(30px, 3.4vw, 38px); letter-spacing: -0.01em; }
+.app .ap-cifras > div:nth-child(2) dd { color: var(--accent-txt); }
+.app .ap-cifras dt { font-size: 11px; font-weight: 500; letter-spacing: 0.08em; text-transform: uppercase; color: var(--muted); }
+.app .ini-paso-in { background: var(--bg-2); border: 1px solid var(--line); border-radius: 12px; }
+html[data-modo="noche"] .app .ini-paso-in { background: #171717; }
+.app .ini-paso.hecho .ini-paso-marca { background: var(--ok); border-color: var(--ok); color: #000; }
+.app .ini-paso.sigue .ini-paso-in { background: var(--accent); border-color: var(--accent); color: #000; }
+.app .ini-paso.sigue .ini-paso-marca { border-color: #000; color: #000; }
+.app .ini-paso.sigue .ini-paso-txt b, .app .ini-paso.sigue .ini-paso-txt small { color: #000; }
+.app .ini-barra { background: var(--bg-3); }
+.app .ini-barra span { background: var(--accent); }
+.app .ap .ini-ev { border-radius: var(--r-card); border: 1px solid var(--line); background: var(--card); box-shadow: none; }
+html[data-modo="noche"] .app .ap .ini-ev, html[data-modo="noche"] .app .ini-ev { background: #0a0a0a; border-color: #262626; }
+@media (hover: hover) and (pointer: fine) {
+  .app .ini-ev:hover { transform: none; box-shadow: var(--sombra-alta); border-color: var(--line-2); }
+  .app .ini-ev:hover .ini-ev-foto img { transform: scale(1.05); }
+}
+.app .ini-ev-foto img { transition: transform .7s cubic-bezier(0.23, 1, 0.32, 1); }
+.app .ini-ev h3 { font-family: var(--serif); font-weight: 500; }
+.app .ini-mini { border-radius: 8px; border: 1px solid var(--line); background: var(--gris-btn); color: var(--fg-2); font-size: 11px; font-weight: 600; letter-spacing: 0.06em; text-transform: uppercase; }
+@media (hover: hover) and (pointer: fine) { .app .ini-mini:hover { background: var(--gris-btn-hover); color: var(--fg); } }
+.app .ini-mini.ok { background: var(--accent); border-color: var(--accent); color: #000; }
+.app .ap-funciona { border-radius: var(--r-card); padding: 64px 28px 56px; }
+.app .ap-funciona .ini-ico { border-radius: 12px; background: var(--bg-3); border: 1px solid var(--line); color: var(--accent-txt); }
+.app .ap-funciona li b { font-family: var(--serif); font-weight: 500; font-size: 21px; }
+.app .ap-funciona li span:last-child { font-weight: 300; color: var(--fg-2); }
+.app .ap-dialogo { border-radius: var(--r-card); border: 1px solid var(--line); background: var(--card); }
+html[data-modo="noche"] .app .ap-dialogo { background: #0a0a0a; border-color: #262626; }
+.app .ap-dialogo h2 { font-family: var(--serif); font-weight: 500; }
+.app .ap-cerrar { border-radius: 8px; border: 1px solid var(--line); background: var(--gris-btn); }
+
+/* Listas y piezas del panel */
+.app :is(.vt-lista-g li, .cm-lista li, .cm-ventas li, .ay-item) { border-color: var(--line); }
+.app :is(.vt-lg-monto b, .cm-monto b) { font-family: var(--mono); font-weight: 500; }
+.app .ini-num b, .app .vs-cifras b { font-family: var(--serif); font-weight: 700; }
+.app .vs-cifras div { background: var(--bg-3); border: 1px solid var(--line); border-radius: 12px; }
+.app .vs-cifras .vs-neto { background: var(--accent); border-color: var(--accent); }
+.app .vs-cifras .vs-neto span, .app .vs-cifras .vs-neto b { color: #000; }
+.app .vt-modo { border-radius: 12px; border: 1px solid var(--line); background: var(--bg-2); box-shadow: none; }
+html[data-modo="noche"] .app .vt-modo { background: rgba(23, 23, 23, 0.3); }
+.app .vt-modo.on, .app .vt-modo.on:has(input[value=venta]) { border: 2px solid var(--accent); background: var(--card); box-shadow: var(--glow); }
+.app .ay-item summary { font-family: var(--serif); font-weight: 500; font-size: 18px; }
+.app .ay-item summary::after { border-color: var(--accent-txt); }
+.app .cm-tag { background: var(--accent-soft); color: var(--accent-txt); font-family: var(--mono); }
+.app .ini-ayuda-links a, .app .ay-item p a, .app .pn-aviso a, .app .cm-nota a { color: var(--accent-txt); }
+
+/* Celular: barra inferior */
+@media (max-width: 860px) {
+  .app .app-barra { background: rgba(9, 9, 11, 0.9); border-top: 1px solid #262626; backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px); }
+  html:not([data-modo="noche"]) .app .app-barra { background: rgba(250, 250, 250, 0.92); border-top-color: #e4e4e7; }
+  .app .app-barra a, .app .app-barra button { font-size: 10px; font-weight: 600; letter-spacing: 0.04em; text-transform: uppercase; color: var(--muted); }
+  .app .app-barra .on { color: var(--accent-txt); }
+  .app .app-barra .on .app-barra-ico { background: var(--accent-soft); color: var(--accent-txt); }
+  .app .app-hoja { background: var(--card); border-top: 1px solid var(--line); }
+  .app .pn { padding-top: 28px; padding-bottom: 64px; }
+  .app .pn h1 { font-size: 30px; }
+  .app .pn-card { padding: 20px; }
+  .app .ap .ap-hero h1 { font-size: 34px; }
+  .app .ap-cifras { grid-template-columns: 1fr 1fr; }
+}
+
+/* ───────── Portada pública ───────── */
+.lp { background: var(--bg); }
+.lp-nav { background: transparent; border-bottom: 1px solid transparent; backdrop-filter: none; transition: background-color .3s, border-color .3s, padding .3s; }
+.lp-nav { background: color-mix(in srgb, var(--bg) 90%, transparent); backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px); border-bottom-color: var(--line); }
+.lp-nav > div { height: 68px; }
+.lp-link { font-size: 14px; font-weight: 500; letter-spacing: 0.02em; color: var(--fg-2); background: transparent; }
+@media (hover: hover) and (pointer: fine) { .lp-link:hover { color: var(--fg); background: transparent; } }
+.lp-nav .btn { min-height: 36px; padding: 8px 16px; font-size: 11px; }
+
+.lp-hero { position: relative; overflow: hidden; text-align: left; padding-top: 104px; border-bottom: 1px solid var(--line); }
+.lp-hero::before, .lp-hero::after { content: ""; position: absolute; border-radius: 50%; pointer-events: none; z-index: 0; }
+.lp-hero::before { top: 20%; left: 50%; width: 700px; height: 400px; translate: -50% 0; background: rgba(245, 158, 11, 0.06); filter: blur(140px); }
+.lp-hero::after { top: -128px; right: 40px; width: 450px; height: 350px; background: rgba(59, 130, 246, 0.05); filter: blur(120px); }
+.lp-hero > .lp-w { position: relative; z-index: 1; }
+.lp-hero h1 { font-family: var(--serif); font-weight: 500; font-size: clamp(40px, 6vw, 68px); line-height: 1.12; letter-spacing: -0.02em; max-width: 16ch; margin: 0 auto 24px; }
+.lp-hero h1 em { font-family: var(--serif); font-style: italic; font-weight: 500; color: var(--accent-txt); }
+.lp-hero-txt { text-align: center; }
+.lp-hero-txt > p { font-size: clamp(16px, 1.6vw, 18px); line-height: 1.7; font-weight: 300; color: var(--fg-2); max-width: 46ch; }
+.lp-ctas { gap: 16px; }
+.lp-ctas .btn { min-height: 48px; padding: 14px 24px; }
+.lp-garantias { gap: 10px 24px; font-size: 12px; color: var(--muted); padding-top: 18px; border-top: 1px solid var(--line); width: fit-content; margin: 28px auto 0; }
+.lp-garantias svg { color: var(--accent-txt); }
+.lp-escena { border-radius: var(--r-card); border: 1px solid var(--line); background: var(--bg-2); }
+html[data-modo="noche"] .lp-escena { background: #0a0a0a; border-color: rgba(38, 38, 38, 0.9); }
+.lp-escena::before { display: none; }
+.lp-flota { border-radius: 12px; border: 1px solid rgba(255, 255, 255, 0.1); background: rgba(10, 10, 10, 0.85); color: #fff; backdrop-filter: blur(12px); }
+.lp-flota b { color: #fff; }
+.lp-flota small { color: #a3a3a3; font-family: var(--mono); font-size: 11px; }
+.lp-flota-ico { border-radius: 8px; background: rgba(251, 191, 36, 0.12); color: #fbbf24; }
+.lp-flota.f2 .lp-flota-ico { background: rgba(74, 222, 128, 0.12); color: #4ade80; }
+.lp-escena-pie a { color: var(--accent-txt); }
+
+.lp-tira { padding: 112px 0 32px; }
+.lp-tira-fotos img { border-radius: 12px; border: 1px solid var(--line); }
+.lp-sec { padding: 112px 0; border-bottom: 1px solid var(--line); }
+.lp-sec + .lp-sec { border-top: 0; }
+.lp-sec h2, .lp-tira h2 { font-family: var(--serif); font-weight: 500; font-size: clamp(30px, 4.4vw, 48px); line-height: 1.15; letter-spacing: -0.015em; }
+.lp-sec-bajada { font-size: 17px; line-height: 1.7; }
+.lp-cel h3, .lp-pasos b { font-family: var(--serif); font-weight: 500; font-size: 22px; }
+.lp-cel p, .lp-pasos span { font-weight: 300; color: var(--fg-2); }
+.lp-cel { padding: 32px; }
+.lp-carpeta, .lp-pedido { font-family: var(--mono); font-size: 12px; }
+.lp-carpeta div, .lp-pedido div { border-radius: 8px; border: 1px solid var(--line); background: var(--bg-2); }
+html[data-modo="noche"] :is(.lp-carpeta div, .lp-pedido div) { background: #171717; border-color: #262626; }
+.lp-qr { border-radius: 12px; }
+.lp-llave { border: 1px solid var(--line-2); background: var(--bg-3); }
+.lp-llave.on { background: #fbbf24; border-color: #f59e0b; }
+.lp-pasos li::before { border-radius: 8px; background: #fbbf24; color: #000; font-family: var(--mono); font-weight: 600; }
+.lp-plan { padding: 32px; }
+.lp-plan.pro { border: 2px solid #fbbf24; box-shadow: 0 25px 50px -12px rgba(251, 191, 36, 0.1); }
+html[data-modo="noche"] .lp-plan.pro { background: rgba(23, 23, 23, 0.9); border-color: #fbbf24; }
+.lp-plan h3 { font-family: var(--mono); font-size: 12px; font-weight: 500; letter-spacing: 0.08em; text-transform: uppercase; color: var(--muted); }
+.lp-plan.pro h3 { color: var(--accent-txt); }
+.lp-plan-chip { border-radius: 999px; background: #fbbf24; color: #000; font-size: 11px; font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase; }
+.lp-precio { font-family: var(--serif); font-weight: 700; font-size: 48px; letter-spacing: -0.01em; }
+.lp-plan li svg { color: var(--accent-txt); }
+.lp-planes-nota { border-radius: 8px; background: var(--accent-soft); color: var(--accent-txt); font-weight: 500; }
+.lp-faq summary { font-family: var(--serif); font-weight: 500; font-size: 20px; }
+.lp-faq summary::after { border-radius: 8px; background: var(--gris-btn); border: 1px solid var(--line); color: var(--fg-2); }
+.lp-faq details[open] summary::after { background: #fbbf24; color: #000; border-color: #fbbf24; }
+.lp-faq details p { font-weight: 300; color: var(--fg-2); }
+.lp-final { padding: 112px 0; }
+.lp-final-caja { border-radius: var(--r-card); background: #0a0a0a; border: 1px solid #262626; color: #f4f4f5; }
+.lp-final-caja h2 { font-family: var(--serif); font-weight: 500; color: #fff; }
+.lp-final-caja p { color: #d4d4d4; font-weight: 300; }
+.lp-final-caja .btn { background: #fbbf24; color: #000; box-shadow: 0 10px 25px -6px rgba(251, 191, 36, 0.25); }
+.lp-pie { border-top: 1px solid var(--line); background: var(--bg); }
+.lp-pie > div { font-size: 12px; color: var(--muted); }
+.lp-pie a { color: var(--fg-2); text-decoration: none; }
+@media (hover: hover) and (pointer: fine) { .lp-pie a:hover { color: var(--accent-txt); } }
+
+/* ───────── Ingreso, registro y contraseña ───────── */
+.ct, .login { background: var(--bg); }
+.ct-card { padding: 36px 30px; box-shadow: var(--sombra-alta); }
+.ct-card h1 { font-size: 32px; }
+.ct .ct-btn, .ct .f .btn { width: 100%; }
+.ct-alt a, .ct-olvide { color: var(--accent-txt); text-decoration: none; }
+@media (hover: hover) and (pointer: fine) { :is(.ct-alt a, .ct-olvide):hover { text-decoration: underline; } }
+
+/* Botón Día / Noche flotante */
+body:has(> :is(.lp, .ct, .pn, .login)) > .modo-btn {
+  font-family: "Plus Jakarta Sans", system-ui, sans-serif; font-size: 11px; font-weight: 600; letter-spacing: 0.08em; text-transform: uppercase;
+  border-radius: 8px; background: #171717; color: #e5e5e5; border: 1px solid #262626; box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.5);
+}
+html[data-modo="noche"] body > .modo-btn { background: #fbbf24; color: #000; border-color: #fbbf24; }
+
+@media (prefers-reduced-motion: reduce) {
+  .lp-marca::before, .ct-marca::before, .app .app-punto, .app .ini-ev-chip i { animation: none; }
+  :is(.lp, .ct, .login, .app) .btn:active { transform: none; }
 }
