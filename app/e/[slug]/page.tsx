@@ -48,6 +48,7 @@ async function ventaDe(ev: EventRow, estudio: string | null, whatsapp: string | 
     estudio: estudio || 'el fotógrafo',
     cobra: mpConfigurado() && conexion.conectado,
     whatsapp,
+    lupa: ev.lupa ?? 'nitida',
     entrega: {
       minimo: ev.copias_minimo ?? null,
       retiro: ev.copias_retiro ?? true,

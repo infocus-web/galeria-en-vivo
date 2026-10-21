@@ -9,10 +9,14 @@ export const BUCKET_VENTAS = 'galeria-ventas';
 export async function borrarArchivos(fotos: { thumb_path: string; web_path: string; hd_path?: string | null; hd_drive_id?: string | null }[]) {
   if (!fotos.length) return;
   await db().storage.from(BUCKET).remove(fotos.flatMap((p) => [p.thumb_path, p.web_path]));
+  // Copias nítidas de la lupa (eventos en venta; si no hay, no pasa nada)
+  await db().storage.from(BUCKET_VENTAS).remove(fotos.map((p) => `lupa/${p.web_path}`));
   // La HD puede estar en Drive (va a la papelera) o en el bucket privado
   const { borrarHD } = await import('@/lib/hd');
   await borrarHD(fotos);
 }
+
+export type TipoLupa = 'nitida' | 'aumento' | 'no';
 
 export type EventRow = {
   id: string;
@@ -40,6 +44,8 @@ export type EventRow = {
   fotografo_id?: string | null;
   /** 'ver' solo mirar · 'libre' descarga libre · 'venta' se compran */
   modo?: 'ver' | 'libre' | 'venta';
+  /** Lupa del visor en venta: 'nitida' (zona sin marca, como Retrato Escolar) · 'aumento' · 'no' */
+  lupa?: TipoLupa;
   /** Copias impresas: mínimo por pedido y formas de entrega */
   copias_minimo?: number | null;
   copias_retiro?: boolean;

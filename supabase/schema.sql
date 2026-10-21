@@ -141,3 +141,8 @@ insert into storage.buckets (id, name, public) values ('galeria-ventas', 'galeri
 -- alter table public.gv_events add column drive_carpeta_id text;
 -- create table public.gv_integraciones (clave text primary key, cuenta text, token_cifrado text not null,
 --   datos jsonb not null default '{}', actualizado_en timestamptz not null default now());  -- RLS sin políticas
+
+-- Lupa del visor en las galerías en venta: 'nitida' (zona sin marca de agua, sin aumento, como Retrato Escolar),
+-- 'aumento' (círculo que agranda la foto con marca) o 'no' (sin lupa).
+alter table public.gv_events add column if not exists lupa text not null default 'nitida'
+  check (lupa in ('nitida', 'aumento', 'no'));

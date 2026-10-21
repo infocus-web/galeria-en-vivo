@@ -1,7 +1,8 @@
 'use client';
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import type { ClientPhoto } from '@/lib/server';
+import type { ClientPhoto, TipoLupa } from '@/lib/server';
+import { montarLupa, type LupaMontada } from '@/lib/lupaNitida';
 import { BarraCarrito, BotonVisor, MarcaTile, PanelCarrito, VentaCabecera, useCarrito, type VentaInfo } from './Carrito';
 
 type Props = {
@@ -379,7 +380,8 @@ export default function Gallery(props: Props) {
           allowDownload={settings.allowDownload}
           allowShare={settings.allowShare}
           eventName={name}
-          lupa={!!venta}
+          lupa={venta ? venta.lupa : 'no'}
+          slug={slug}
           extra={venta ? (p) => <BotonVisor elegida={carrito.sel.has(p.id)} precio={precioFoto} onClick={() => carrito.alternar(p.id)} /> : undefined}
         />
       )}
@@ -438,7 +440,8 @@ export function Lightbox({
   allowShare,
   eventName,
   extra,
-  lupa = false,
+  lupa = 'no',
+  slug,
 }: {
   photos: ClientPhoto[];
   index: number;
@@ -449,8 +452,10 @@ export function Lightbox({
   eventName: string;
   /** Botones extra en la barra de abajo (lo usa el panel del cliente) */
   extra?: (p: ClientPhoto) => React.ReactNode;
-  /** Lupa que sigue al mouse para revisar la nitidez (galerías en venta) */
-  lupa?: boolean;
+  /** Lupa para revisar la nitidez (galerías en venta): 'nitida' sin marca de agua, 'aumento' agranda, 'no' */
+  lupa?: TipoLupa;
+  /** Evento (para pedir los pedacitos de la lupa nítida) */
+  slug?: string;
 }) {
   const p = photos[index];
   // id de la foto cuya versión HD ya terminó de cargar (así no se pisa al cambiar rápido de foto)
@@ -461,16 +466,19 @@ export function Lightbox({
   const track = useRef<HTMLDivElement>(null);
   const touch = useRef<{ x: number; y: number; t: number } | null>(null);
 
-  // ───── Lupa: un círculo que agranda la zona bajo el mouse (solo con mouse, no en celular) ─────
+  // ───── Lupa con aumento: un círculo que agranda la zona bajo el mouse (solo con mouse, no en celular) ─────
   const lente = useRef<HTMLDivElement>(null);
+  const fullImg = useRef<HTMLImageElement | null>(null);
   const [conMouse, setConMouse] = useState(false);
   const [pista, setPista] = useState(true);
   useEffect(() => {
-    if (!lupa) return;
+    if (lupa !== 'aumento') return;
     const mq = window.matchMedia('(hover: hover) and (pointer: fine)');
     setConMouse(mq.matches);
   }, [lupa]);
-  const lupaActiva = lupa && conMouse;
+  const lupaActiva = lupa === 'aumento' && conMouse;
+  // Lupa nítida (como Retrato Escolar): la zona sin marca de agua, sin agrandar; también con el dedo
+  const nitida = useRef<LupaMontada | null>(null);
 
   const go = useCallback(
     (d: number) => {
@@ -573,17 +581,21 @@ export function Lightbox({
   };
 
   const LADO_LUPA = 200;
-  /** Ubica la lupa bajo el mouse y muestra esa zona agrandada (la foto en su tamaño real, mínimo 2×). */
+  /**
+   * Ubica la lupa bajo el mouse y muestra esa zona agrandada (mínimo 2×).
+   * Mide la foto en pantalla (con el zoom aplicado), así sigue andando con la foto ampliada.
+   */
   const moverLupa = (cx: number, cy: number) => {
     const el = lente.current;
     const r = stage.current?.getBoundingClientRect();
-    if (!el || !r || z.current.s > 1.02) return;
-    // Rectángulo que ocupa la foto dentro del visor (object-fit: contain)
-    const esc = Math.min(r.width / p.w, r.height / p.h);
+    const ri = fullImg.current?.getBoundingClientRect();
+    if (!el || !r || !ri?.width) return;
+    // Rectángulo que ocupa la foto dentro de su caja (object-fit: contain)
+    const esc = Math.min(ri.width / p.w, ri.height / p.h);
     const w = p.w * esc;
     const h = p.h * esc;
-    const x0 = (r.width - w) / 2;
-    const y0 = (r.height - h) / 2;
+    const x0 = ri.left - r.left + (ri.width - w) / 2;
+    const y0 = ri.top - r.top + (ri.height - h) / 2;
     const mx = cx - r.left;
     const my = cy - r.top;
     if (mx < x0 || mx > x0 + w || my < y0 || my > y0 + h) return ocultarLupa();
@@ -605,6 +617,24 @@ export function Lightbox({
     applyZ();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [index]);
+
+  // Lupa nítida: se monta sobre la foto que se está mirando y se saca al cambiar de foto
+  useEffect(() => {
+    const st = stage.current;
+    const img = fullImg.current;
+    if (lupa !== 'nitida' || !slug || !st || !img) return;
+    const id = p.id;
+    const l = montarLupa(st, img, {
+      urlRecorte: (cx, cy, s) => `/api/e/${encodeURIComponent(slug)}/lupa/${id}?cx=${cx}&cy=${cy}&s=${s}`,
+    });
+    nitida.current = l;
+    return () => {
+      l.destruir();
+      if (nitida.current === l) nitida.current = null;
+    };
+  }, [lupa, slug, p.id]);
+  /** true mientras se usa la lupa con el dedo: ese toque no cuenta como deslizar */
+  const conLupaTactil = () => !!nitida.current?.usadaRecien();
 
   const dist = (t: React.TouchList) => Math.hypot(t[0].clientX - t[1].clientX, t[0].clientY - t[1].clientY);
 
@@ -628,6 +658,12 @@ export function Lightbox({
     touch.current = { x: t0.clientX, y: t0.clientY, t: Date.now() };
   };
   const onTouchMove = (e: React.TouchEvent) => {
+    if (conLupaTactil() && !pinch.current) {
+      touch.current = null;
+      pan.current = null;
+      setX(0);
+      return;
+    }
     if (pinch.current && e.touches.length === 2) {
       const b = pinch.current;
       const { px, py } = rel(
@@ -659,6 +695,12 @@ export function Lightbox({
         if (z.current.s < 1.05) z.current = { s: 1, x: 0, y: 0 };
         applyZ(true);
       }
+      return;
+    }
+    if (conLupaTactil()) {
+      touch.current = null;
+      pan.current = null;
+      setX(0, 0, true);
       return;
     }
     const tEnd = e.changedTouches[0];
@@ -778,7 +820,7 @@ export function Lightbox({
       </div>
 
       <div
-        className={`lb-stage${zoomed ? ' zoomed' : ''}${lupaActiva && !zoomed ? ' con-lupa' : ''}`}
+        className={`lb-stage${zoomed ? ' zoomed' : ''}${lupaActiva && !zoomed ? ' con-lupa' : ''}${lupa === 'nitida' ? ' con-nitida' : ''}`}
         ref={stage}
         onTouchStart={onTouchStart}
         onTouchMove={onTouchMove}
@@ -807,6 +849,7 @@ export function Lightbox({
             fetchPriority="high"
             decoding="async"
             ref={(el) => {
+              fullImg.current = el;
               // si ya estaba en caché, el evento load puede haber pasado antes
               if (el?.complete && el.naturalWidth) setLoadedId(p.id);
             }}
@@ -815,7 +858,7 @@ export function Lightbox({
           </div>
         </div>
         {!loaded && <span className="lb-loading" aria-label="Cargando en HD" />}
-        {lupaActiva && !zoomed && (
+        {lupaActiva && (
           <>
             <div className="lb-lupa" key={p.id} ref={lente} aria-hidden />
             <span className={`lb-lupa-pista${pista ? '' : ' fuera'}`} aria-hidden>

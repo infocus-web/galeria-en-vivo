@@ -210,6 +210,7 @@ export default async function PanelEvento({ ev, admin }: { ev: EventRow; admin: 
               mpConectado={mp.conectado}
               admin={admin}
               entrega={{ minimo: ev.copias_minimo ?? null, retiro: ev.copias_retiro ?? true, lugar: ev.copias_retiro_lugar ?? null, envio: ev.copias_envio ?? null }}
+              lupa={ev.lupa ?? 'nitida'}
             />
           </section>
 

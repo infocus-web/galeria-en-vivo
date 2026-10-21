@@ -367,8 +367,10 @@ export async function guardarVenta(eventId: string, _: EstadoVenta, form: FormDa
     if (error) return { error: 'No se pudieron guardar los precios. Probá de nuevo.' };
   }
   // En venta, nadie descarga gratis; en solo ver, tampoco
+  const lupa = String(form.get('lupa'));
   const patch: Record<string, unknown> = {
     modo,
+    ...(['nitida', 'aumento', 'no'].includes(lupa) && { lupa }),
     copias_minimo: Number.isFinite(minimo) && minimo > 1 ? Math.min(minimo, 500) : null,
     copias_retiro: retiro || !envio,
     copias_retiro_lugar: lugar || null,

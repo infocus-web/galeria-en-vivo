@@ -1,8 +1,8 @@
 'use client';
 
-import { useActionState, useState } from 'react';
+import { startTransition, useActionState, useState } from 'react';
 import { guardarVenta } from '@/app/admin/actions';
-import type { Precio } from '@/lib/server';
+import type { Precio, TipoLupa } from '@/lib/server';
 
 type Modo = 'ver' | 'libre' | 'venta';
 
@@ -10,6 +10,12 @@ const MODOS: { id: Modo; titulo: string; texto: string }[] = [
   { id: 'libre', titulo: 'Descarga libre', texto: 'Los invitados bajan las fotos gratis.' },
   { id: 'venta', titulo: 'Venta', texto: 'Ven las fotos con marca de agua y las compran.' },
   { id: 'ver', titulo: 'Solo ver', texto: 'Miran la galería, sin descargar.' },
+];
+
+const LUPAS: { id: TipoLupa; titulo: string; texto: string }[] = [
+  { id: 'nitida', titulo: 'Lupa nítida', texto: 'Muestra la zona bajo el mouse o el dedo sin marca de agua, al mismo tamaño.' },
+  { id: 'aumento', titulo: 'Lupa con aumento', texto: 'Agranda la zona para ver detalles. Mantiene la marca de agua.' },
+  { id: 'no', titulo: 'Sin lupa', texto: 'Ven solo la foto con marca de agua.' },
 ];
 
 // Precios de partida para no arrancar de cero (el fotógrafo los cambia)
@@ -24,6 +30,7 @@ export default function VentaEvento({
   mpConectado,
   admin,
   entrega,
+  lupa: lupaInicial,
 }: {
   eventId: string;
   modo: Modo;
@@ -34,6 +41,8 @@ export default function VentaEvento({
   admin: boolean;
   /** Pedido mínimo de copias y formas de entrega */
   entrega: { minimo: number | null; retiro: boolean; lugar: string | null; envio: number | null };
+  /** Lupa del visor que ven los invitados */
+  lupa: TipoLupa;
 }) {
   const [estado, accion, pending] = useActionState(guardarVenta.bind(null, eventId), null);
   const [modo, setModo] = useState<Modo>(modoInicial);
@@ -48,12 +57,22 @@ export default function VentaEvento({
   const pTodas = precios.find((p) => p.tipo === 'todas')?.precio ?? (nuevo ? SUGERIDO.todas : 0);
   const [todas, setTodas] = useState(pTodas ? String(pTodas) : '');
   const [retiro, setRetiro] = useState(entrega.retiro);
+  const [lupa, setLupa] = useState<TipoLupa>(lupaInicial);
 
   const ventaBloqueada = conFotos && modoInicial !== 'venta';
   const fotoN = parseInt(foto, 10) || 0;
 
   return (
-    <form action={accion} className="f vt">
+    <form
+      className="f vt"
+      // Con onSubmit en vez de action, React no resetea el formulario al guardar: con action los botones
+      // volvían a mostrar el modo con el que se abrió la página aunque se hubiera guardado otro
+      onSubmit={(e) => {
+        e.preventDefault();
+        const datos = new FormData(e.currentTarget);
+        startTransition(() => accion(datos));
+      }}
+    >
       <div className="vt-modos" role="radiogroup" aria-label="Modo del evento">
         {MODOS.map((m) => {
           const bloq = m.id === 'venta' && ventaBloqueada;
@@ -196,6 +215,24 @@ export default function VentaEvento({
                 </div>
                 <PrecioInput name="copias_envio" defaultValue={entrega.envio ? String(entrega.envio) : ''} />
               </div>
+            </div>
+          </div>
+
+          <div className="vt-grupo">
+            <div className="vt-grupo-cab">
+              <div>
+                <b>Lupa para revisar la foto</b>
+                <span>Ayuda a que el invitado vea que la foto está nítida antes de comprarla.</span>
+              </div>
+            </div>
+            <div className="vt-modos" role="radiogroup" aria-label="Lupa para revisar la foto">
+              {LUPAS.map((l) => (
+                <label key={l.id} className={`vt-modo${lupa === l.id ? ' on' : ''}`}>
+                  <input type="radio" name="lupa" value={l.id} checked={lupa === l.id} onChange={() => setLupa(l.id)} />
+                  <b>{l.titulo}</b>
+                  <span>{l.texto}</span>
+                </label>
+              ))}
             </div>
           </div>
 
