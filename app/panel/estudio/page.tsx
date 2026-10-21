@@ -17,10 +17,8 @@ export default async function Estudio({ searchParams }: { searchParams: Promise<
     <main className="pn" data-theme="oscuro">
       <div className="pn-top">
         <div>
-          <Link href="/panel" style={{ color: 'var(--muted)', fontSize: 13, textDecoration: 'none' }}>
-            ← Mis eventos
-          </Link>
-          <h1 style={{ marginTop: 6 }}>Mi estudio</h1>
+          <h1>Mi estudio</h1>
+          <p className="app-bajada">Cómo te ven tus invitados y cómo cobrás.</p>
         </div>
       </div>
       <section className="pn-card">

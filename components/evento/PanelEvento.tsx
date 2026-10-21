@@ -50,7 +50,7 @@ export default async function PanelEvento({ ev, admin }: { ev: EventRow; admin: 
     <main className="pn" data-theme="oscuro">
       <div className="pn-top">
         <div>
-          <Link href={admin ? '/admin' : '/panel'} style={{ color: 'var(--muted)', fontSize: 13, textDecoration: 'none' }}>
+          <Link href="/panel/eventos" className="app-volver">
             ← Eventos
           </Link>
           <h1 style={{ marginTop: 6 }}>{ev.name}</h1>

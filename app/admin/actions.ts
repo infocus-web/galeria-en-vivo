@@ -17,6 +17,8 @@ async function requireAdmin() {
 function revalidarEvento(id: string) {
   revalidatePath(`/admin/${id}`);
   revalidatePath(`/panel/eventos/${id}`);
+  // Menú, inicio, ventas y pedidos de la plataforma muestran datos de todos los eventos
+  revalidatePath('/panel', 'layout');
 }
 
 /** Fotógrafo de Infocus (el admin de la plataforma): dueño de los eventos que se crean desde /admin. */
@@ -274,6 +276,7 @@ export async function cambiarFotografo(form: FormData) {
   }
   revalidatePath('/admin/fotografos');
   revalidatePath('/admin');
+  revalidatePath('/panel', 'layout');
 }
 
 /** Borra varias fotos de un evento de una vez (modo «Seleccionar» del panel). */
@@ -392,6 +395,7 @@ export async function estadoCopiasVenta(form: FormData) {
   const { admin } = await requireAccesoEvento(data.event_id as string);
   await sb.from('gv_ventas').update({ estado_copias: estado }).eq('id', id);
   revalidatePath(panelEvento(data.event_id as string, admin));
+  revalidatePath('/panel', 'layout');
 }
 
 /** Desconecta el Google Drive de la plataforma (las fotos que ya están ahí no se tocan). */
