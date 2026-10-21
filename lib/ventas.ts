@@ -23,6 +23,7 @@ export type Venta = {
   estado: 'pendiente' | 'aprobado' | 'rechazado' | 'reintegrado';
   estado_copias: 'pendiente' | 'en_proceso' | 'entregado';
   mp_payment_id: string | null;
+  mp_preference_id?: string | null;
   token: string;
   avisado: boolean;
   created_at: string;
@@ -61,6 +62,18 @@ const ESTADOS: Record<string, Venta['estado']> = {
  * Consulta el pago en Mercado Pago (con la cuenta del fotógrafo) y actualiza la venta.
  * Mercado Pago es la única fuente de verdad: ni el aviso ni la vuelta del comprador alcanzan para dar por pagado.
  */
+/**
+ * ¿El comprador llegó a pagar (o a generar un pago en efectivo)? Si volvió de Mercado Pago sin pagar,
+ * la venta queda «pendiente» pero no hay ningún pago: la página tiene que ofrecer pagar de nuevo, no esperar.
+ */
+export async function hayPagoIniciado(venta: Venta) {
+  if (venta.mp_payment_id) return true;
+  if (!venta.fotografo_id) return false;
+  const token = await tokenDe(venta.fotografo_id);
+  if (!token) return false;
+  return !!(await buscarPagoDeVenta(token, venta.id).catch(() => null));
+}
+
 export async function confirmarVenta(ventaId: string, base: string, paymentId?: string | null) {
   const sb = db();
   const { data } = await sb.from('gv_ventas').select('*').eq('id', ventaId).maybeSingle();
