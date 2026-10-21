@@ -3,13 +3,13 @@ import { notFound } from 'next/navigation';
 import { origen } from '@/lib/mp';
 import { pesos } from '@/lib/precios';
 import { db, publicUrl, type EventRow } from '@/lib/server';
-import { FOTOS_POR_ZIP, confirmarVenta, fotosDeVenta, ventaPorToken } from '@/lib/ventas';
+import { FOTOS_POR_ZIP, confirmarVenta, fotosDeVenta, hayPagoIniciado, ventaPorToken } from '@/lib/ventas';
 import { Esperar, VaciarCarrito } from './Esperar';
 
 export const dynamic = 'force-dynamic';
 export const metadata: Metadata = { title: 'Tu compra', robots: { index: false } };
 
-type Props = { params: Promise<{ token: string }>; searchParams: Promise<{ payment_id?: string; collection_id?: string }> };
+type Props = { params: Promise<{ token: string }>; searchParams: Promise<{ payment_id?: string; collection_id?: string; collection_status?: string; status?: string }> };
 
 export default async function Compra({ params, searchParams }: Props) {
   const [{ token }, q] = await Promise.all([params, searchParams]);
@@ -21,6 +21,14 @@ export default async function Compra({ params, searchParams }: Props) {
     const pid = q.payment_id || q.collection_id;
     v = (await confirmarVenta(v.id, await origen(), pid && /^\d+$/.test(pid) ? pid : null).catch(() => null)) ?? v;
   }
+  // Volvió de Mercado Pago sin pagar (botón «Volver» o flecha atrás): no hay pago que esperar
+  const pidValido = /^\d+$/.test(q.payment_id || q.collection_id || '');
+  const sinPagar = v.estado === 'pendiente' && !pidValido && !(await hayPagoIniciado(v).catch(() => true));
+  // La preferencia de Mercado Pago dura 48 h: mientras tanto se puede retomar el mismo pago
+  const retomar =
+    sinPagar && v.mp_preference_id && Date.now() - new Date(v.created_at).getTime() < 47 * 3600 * 1000
+      ? `https://www.mercadopago.com.ar/checkout/v1/redirect?pref_id=${encodeURIComponent(v.mp_preference_id)}`
+      : null;
 
   const sb = db();
   const [{ data: evData }, { data: f }] = await Promise.all([
@@ -98,7 +106,33 @@ export default async function Compra({ params, searchParams }: Props) {
         </section>
       )}
 
-      {v.estado === 'pendiente' && (
+      {sinPagar && (
+        <section className="cp-caja">
+          <span className="cp-sello pausa" aria-hidden>
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round">
+              <path d="M12 7v6M12 16.5v.01" />
+            </svg>
+          </span>
+          <h2>Todavía no pagaste</h2>
+          <p className="cp-texto">
+            Volviste de Mercado Pago sin terminar el pago. No se cobró nada y tu carrito sigue guardado en la galería.
+          </p>
+          <div className="cp-zip">
+            {retomar && (
+              <a className="vc-pagar cp-boton" href={retomar}>
+                Terminar el pago
+              </a>
+            )}
+            {ev && (
+              <a className={retomar ? 'cp-link' : 'vc-pagar cp-boton'} href={`/e/${ev.slug}`}>
+                {retomar ? 'Volver a la galería y cambiar la compra' : 'Volver a la galería'}
+              </a>
+            )}
+          </div>
+        </section>
+      )}
+
+      {v.estado === 'pendiente' && !sinPagar && (
         <section className="cp-caja">
           <Esperar />
           <span className="cp-sello espera" aria-hidden />
@@ -163,7 +197,7 @@ export default async function Compra({ params, searchParams }: Props) {
           </div>
         </dl>
         <p className="vc-nota">
-          Compra del {new Date(v.created_at).toLocaleDateString('es-AR')} · Pagado a {estudio} con Mercado Pago
+          Compra del {new Date(v.created_at).toLocaleDateString('es-AR')} · {v.estado === 'aprobado' ? 'Pagado' : 'Se paga'} a {estudio} con Mercado Pago
           {v.mp_payment_id ? ` · Operación ${v.mp_payment_id}` : ''}
         </p>
       </section>
