@@ -1,10 +1,11 @@
 import Link from 'next/link';
 import QRCode from 'qrcode';
 import { countPhotos, db, fechaAR, getPrecios, getPhotos, getPrintOrder, getPrintOrders, printSizesOf, publicUrl, siteUrl, sizeSummary, type EventRow } from '@/lib/server';
-import { deleteEvent, deleteOrder, extendEvent, setOrderStatus } from '@/app/admin/actions';
+import { deleteOrder, extendEvent, setOrderStatus } from '@/app/admin/actions';
 import { albumStatus, fechaLarga, pesos } from '@/lib/album';
 import EventSettings from './EventSettings';
 import CopyButton from './CopyButton';
+import BorrarEvento from './BorrarEvento';
 import WebUploader from './WebUploader';
 import CarpetaVigilada from './CarpetaVigilada';
 import FotosPanel from './FotosPanel';
@@ -252,17 +253,7 @@ export default async function PanelEvento({ ev, admin }: { ev: EventRow; admin: 
 
           <section className="pn-card" style={{ borderColor: 'rgba(255,123,123,.25)' }}>
             <h2>Borrar evento</h2>
-            <form action={deleteEvent} className="f">
-              <input type="hidden" name="id" value={ev.id} />
-              <input type="hidden" name="desde" value={admin ? 'admin' : 'panel'} />
-              <label>
-                Borra el evento y todas sus fotos para siempre. Escribí BORRAR para confirmar.
-                <input type="text" name="confirm" pattern="BORRAR" required autoComplete="off" />
-              </label>
-              <div>
-                <button className="btn danger">Borrar evento</button>
-              </div>
-            </form>
+            <BorrarEvento id={ev.id} desde={admin ? 'admin' : 'panel'} />
           </section>
         </div>
       </div>

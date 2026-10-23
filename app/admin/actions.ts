@@ -173,23 +173,44 @@ export async function deletePhoto(form: FormData) {
   revalidarEvento(data.event_id);
 }
 
-export async function deleteEvent(form: FormData) {
+export type EstadoBorrar = { error?: string } | null;
+
+export async function deleteEvent(_: EstadoBorrar, form: FormData): Promise<EstadoBorrar> {
   const id = String(form.get('id'));
   const { admin } = await requireAccesoEvento(id);
-  if (form.get('confirm') !== 'BORRAR') return;
+  if (String(form.get('confirm') || '').trim().toUpperCase() !== 'BORRAR') return { error: 'Escribí BORRAR para confirmar.' };
   const sb = db();
   const { data: ev } = await sb.from('gv_events').select('logo_path').eq('id', id).maybeSingle();
+  if (!ev) return { error: 'El evento ya no existe.' };
+
+  // Las ventas cobradas son registro contable: con ventas así el evento no se borra (la base lo impide).
+  // Las que nunca se cobraron (pendientes o rechazadas) se borran junto con el evento.
+  const { count: cobradas } = await sb
+    .from('gv_ventas')
+    .select('id', { count: 'exact', head: true })
+    .eq('event_id', id)
+    .in('estado', ['aprobado', 'reintegrado']);
+  if (cobradas)
+    return {
+      error: `Este evento tiene ${cobradas} ${cobradas === 1 ? 'venta cobrada' : 'ventas cobradas'} y no se puede borrar, para no perder el registro de los pagos. Podés ocultarlo destildando «Visible».`,
+    };
+  const { error: errVentas } = await sb.from('gv_ventas').delete().eq('event_id', id).in('estado', ['pendiente', 'rechazado']);
+  if (errVentas) return { error: `No se pudieron borrar las ventas sin cobrar: ${errVentas.message}` };
 
   // Borra los archivos de a tandas
   for (;;) {
     const { data: photos } = await sb.from('gv_photos').select('id,thumb_path,web_path,hd_path,hd_drive_id').eq('event_id', id).limit(500);
     if (!photos?.length) break;
     await borrarArchivos(photos);
-    await sb.from('gv_photos').delete().in('id', photos.map((p) => p.id));
+    const { error } = await sb.from('gv_photos').delete().in('id', photos.map((p) => p.id));
+    if (error) return { error: `No se pudieron borrar las fotos: ${error.message}` };
   }
-  if (ev?.logo_path) await sb.storage.from(BUCKET).remove([ev.logo_path]);
-  await sb.from('gv_events').delete().eq('id', id);
+  if (ev.logo_path) await sb.storage.from(BUCKET).remove([ev.logo_path]);
+  const { error } = await sb.from('gv_events').delete().eq('id', id);
+  if (error) return { error: `No se pudo borrar el evento: ${error.message}` };
   await broadcast(id, 'evento', { active: false, allowDownload: false, allowShare: false });
+  revalidatePath('/admin');
+  revalidatePath('/panel', 'layout');
   redirect(admin && form.get('desde') !== 'panel' ? '/admin' : '/panel');
 }
 
