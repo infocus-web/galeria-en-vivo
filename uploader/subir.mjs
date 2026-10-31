@@ -3,7 +3,9 @@
  * Galería en vivo — script de subida
  *
  * Vigila una carpeta y cada foto nueva que aparece la achica en la notebook y la
- * manda a la galería. Nunca sube dos veces el mismo número de cámara.
+ * manda a la galería. Nunca sube dos veces el mismo número de cámara: si una foto ya
+ * subida se vuelve a exportar retocada (mismo número, archivo distinto), la manda como
+ * «reexportada» y queda en espera en el panel hasta que decidís reemplazar o subir como nueva.
  *
  * Uso:
  *   node subir.mjs --evento miriams-lunch-k7q4p --carpeta "C:\Fotos\Export"
@@ -64,6 +66,8 @@ function numeroDeCamara(archivo) {
 // ───────── arranque ─────────
 let evento;
 const yaSubidas = new Set();
+// número → firma ("tamaño:fecha") del archivo que ya está en la galería o en espera
+const conocidas = new Map();
 try {
   const r = await fetch(`${URL_BASE}/api/upload?evento=${encodeURIComponent(SLUG)}`, { headers: auth });
   const data = await r.json().catch(() => ({}));
@@ -73,6 +77,7 @@ try {
   }
   evento = data.event;
   data.names.forEach((n) => yaSubidas.add(n));
+  Object.entries(data.fuentes || {}).forEach(([n, f]) => conocidas.set(n, f));
 } catch (e) {
   console.error(`\n✗ No me pude conectar a ${URL_BASE}: ${e.message}\n`);
   process.exit(1);
@@ -92,17 +97,37 @@ let activos = 0;
 let subidasSesion = 0;
 let repetidas = 0;
 
+/** Firma del archivo: tamaño + fecha de modificación (igual que la subida desde el navegador). */
+function firmaDe(archivo) {
+  try {
+    const st = fs.statSync(archivo);
+    return `${st.size}:${Math.floor(st.mtimeMs)}`;
+  } catch {
+    return null;
+  }
+}
+
 function encolar(archivo, inicial) {
   if (!EXTENSIONES.has(path.extname(archivo).toLowerCase())) return;
   const numero = numeroDeCamara(archivo);
   if (!numero) return;
-  if (yaSubidas.has(numero) || enCurso.has(numero)) {
-    repetidas++;
-    if (!inicial) log('·', `${numero} ya está en la galería, no se sube de nuevo`);
-    return;
+  const firma = firmaDe(archivo);
+  if (enCurso.has(numero)) return;
+  let reexportada = false;
+  if (yaSubidas.has(numero)) {
+    const antes = conocidas.get(numero);
+    // Foto subida antes de que existiera la firma: la de ahora queda como referencia
+    if (!antes && firma) conocidas.set(numero, firma);
+    if (!antes || !firma || antes === firma) {
+      repetidas++;
+      if (!inicial) log('·', `${numero} ya está en la galería, no se sube de nuevo`);
+      return;
+    }
+    reexportada = true;
+    log('↻', `${numero} se volvió a exportar: va al panel para que decidas`);
   }
   enCurso.add(numero);
-  cola.push({ archivo, numero, intento: 0 });
+  cola.push({ archivo, numero, intento: 0, firma, reexportada });
   siguiente();
 }
 
@@ -137,7 +162,7 @@ function reintentar(tarea, e) {
   }, demora);
 }
 
-async function procesar({ archivo, numero }) {
+async function procesar({ archivo, numero, firma, reexportada }) {
   const t0 = Date.now();
 
   // 1) Achicar en la notebook: el invitado baja ~400 KB en vez de 20 MB
@@ -164,6 +189,8 @@ async function procesar({ archivo, numero }) {
   form.set('w', String(web.info.width));
   form.set('h', String(web.info.height));
   form.set('color', color);
+  if (firma) form.set('fuente', firma);
+  if (reexportada) form.set('reexportada', '1');
   form.set('web', new Blob([web.data], { type: 'image/jpeg' }), `${numero}.jpg`);
   form.set('thumb', new Blob([mini], { type: 'image/webp' }), `${numero}_t.webp`);
 
@@ -173,6 +200,10 @@ async function procesar({ archivo, numero }) {
 
   yaSubidas.add(numero);
   enCurso.delete(numero);
+  if (firma) conocidas.set(numero, firma);
+  if (res.pendiente) {
+    return log('⏸', `${numero} retocada: en espera en el panel (reemplazar o subir como nueva)`);
+  }
   if (res.dup) {
     repetidas++;
     return log('·', `${numero} ya estaba en la galería`);
@@ -193,6 +224,8 @@ chokidar
     awaitWriteFinish: { stabilityThreshold: 1200, pollInterval: 200 },
   })
   .on('add', (archivo) => encolar(archivo, escaneoInicial))
+  // Lightroom pisó un archivo que ya estaba (reexportación con el mismo nombre)
+  .on('change', (archivo) => encolar(archivo, false))
   .on('ready', () => {
     escaneoInicial = false;
     const pendientes = cola.length + activos;

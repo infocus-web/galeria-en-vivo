@@ -1625,3 +1625,28 @@ html:not([data-modo="noche"]) .app-main::before { background: rgba(245, 158, 11,
 }
 /* En la banda la etiqueta va alineada a la izquierda también en el celular */
 .lp-banda-txt .lp-kicker { justify-content: flex-start; }
+
+/* Fotos retocadas en espera (panel del evento) */
+.rx { border-color: color-mix(in srgb, var(--warn) 45%, transparent); }
+.rx-txt { font-size: 14px; color: var(--fg-2); margin: 6px 0 14px; max-width: 62ch; text-wrap: pretty; }
+.rx-lista { display: grid; gap: 10px; }
+.rx-fila { display: grid; grid-template-columns: auto 1fr; gap: 16px; align-items: center; padding: 12px; border-radius: 10px; background: var(--bg-2); }
+.rx-fila[aria-busy='true'] { opacity: .6; }
+.rx-par { display: flex; gap: 8px; }
+.rx-par figure { margin: 0; display: grid; gap: 4px; }
+.rx-par img, .rx-vacia { width: 128px; aspect-ratio: 4 / 3; object-fit: cover; border-radius: 6px; background: var(--card); display: block; }
+.rx-par figcaption { font-size: 12px; color: var(--muted); }
+.rx-par .nueva img { outline: 2px solid var(--warn); outline-offset: 1px; }
+.rx-par .nueva figcaption { color: var(--warn); }
+.rx-acc { display: grid; gap: 8px; justify-items: start; min-width: 0; }
+.rx-acc b { font-family: var(--mono); font-size: 13px; font-weight: 500; overflow-wrap: anywhere; }
+.rx-btns { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.rx-desc { font: inherit; font-size: 13px; color: var(--muted); background: none; border: 0; padding: 8px 4px; cursor: pointer; text-decoration: underline; text-underline-offset: 3px; }
+.rx-nota, .rx-hecha { font-size: 13px; color: var(--muted); }
+.rx-hecha { padding: 10px 12px; border-radius: 10px; background: var(--bg-2); margin: 0; }
+.pn .up-row.pendiente span:last-child { color: var(--warn); }
+@media (max-width: 640px) {
+  .rx-fila { grid-template-columns: 1fr; }
+  .rx-par figure { flex: 1; }
+  .rx-par img, .rx-vacia { width: 100%; }
+}

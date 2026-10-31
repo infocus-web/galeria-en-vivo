@@ -183,6 +183,13 @@ export default function Gallery(props: Props) {
     setPending((prev) => prev.filter((p) => p.id !== id));
   }, []);
 
+  /** Una foto se reemplazó por su versión retocada: cambia la imagen en el mismo lugar. */
+  const replace = useCallback((p: ClientPhoto) => {
+    const cambiar = (list: ClientPhoto[]) => list.map((x) => (x.id === p.id ? { ...x, ...p, at: x.at } : x));
+    setPhotos(cambiar);
+    setPending(cambiar);
+  }, []);
+
   const flushPending = useCallback(() => {
     const items = pendingRef.current;
     if (!items.length) return;
@@ -214,6 +221,7 @@ export default function Gallery(props: Props) {
         .channel(`galeria-${eventId}`)
         .on('broadcast', { event: 'foto' }, ({ payload }) => receiveRef.current([payload as ClientPhoto]))
         .on('broadcast', { event: 'borrada' }, ({ payload }) => remove((payload as { id: string }).id))
+        .on('broadcast', { event: 'reemplazada' }, ({ payload }) => replace(payload as ClientPhoto))
         .on('broadcast', { event: 'evento' }, ({ payload }) => {
           const s = payload as { allowDownload: boolean; allowShare: boolean; active: boolean };
           if (s.active === false) window.location.reload();
@@ -228,7 +236,7 @@ export default function Gallery(props: Props) {
       cancelled = true;
       cleanup();
     };
-  }, [eventId, remove]);
+  }, [eventId, remove, replace]);
 
   // Respaldo: cada 15 s (y al volver a la pestaña) pregunta si hay novedades
   useEffect(() => {

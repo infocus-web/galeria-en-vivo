@@ -8,6 +8,7 @@ import CopyButton from './CopyButton';
 import WebUploader from './WebUploader';
 import CarpetaVigilada from './CarpetaVigilada';
 import FotosPanel from './FotosPanel';
+import Reexportadas from './Reexportadas';
 import VentaEvento from './VentaEvento';
 import VentasEvento from './VentasEvento';
 import { estadoConexion } from '@/lib/mp';
@@ -34,6 +35,13 @@ export default async function PanelEvento({ ev, admin }: { ev: EventRow; admin: 
     before = page[page.length - 1].created_at;
   }
   const [pedido, pedidos, precios] = await Promise.all([getPrintOrder(ev.id, printSizesOf(ev)), getPrintOrders(ev.id), getPrecios(ev.id)]);
+  // Fotos retocadas que esperan que el fotógrafo decida (reemplazar / subir como nueva / descartar)
+  const { data: reex } = await db()
+    .from('gv_reexportadas')
+    .select('id,photo_id,original_name,thumb_path')
+    .eq('event_id', ev.id)
+    .order('created_at', { ascending: true });
+  const thumbDe = new Map(photos.map((p) => [p.id, p.thumb_path]));
   const st = albumStatus(ev);
   const mp = ev.fotografo_id ? await estadoConexion(ev.fotografo_id) : { conectado: false };
   const { data: pagos } = !admin ? { data: null } : await db()
@@ -60,6 +68,15 @@ export default async function PanelEvento({ ev, admin }: { ev: EventRow; admin: 
           Ver galería ↗
         </a>
       </div>
+
+      <Reexportadas
+        items={(reex ?? []).map((r) => ({
+          id: r.id as string,
+          name: r.original_name as string,
+          antes: thumbDe.has(r.photo_id) ? publicUrl(thumbDe.get(r.photo_id)!) : null,
+          despues: publicUrl(r.thumb_path as string),
+        }))}
+      />
 
       {ev.modo === 'venta' && <VentasEvento eventId={ev.id} />}
 

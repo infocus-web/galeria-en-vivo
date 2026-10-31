@@ -155,7 +155,7 @@ export function toClient(p: PhotoRow) {
 export type ClientPhoto = ReturnType<typeof toClient>;
 
 /** Aviso en tiempo real a los invitados conectados (Supabase Realtime Broadcast). */
-export async function broadcast(eventId: string, event: 'foto' | 'borrada' | 'evento', payload: unknown) {
+export async function broadcast(eventId: string, event: 'foto' | 'borrada' | 'reemplazada' | 'evento', payload: unknown) {
   try {
     await fetch(`${process.env.NEXT_PUBLIC_SUPABASE_URL}/realtime/v1/api/broadcast`, {
       method: 'POST',

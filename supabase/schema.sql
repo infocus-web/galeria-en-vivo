@@ -146,3 +146,7 @@ insert into storage.buckets (id, name, public) values ('galeria-ventas', 'galeri
 -- 'aumento' (círculo que agranda la foto con marca) o 'no' (sin lupa).
 alter table public.gv_events add column if not exists lupa text not null default 'nitida'
   check (lupa in ('nitida', 'aumento', 'no'));
+
+-- Fotos reexportadas en espera (reemplazar / subir como nueva / descartar): ver supabase/reexportadas.sql
+-- alter table public.gv_photos add column fuente text;
+-- create table public.gv_reexportadas (...);  -- RLS sin políticas

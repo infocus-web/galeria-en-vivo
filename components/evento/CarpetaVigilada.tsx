@@ -94,7 +94,7 @@ export default function CarpetaVigilada({ slug }: { slug: string }) {
         return;
       }
       setFilas((prev) => [{ nombre: m.nombre, estado: m.estado, msg: m.msg }, ...prev.filter((f) => f.nombre !== m.nombre)].slice(0, 60));
-      if (m.estado === 'ok') {
+      if (m.estado === 'ok' || m.estado === 'pendiente') {
         subidas.current++;
         // La grilla y el contador del panel se actualizan de a tandas, no por cada foto
         clearTimeout(refrescar.current);
@@ -190,7 +190,8 @@ export default function CarpetaVigilada({ slug }: { slug: string }) {
         <>
           <p className="cv-txt">
             Elegí la carpeta donde exportás las fotos. Mientras esta pestaña esté abierta, cada foto nueva sube sola, achicada
-            y sin repetir números de cámara. Podés seguir trabajando en Lightroom.
+            y sin repetir números de cámara. Si volvés a exportar una foto retocada con el mismo nombre, queda en espera
+            arriba de todo para que elijas si reemplaza la original o se suma como nueva. Podés seguir trabajando en Lightroom.
           </p>
           <div className="row">
             {anterior && (
@@ -249,6 +250,7 @@ export default function CarpetaVigilada({ slug }: { slug: string }) {
                 {f.estado === 'ok' && '✓ subida'}
                 {f.estado === 'subiendo' && (f.msg ? `${f.msg}…` : 'subiendo…')}
                 {f.estado === 'repetida' && 'ya estaba'}
+                {f.estado === 'pendiente' && 'retocada: decidí en el panel'}
                 {f.estado === 'error' && (f.msg || 'error')}
               </span>
             </div>

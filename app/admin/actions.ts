@@ -4,7 +4,7 @@ import { cookies } from 'next/headers';
 import { redirect } from 'next/navigation';
 import { revalidatePath } from 'next/cache';
 import { ADMIN_COOKIE, adminToken } from '@/lib/auth';
-import { BUCKET, borrarArchivos, broadcast, db, printSizesOf, siteUrl } from '@/lib/server';
+import { BUCKET, borrarArchivos, broadcast, db, printSizesOf, publicUrl, siteUrl } from '@/lib/server';
 import { hashClientPass } from '@/lib/client';
 import { esAdmin, fotografoActual, panelEvento, requireAccesoEvento } from '@/lib/acceso';
 
@@ -277,6 +277,104 @@ export async function cambiarFotografo(form: FormData) {
   revalidatePath('/admin/fotografos');
   revalidatePath('/admin');
   revalidatePath('/panel', 'layout');
+}
+
+/** Primer nombre libre para una foto que se suma como nueva: DSC_1234-2, DSC_1234-3… */
+async function nombreLibre(eventId: string, base: string) {
+  const { data } = await db()
+    .from('gv_photos')
+    .select('original_name')
+    .eq('event_id', eventId)
+    .like('original_name', `${base.replace(/[\\%_]/g, '\\$&')}-%`);
+  const usados = new Set((data ?? []).map((r) => r.original_name as string));
+  let n = 2;
+  while (usados.has(`${base}-${n}`)) n++;
+  return `${base}-${n}`;
+}
+
+/**
+ * Foto retocada en espera (se reexportó con el mismo número de cámara): el fotógrafo decide.
+ * - reemplazar: la original toma la imagen nueva en el mismo lugar (conserva selección e impresión)
+ * - nueva: se suma a la galería como otra foto (DSC_1234-2) y la original queda igual
+ * - descartar: se borra la versión nueva
+ */
+export async function resolverReexportada(form: FormData) {
+  const id = String(form.get('id') || '');
+  const accion = String(form.get('accion') || '');
+  if (!/^[0-9a-f-]{36}$/i.test(id) || !['reemplazar', 'nueva', 'descartar'].includes(accion)) return;
+  const sb = db();
+  const { data: r } = await sb.from('gv_reexportadas').select('*').eq('id', id).maybeSingle();
+  if (!r) return;
+  await requireAccesoEvento(r.event_id);
+  // Se saca de la espera antes de tocar nada: si llegan dos clics juntos, sigue uno solo
+  const { data: tomada } = await sb.from('gv_reexportadas').delete().eq('id', id).select('id');
+  if (!tomada?.length) return;
+  const { data: orig } = await sb
+    .from('gv_photos')
+    .select('id,thumb_path,web_path,hd_path,hd_drive_id,original_name,created_at')
+    .eq('id', r.photo_id)
+    .maybeSingle();
+  const imagen = {
+    thumb_path: r.thumb_path,
+    web_path: r.web_path,
+    width: r.width,
+    height: r.height,
+    color: r.color,
+    hd_path: r.hd_path,
+    hd_drive_id: r.hd_drive_id,
+    con_marca: r.con_marca,
+  };
+  // Si algo falla, la foto vuelve a quedar en espera
+  const devolver = async () => {
+    await sb.from('gv_reexportadas').insert(r);
+  };
+
+  if (accion === 'descartar') {
+    await borrarArchivos([r]);
+    // Esa versión ya se vio: la subida automática no la vuelve a mandar
+    if (orig) await sb.from('gv_photos').update({ fuente: r.fuente }).eq('id', orig.id);
+  } else if (accion === 'reemplazar' && orig) {
+    const { error } = await sb.from('gv_photos').update({ ...imagen, fuente: r.fuente }).eq('id', orig.id);
+    if (error) {
+      await devolver();
+      throw new Error(error.message);
+    }
+    await borrarArchivos([orig]);
+    await broadcast(r.event_id, 'reemplazada', {
+      id: orig.id,
+      thumb: publicUrl(r.thumb_path),
+      web: publicUrl(r.web_path),
+      w: r.width,
+      h: r.height,
+      color: r.color || '#222',
+      name: orig.original_name,
+      at: orig.created_at,
+    });
+  } else {
+    // «nueva» (o «reemplazar» si la original ya no existe)
+    const nombre = orig ? await nombreLibre(r.event_id, r.original_name) : r.original_name;
+    const { data: row, error } = await sb
+      .from('gv_photos')
+      .insert({ id: r.id, event_id: r.event_id, ...imagen, original_name: nombre })
+      .select('id,created_at')
+      .single();
+    if (error) {
+      await devolver();
+      throw new Error(error.message);
+    }
+    if (orig) await sb.from('gv_photos').update({ fuente: r.fuente }).eq('id', orig.id);
+    await broadcast(r.event_id, 'foto', {
+      id: row.id,
+      thumb: publicUrl(r.thumb_path),
+      web: publicUrl(r.web_path),
+      w: r.width,
+      h: r.height,
+      color: r.color || '#222',
+      name: nombre,
+      at: row.created_at,
+    });
+  }
+  revalidarEvento(r.event_id);
 }
 
 /** Borra varias fotos de un evento de una vez (modo «Seleccionar» del panel). */

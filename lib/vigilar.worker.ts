@@ -4,13 +4,15 @@
  * Revisa cada pocos segundos la carpeta que eligió el fotógrafo, espera a que cada
  * archivo termine de escribirse, lo achica igual que el script de la notebook
  * (2048 px + miniatura 720 px) y lo manda a /api/upload con la sesión del navegador.
- * Nunca sube dos veces el mismo número de cámara.
+ * Nunca sube dos veces el mismo número de cámara. Si una foto ya subida se vuelve a exportar
+ * (mismo número, archivo distinto), la manda como «reexportada»: queda en espera en el panel
+ * hasta que el fotógrafo decide si reemplaza la original o sube como foto nueva.
  *
  * Mensajes que recibe:  { tipo: 'empezar', dir, slug }  ·  { tipo: 'parar' }
  * Mensajes que manda:   { tipo: 'estado', ... }  ·  { tipo: 'foto', nombre, estado, msg? }
  */
 
-export type EstadoFoto = 'subiendo' | 'ok' | 'repetida' | 'error';
+export type EstadoFoto = 'subiendo' | 'ok' | 'repetida' | 'pendiente' | 'error';
 export type MensajeWorker =
   | { tipo: 'estado'; estado: 'conectando' | 'vigilando' | 'detenido' | 'error'; msg?: string; enGaleria?: number; enCola?: number }
   | { tipo: 'foto'; nombre: string; estado: EstadoFoto; msg?: string };
@@ -42,7 +44,10 @@ const enGaleria = new Set<string>();
 const enCurso = new Set<string>();
 const descartadas = new Set<string>(); // fallaron muchas veces o no se pueden abrir: no se reintentan solas
 const vistas = new Map<string, string>(); // número → "tamaño:fecha" de la última revisión
-const cola: { nombre: string; handle: FileHandle; intento: number }[] = [];
+// número → firma del archivo que ya está en la galería (o en espera). Si el archivo cambia, es una reexportación.
+const conocidas = new Map<string, string>();
+type Tarea = { nombre: string; handle: FileHandle; intento: number; firma: string; reexportada: boolean };
+const cola: Tarea[] = [];
 let activos = 0;
 
 /** Número de cámara: nombre sin extensión, en mayúsculas (igual que el script y la subida web). */
@@ -68,22 +73,35 @@ async function* archivos(d: DirHandle, nivel = 0): AsyncGenerator<FileHandle> {
   }
 }
 
-/** Una pasada por la carpeta: encola lo nuevo que ya terminó de escribirse. */
+/** Una pasada por la carpeta: encola lo nuevo (o reexportado) que ya terminó de escribirse. */
 async function revisar() {
   if (!dir || !activo) return;
   const yo = vuelta;
   try {
+    // Por número de cámara, el archivo más reciente («DSC_1 (1).jpg» pisa a «DSC_1.jpg»)
+    const porNumero = new Map<string, { h: FileHandle; firma: string; size: number; t: number }>();
     for await (const h of archivos(dir)) {
       if (!activo || yo !== vuelta) return;
       const nombre = numeroDeCamara(h.name);
-      if (!nombre || enGaleria.has(nombre) || enCurso.has(nombre) || descartadas.has(nombre)) continue;
+      if (!nombre || enCurso.has(nombre) || descartadas.has(nombre)) continue;
       const f = await h.getFile();
-      const firma = `${f.size}:${f.lastModified}`;
+      const prev = porNumero.get(nombre);
+      if (!prev || f.lastModified > prev.t) porNumero.set(nombre, { h, firma: `${f.size}:${f.lastModified}`, size: f.size, t: f.lastModified });
+    }
+    for (const [nombre, { h, firma, size }] of porNumero) {
+      let reexportada = false;
+      if (enGaleria.has(nombre)) {
+        const antes = conocidas.get(nombre);
+        // Foto subida antes de que existiera la firma: la de ahora queda como referencia
+        if (!antes) conocidas.set(nombre, firma);
+        if (!antes || antes === firma) continue;
+        reexportada = true;
+      }
       // Igual que en la revisión anterior = Lightroom ya terminó de exportarla
-      if (f.size > 0 && vistas.get(nombre) === firma) {
+      if (size > 0 && vistas.get(nombre) === firma) {
         vistas.delete(nombre);
         enCurso.add(nombre);
-        cola.push({ nombre, handle: h, intento: 0 });
+        cola.push({ nombre, handle: h, intento: 0, firma, reexportada });
       } else {
         vistas.set(nombre, firma);
       }
@@ -136,7 +154,7 @@ async function preparar(file: File) {
   return { webBlob, miniBlob, w: web.width, h: web.height, color };
 }
 
-async function subir(t: { nombre: string; handle: FileHandle; intento: number }) {
+async function subir(t: Tarea) {
   ctx.postMessage({ tipo: 'foto', nombre: t.nombre, estado: 'subiendo' });
   let p: Awaited<ReturnType<typeof preparar>>;
   try {
@@ -153,6 +171,8 @@ async function subir(t: { nombre: string; handle: FileHandle; intento: number })
   form.set('w', String(p.w));
   form.set('h', String(p.h));
   form.set('color', p.color);
+  form.set('fuente', t.firma);
+  if (t.reexportada) form.set('reexportada', '1');
   form.set('web', p.webBlob, `${t.nombre}.jpg`);
   form.set('thumb', p.miniBlob, `${t.nombre}_t.${p.miniBlob.type === 'image/webp' ? 'webp' : 'jpg'}`);
 
@@ -169,7 +189,8 @@ async function subir(t: { nombre: string; handle: FileHandle; intento: number })
     if (!res.ok) throw new Error(data.error || `error ${res.status}`);
     enCurso.delete(t.nombre);
     enGaleria.add(t.nombre);
-    ctx.postMessage({ tipo: 'foto', nombre: t.nombre, estado: data.dup ? 'repetida' : 'ok' });
+    conocidas.set(t.nombre, t.firma);
+    ctx.postMessage({ tipo: 'foto', nombre: t.nombre, estado: data.pendiente ? 'pendiente' : data.dup ? 'repetida' : 'ok' });
   } catch (e) {
     // Sin señal o error del servidor: reintenta con espera creciente, como el script
     t.intento++;
@@ -207,7 +228,9 @@ async function empezar(nuevoDir: DirHandle, nuevoSlug: string) {
     const data = await res.json().catch(() => ({}));
     if (!res.ok) throw new Error(res.status === 401 ? 'Se cerró tu sesión. Volvé a ingresar.' : data.error || `error ${res.status}`);
     enGaleria.clear();
+    conocidas.clear();
     for (const n of data.names as string[]) enGaleria.add(n);
+    for (const [n, f] of Object.entries((data.fuentes ?? {}) as Record<string, string>)) conocidas.set(n, f);
   } catch (e) {
     activo = false;
     estado({ estado: 'error', msg: (e as Error).message || 'No me pude conectar a la galería.' });

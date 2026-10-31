@@ -1,8 +1,9 @@
 import { timingSafeEqual, randomUUID } from 'node:crypto';
 import { NextResponse } from 'next/server';
+import { revalidatePath } from 'next/cache';
 import { cookies } from 'next/headers';
 import { ADMIN_COOKIE, adminToken } from '@/lib/auth';
-import { BUCKET, broadcast, db, getEventBySlug, publicUrl, type EventRow } from '@/lib/server';
+import { BUCKET, borrarArchivos, broadcast, db, getEventBySlug, publicUrl, type EventRow } from '@/lib/server';
 import { borrarHD, guardarHD } from '@/lib/hd';
 import { versionesConMarca } from '@/lib/marca-de-agua';
 import { accesoEvento } from '@/lib/acceso';
@@ -42,7 +43,11 @@ async function textoMarca(fotografoId: string | null | undefined, evento: string
 const deny = () => NextResponse.json({ error: 'Contraseña incorrecta' }, { status: 401 });
 const noExiste = (slug: string) => NextResponse.json({ error: `No existe el evento "${slug}"` }, { status: 404 });
 
-/** Datos del evento + números de cámara que ya están subidos (para no repetir). */
+/**
+ * Datos del evento + números de cámara que ya están subidos (para no repetir) y, por número,
+ * la firma del archivo con que se subió (o la de la versión en espera, si hay una):
+ * así la subida automática reconoce cuándo una foto se volvió a exportar retocada.
+ */
 export async function GET(req: Request) {
   const slug = new URL(req.url).searchParams.get('evento') || '';
   const ev = await getEventBySlug(slug);
@@ -51,20 +56,31 @@ export async function GET(req: Request) {
   if (!(await authorized(req, ev))) return deny();
 
   const names: string[] = [];
+  const fuentes: Record<string, string> = {};
   for (let from = 0; ; from += 1000) {
     const { data, error } = await db()
       .from('gv_photos')
-      .select('original_name')
+      .select('original_name,fuente')
       .eq('event_id', ev.id)
       .range(from, from + 999);
     if (error) return NextResponse.json({ error: error.message }, { status: 500 });
-    names.push(...data.map((r) => r.original_name as string));
+    for (const r of data) {
+      names.push(r.original_name as string);
+      if (r.fuente) fuentes[r.original_name as string] = r.fuente as string;
+    }
     if (data.length < 1000) break;
   }
-  return NextResponse.json({ event: { id: ev.id, name: ev.name, slug: ev.slug }, names });
+  // Las versiones en espera cuentan como ya vistas: no se vuelven a mandar
+  const { data: espera } = await db().from('gv_reexportadas').select('original_name,fuente').eq('event_id', ev.id);
+  for (const r of espera ?? []) if (r.fuente) fuentes[r.original_name as string] = r.fuente as string;
+  return NextResponse.json({ event: { id: ev.id, name: ev.name, slug: ev.slug }, names, fuentes });
 }
 
-/** Recibe una foto ya achicada (web + miniatura) y la publica. */
+/**
+ * Recibe una foto ya achicada (web + miniatura) y la publica.
+ * Si el número de cámara ya está en la galería y llega marcada como «reexportada» con otra firma
+ * de archivo, no se publica: queda en espera en el panel hasta que el fotógrafo decide.
+ */
 export async function POST(req: Request) {
   const form = await req.formData();
   const slug = String(form.get('evento') || '');
@@ -74,6 +90,9 @@ export async function POST(req: Request) {
   const color = String(form.get('color') || '') || null;
   const web = form.get('web');
   const thumb = form.get('thumb');
+  // Firma del archivo de origen ("tamaño:fecha") y si es una versión nueva de una foto ya subida
+  const fuente = String(form.get('fuente') || '').slice(0, 80) || null;
+  const reexportada = form.get('reexportada') === '1';
 
   if (!name || !(web instanceof File) || !(thumb instanceof File) || !width || !height) {
     return NextResponse.json({ error: 'Datos incompletos' }, { status: 400 });
@@ -85,11 +104,20 @@ export async function POST(req: Request) {
   const sb = db();
   const { data: existe } = await sb
     .from('gv_photos')
-    .select('id')
+    .select('id,fuente')
     .eq('event_id', ev.id)
     .eq('original_name', name)
     .maybeSingle();
-  if (existe) return NextResponse.json({ dup: true });
+  if (existe) {
+    // Sin firma o sin marca de reexportada: es la misma foto, no se repite
+    if (!reexportada || !fuente) {
+      if (fuente && !existe.fuente) await sb.from('gv_photos').update({ fuente }).eq('id', existe.id);
+      return NextResponse.json({ dup: true });
+    }
+    if (existe.fuente === fuente) return NextResponse.json({ dup: true });
+    const { data: yaEnEspera } = await sb.from('gv_reexportadas').select('fuente').eq('photo_id', existe.id).maybeSingle();
+    if (yaEnEspera?.fuente === fuente) return NextResponse.json({ pendiente: true });
+  }
 
   const id = randomUUID();
   const webPath = `${ev.id}/${id}.jpg`;
@@ -136,6 +164,42 @@ export async function POST(req: Request) {
     }
   }
 
+  if (existe) {
+    // Versión retocada de una foto que ya está: queda en espera, los invitados no la ven todavía.
+    // Si ya había otra en espera para la misma foto, la nueva la pisa.
+    const { data: anterior } = await sb
+      .from('gv_reexportadas')
+      .select('thumb_path,web_path,hd_path,hd_drive_id')
+      .eq('photo_id', existe.id)
+      .maybeSingle();
+    const { error: e2 } = await sb.from('gv_reexportadas').upsert(
+      {
+        event_id: ev.id,
+        photo_id: existe.id,
+        original_name: name,
+        web_path: webPath,
+        thumb_path: thumbPath,
+        hd_path: hd?.hd_path ?? null,
+        hd_drive_id: hd?.hd_drive_id ?? null,
+        con_marca: !!hd,
+        width: ancho,
+        height: alto,
+        color,
+        fuente,
+        created_at: new Date().toISOString(),
+      },
+      { onConflict: 'photo_id' }
+    );
+    if (e2) {
+      await limpiar();
+      return NextResponse.json({ error: e2.message }, { status: 500 });
+    }
+    if (anterior) await borrarArchivos([anterior]);
+    revalidatePath(`/admin/${ev.id}`);
+    revalidatePath(`/panel/eventos/${ev.id}`);
+    return NextResponse.json({ pendiente: true });
+  }
+
   const { data: row, error } = await sb
     .from('gv_photos')
     .insert({
@@ -150,6 +214,7 @@ export async function POST(req: Request) {
       height: alto,
       color,
       original_name: name,
+      fuente,
     })
     .select('id,created_at')
     .single();
