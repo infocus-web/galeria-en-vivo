@@ -8,6 +8,7 @@ type P = {
   id: string;
   thumb: string;
   web: string;
+  tomada: string | null;
   at: string;
   w: number;
   h: number;

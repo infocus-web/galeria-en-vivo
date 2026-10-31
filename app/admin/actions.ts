@@ -311,7 +311,7 @@ export async function resolverReexportada(form: FormData) {
   if (!tomada?.length) return;
   const { data: orig } = await sb
     .from('gv_photos')
-    .select('id,thumb_path,web_path,hd_path,hd_drive_id,original_name,created_at')
+    .select('id,thumb_path,web_path,hd_path,hd_drive_id,original_name,tomada_at,created_at')
     .eq('id', r.photo_id)
     .maybeSingle();
   const imagen = {
@@ -334,7 +334,8 @@ export async function resolverReexportada(form: FormData) {
     // Esa versión ya se vio: la subida automática no la vuelve a mandar
     if (orig) await sb.from('gv_photos').update({ fuente: r.fuente }).eq('id', orig.id);
   } else if (accion === 'reemplazar' && orig) {
-    const { error } = await sb.from('gv_photos').update({ ...imagen, fuente: r.fuente }).eq('id', orig.id);
+    const tomada = r.tomada_at ?? orig.tomada_at ?? null;
+    const { error } = await sb.from('gv_photos').update({ ...imagen, fuente: r.fuente, tomada_at: tomada }).eq('id', orig.id);
     if (error) {
       await devolver();
       throw new Error(error.message);
@@ -349,13 +350,14 @@ export async function resolverReexportada(form: FormData) {
       color: r.color || '#222',
       name: orig.original_name,
       at: orig.created_at,
+      tomada,
     });
   } else {
     // «nueva» (o «reemplazar» si la original ya no existe)
     const nombre = orig ? await nombreLibre(r.event_id, r.original_name) : r.original_name;
     const { data: row, error } = await sb
       .from('gv_photos')
-      .insert({ id: r.id, event_id: r.event_id, ...imagen, original_name: nombre })
+      .insert({ id: r.id, event_id: r.event_id, ...imagen, original_name: nombre, tomada_at: r.tomada_at ?? orig?.tomada_at ?? null })
       .select('id,created_at')
       .single();
     if (error) {
@@ -372,6 +374,7 @@ export async function resolverReexportada(form: FormData) {
       color: r.color || '#222',
       name: nombre,
       at: row.created_at,
+      tomada: r.tomada_at ?? orig?.tomada_at ?? null,
     });
   }
   revalidarEvento(r.event_id);

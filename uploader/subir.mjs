@@ -68,6 +68,8 @@ let evento;
 const yaSubidas = new Set();
 // número → firma ("tamaño:fecha") del archivo que ya está en la galería o en espera
 const conocidas = new Map();
+// Fotos que están en la galería sin hora de captura: se completa leyendo el archivo
+const sinHora = new Set();
 try {
   const r = await fetch(`${URL_BASE}/api/upload?evento=${encodeURIComponent(SLUG)}`, { headers: auth });
   const data = await r.json().catch(() => ({}));
@@ -78,6 +80,7 @@ try {
   evento = data.event;
   data.names.forEach((n) => yaSubidas.add(n));
   Object.entries(data.fuentes || {}).forEach(([n, f]) => conocidas.set(n, f));
+  (data.sinHora || []).forEach((n) => sinHora.add(n));
 } catch (e) {
   console.error(`\n✗ No me pude conectar a ${URL_BASE}: ${e.message}\n`);
   process.exit(1);
@@ -97,6 +100,95 @@ let activos = 0;
 let subidasSesion = 0;
 let repetidas = 0;
 
+// ───────── hora de captura (EXIF) ─────────
+/** Hora en que se sacó la foto, leída del EXIF del JPG (hora local de esta notebook). null si no la tiene. */
+function horaDeCaptura(archivo) {
+  let buf;
+  try {
+    const fd = fs.openSync(archivo, 'r');
+    buf = Buffer.alloc(256 * 1024);
+    const n = fs.readSync(fd, buf, 0, buf.length, 0);
+    fs.closeSync(fd);
+    buf = buf.subarray(0, n);
+  } catch {
+    return null;
+  }
+  try {
+    if (buf.length < 4 || buf.readUInt16BE(0) !== 0xffd8) return null;
+    let o = 2;
+    while (o + 4 <= buf.length) {
+      if (buf[o] !== 0xff) return null;
+      const marca = buf[o + 1];
+      if (marca === 0xda || marca === 0xd9) return null;
+      const largo = buf.readUInt16BE(o + 2);
+      if (marca === 0xe1 && o + 10 <= buf.length && buf.readUInt32BE(o + 4) === 0x45786966) {
+        const t = o + 10;
+        const fin = Math.min(buf.length, o + 2 + largo);
+        const le = buf.readUInt16BE(t) === 0x4949;
+        const u16 = (p) => (le ? buf.readUInt16LE(p) : buf.readUInt16BE(p));
+        const u32 = (p) => (le ? buf.readUInt32LE(p) : buf.readUInt32BE(p));
+        const buscar = (ifd, tag) => {
+          const p = t + ifd;
+          if (p + 2 > fin) return null;
+          const n = u16(p);
+          for (let i = 0; i < n; i++) {
+            const e = p + 2 + i * 12;
+            if (e + 12 > fin) break;
+            if (u16(e) === tag) return e;
+          }
+          return null;
+        };
+        const texto = (e) => {
+          if (e === null) return null;
+          const n = u32(e + 4);
+          const off = n <= 4 ? e + 8 : t + u32(e + 8);
+          if (off + n > fin) return null;
+          return buf.toString('latin1', off, off + n).replace(/\0.*$/, '');
+        };
+        const ifd0 = u32(t + 4);
+        let fecha = null;
+        const ptr = buscar(ifd0, 0x8769);
+        if (ptr !== null) {
+          const exif = u32(ptr + 8);
+          fecha = texto(buscar(exif, 0x9003)) || texto(buscar(exif, 0x9004));
+        }
+        if (!fecha) fecha = texto(buscar(ifd0, 0x0132));
+        const m = fecha && /^(\d{4}):(\d{2}):(\d{2}) (\d{2}):(\d{2}):(\d{2})/.exec(fecha);
+        if (!m) return null;
+        const d = new Date(+m[1], +m[2] - 1, +m[3], +m[4], +m[5], +m[6]);
+        return Number.isNaN(d.getTime()) || d.getFullYear() < 1990 ? null : d.toISOString();
+      }
+      o += 2 + largo;
+    }
+  } catch {
+    // archivo raro o cortado
+  }
+  return null;
+}
+
+// Horas de captura de fotos ya subidas, que se mandan de a tandas
+const horasPendientes = {};
+let timerHoras;
+function mandarHoras() {
+  clearTimeout(timerHoras);
+  timerHoras = setTimeout(async () => {
+    const horas = { ...horasPendientes };
+    if (!Object.keys(horas).length) return;
+    for (const n of Object.keys(horas)) delete horasPendientes[n];
+    try {
+      const r = await fetch(`${URL_BASE}/api/upload`, {
+        method: 'PATCH',
+        headers: { ...auth, 'Content-Type': 'application/json' },
+        body: JSON.stringify({ evento: evento.slug, horas }),
+      });
+      const res = await r.json().catch(() => ({}));
+      if (res.actualizadas) log('🕒', `Hora de captura completada en ${res.actualizadas} fotos que ya estaban`);
+    } catch {
+      // sin señal: no es grave, la galería las ordena por hora de subida
+    }
+  }, 2000);
+}
+
 /** Firma del archivo: tamaño + fecha de modificación (igual que la subida desde el navegador). */
 function firmaDe(archivo) {
   try {
@@ -114,6 +206,14 @@ function encolar(archivo, inicial) {
   const firma = firmaDe(archivo);
   if (enCurso.has(numero)) return;
   let reexportada = false;
+  if (yaSubidas.has(numero) && sinHora.has(numero)) {
+    sinHora.delete(numero);
+    const hora = horaDeCaptura(archivo);
+    if (hora) {
+      horasPendientes[numero] = hora;
+      mandarHoras();
+    }
+  }
   if (yaSubidas.has(numero)) {
     const antes = conocidas.get(numero);
     // Foto subida antes de que existiera la firma: la de ahora queda como referencia
@@ -190,6 +290,8 @@ async function procesar({ archivo, numero, firma, reexportada }) {
   form.set('h', String(web.info.height));
   form.set('color', color);
   if (firma) form.set('fuente', firma);
+  const tomada = horaDeCaptura(archivo);
+  if (tomada) form.set('tomada', tomada);
   if (reexportada) form.set('reexportada', '1');
   form.set('web', new Blob([web.data], { type: 'image/jpeg' }), `${numero}.jpg`);
   form.set('thumb', new Blob([mini], { type: 'image/webp' }), `${numero}_t.webp`);

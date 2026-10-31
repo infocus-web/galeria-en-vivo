@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { ClientPhoto, TipoLupa } from '@/lib/server';
+import { compararCaptura } from '@/lib/exif';
 import { montarLupa, type LupaMontada } from '@/lib/lupaNitida';
 import { BarraCarrito, BotonVisor, MarcaTile, PanelCarrito, VentaCabecera, useCarrito, type VentaInfo } from './Carrito';
 
@@ -73,7 +74,6 @@ function colsFor(w: number) {
 }
 
 /** Ordena (más nuevas primero) y saca repetidas por id o por número de cámara. */
-const natural = new Intl.Collator('es', { numeric: true, sensitivity: 'base' });
 
 function merge(incoming: ClientPhoto[], prev: ClientPhoto[], asc = false) {
   const seen = new Set<string>();
@@ -85,7 +85,8 @@ function merge(incoming: ClientPhoto[], prev: ClientPhoto[], asc = false) {
     seen.add(k);
     out.push(p);
   }
-  if (asc) return out.sort((a, b) => natural.compare(a.name, b.name));
+  // De la primera a la última: por hora de captura (las dos cámaras quedan intercaladas)
+  if (asc) return out.sort(compararCaptura);
   return out.sort((a, b) => (a.at < b.at ? 1 : a.at > b.at ? -1 : 0));
 }
 
@@ -190,6 +191,33 @@ export default function Gallery(props: Props) {
     setPending(cambiar);
   }, []);
 
+  /**
+   * Pide al servidor la versión actual de unas fotos: se reemplazaron por su versión retocada
+   * mientras este celular no escuchaba (o la imagen vieja ya no existe).
+   */
+  const pedidas = useRef(new Set<string>());
+  const actualizar = useCallback(
+    async (ids: string[]) => {
+      const faltan = ids.filter((id) => !pedidas.current.has(id)).slice(0, 50);
+      if (!faltan.length) return;
+      faltan.forEach((id) => pedidas.current.add(id));
+      try {
+        const r = await fetch(`/api/e/${slug}/fotos?ids=${faltan.join(',')}`, { cache: 'no-store' });
+        if (!r.ok) return;
+        const data = (await r.json()) as { photos: ClientPhoto[] };
+        data.photos.forEach((p) => replace(p));
+      } catch {
+        /* sin señal: se reintenta en el próximo chequeo */
+      } finally {
+        // No se vuelve a pedir la misma foto enseguida (por si falla en loop)
+        setTimeout(() => faltan.forEach((id) => pedidas.current.delete(id)), 10000);
+      }
+    },
+    [slug, replace]
+  );
+  const actualizarRef = useRef(actualizar);
+  actualizarRef.current = actualizar;
+
   const flushPending = useCallback(() => {
     const items = pendingRef.current;
     if (!items.length) return;
@@ -255,6 +283,7 @@ export default function Gallery(props: Props) {
         const data = (await r.json()) as {
           photos: ClientPhoto[];
           recentIds: string[];
+          recentWeb?: string[];
           settings: { allowDownload: boolean; allowShare: boolean };
         };
         if (data.photos.length) receiveRef.current(data.photos);
@@ -266,6 +295,16 @@ export default function Gallery(props: Props) {
         const cut = cur.find((p) => p.id === lastId);
         if (cut) cur.filter((p) => p.at >= cut.at && !ids.has(p.id)).forEach((p) => remove(p.id));
         else if (data.recentIds.length === 0) cur.forEach((p) => remove(p.id));
+        // Fotos reemplazadas por su versión retocada mientras no llegaba el aviso en vivo
+        if (data.recentWeb) {
+          const webDe = new Map(cur.map((p) => [p.id, p.web]));
+          const viejas = data.recentIds.filter((id, i) => {
+            const w = webDe.get(id);
+            const actual = data.recentWeb![i];
+            return !!w && !!actual && !w.includes(actual);
+          });
+          if (viejas.length) actualizarRef.current(viejas);
+        }
       } catch {
         /* sin señal: se reintenta en el próximo ciclo */
       } finally {
@@ -364,6 +403,7 @@ export default function Gallery(props: Props) {
                     fresh={freshIds.has(p.id)}
                     eager={(rank.get(p.id) ?? 99) < cols * 2}
                     onOpen={() => setOpen(rank.get(p.id) ?? 0)}
+                    onStale={() => actualizar([p.id])}
                     marca={venta ? <MarcaTile elegida={carrito.sel.has(p.id)} onClick={() => carrito.alternar(p.id)} /> : undefined}
                   />
                 ))}
@@ -390,6 +430,7 @@ export default function Gallery(props: Props) {
           eventName={name}
           lupa={venta ? venta.lupa : 'no'}
           slug={slug}
+          onStale={(id) => actualizar([id])}
           extra={venta ? (p) => <BotonVisor elegida={carrito.sel.has(p.id)} precio={precioFoto} onClick={() => carrito.alternar(p.id)} /> : undefined}
         />
       )}
@@ -402,7 +443,21 @@ export default function Gallery(props: Props) {
   );
 }
 
-function Tile({ p, fresh, eager, onOpen, marca }: { p: ClientPhoto; fresh: boolean; eager: boolean; onOpen: () => void; marca?: React.ReactNode }) {
+function Tile({
+  p,
+  fresh,
+  eager,
+  onOpen,
+  onStale,
+  marca,
+}: {
+  p: ClientPhoto;
+  fresh: boolean;
+  eager: boolean;
+  onOpen: () => void;
+  onStale?: () => void;
+  marca?: React.ReactNode;
+}) {
   const [ok, setOk] = useState(false);
   const boton = (
     <button
@@ -422,6 +477,7 @@ function Tile({ p, fresh, eager, onOpen, marca }: { p: ClientPhoto; fresh: boole
         fetchpriority={eager ? 'high' : 'auto'}
         className={ok ? 'ok' : ''}
         onLoad={() => setOk(true)}
+        onError={onStale}
         ref={(el) => {
           if (el?.complete && el.naturalWidth) setOk(true);
         }}
@@ -450,6 +506,7 @@ export function Lightbox({
   extra,
   lupa = 'no',
   slug,
+  onStale,
 }: {
   photos: ClientPhoto[];
   index: number;
@@ -462,13 +519,15 @@ export function Lightbox({
   extra?: (p: ClientPhoto) => React.ReactNode;
   /** Lupa para revisar la nitidez (galerías en venta): 'nitida' sin marca de agua, 'aumento' agranda, 'no' */
   lupa?: TipoLupa;
+  /** La imagen no carga (se reemplazó por su versión retocada): pedir la actual */
+  onStale?: (id: string) => void;
   /** Evento (para pedir los pedacitos de la lupa nítida) */
   slug?: string;
 }) {
   const p = photos[index];
-  // id de la foto cuya versión HD ya terminó de cargar (así no se pisa al cambiar rápido de foto)
+  // Imagen HD que ya terminó de cargar (así no se pisa al cambiar rápido de foto ni al reemplazarla)
   const [loadedId, setLoadedId] = useState<string | null>(null);
-  const loaded = loadedId === p?.id;
+  const loaded = !!p && loadedId === p.web;
   const [toast, setToast] = useState<string | null>(null);
   const [sharing, setSharing] = useState(false);
   const track = useRef<HTMLDivElement>(null);
@@ -847,9 +906,9 @@ export function Lightbox({
       >
         <div className="lb-track" ref={track}>
           <div className="lb-zoom" ref={zoomEl}>
-          <img key={`t-${p.id}`} className="lb-img lb-thumb" src={p.thumb} alt="" draggable={false} />
+          <img key={`t-${p.thumb}`} className="lb-img lb-thumb" src={p.thumb} alt="" draggable={false} />
           <img
-            key={`w-${p.id}`}
+            key={`w-${p.web}`}
             className={`lb-img lb-full${loaded ? ' ok' : ''}`}
             src={p.web}
             alt=""
@@ -859,9 +918,10 @@ export function Lightbox({
             ref={(el) => {
               fullImg.current = el;
               // si ya estaba en caché, el evento load puede haber pasado antes
-              if (el?.complete && el.naturalWidth) setLoadedId(p.id);
+              if (el?.complete && el.naturalWidth) setLoadedId(p.web);
             }}
-            onLoad={() => setLoadedId(p.id)}
+            onLoad={() => setLoadedId(p.web)}
+            onError={() => onStale?.(p.id)}
           />
           </div>
         </div>

@@ -17,6 +17,8 @@ export type MensajeWorker =
   | { tipo: 'estado'; estado: 'conectando' | 'vigilando' | 'detenido' | 'error'; msg?: string; enGaleria?: number; enCola?: number }
   | { tipo: 'foto'; nombre: string; estado: EstadoFoto; msg?: string };
 
+import { horaDeCaptura } from './exif';
+
 type DirHandle = {
   name: string;
   kind: 'directory';
@@ -46,6 +48,14 @@ const descartadas = new Set<string>(); // fallaron muchas veces o no se pueden a
 const vistas = new Map<string, string>(); // número → "tamaño:fecha" de la última revisión
 // número → firma del archivo que ya está en la galería (o en espera). Si el archivo cambia, es una reexportación.
 const conocidas = new Map<string, string>();
+// Fotos que están en la galería sin hora de captura: se completa leyendo el archivo de la carpeta
+const sinHora = new Set<string>();
+
+/** Hora de captura del archivo (EXIF), en ISO; null si no la tiene. */
+async function horaDe(f: File) {
+  const d = horaDeCaptura(await f.slice(0, 256 * 1024).arrayBuffer());
+  return d ? d.toISOString() : null;
+}
 type Tarea = { nombre: string; handle: FileHandle; intento: number; firma: string; reexportada: boolean };
 const cola: Tarea[] = [];
 let activos = 0;
@@ -88,6 +98,26 @@ async function revisar() {
       const prev = porNumero.get(nombre);
       if (!prev || f.lastModified > prev.t) porNumero.set(nombre, { h, firma: `${f.size}:${f.lastModified}`, size: f.size, t: f.lastModified });
     }
+    // Hora de captura de las que ya estaban subidas sin ella (se manda de a tandas, sin volver a subir la foto)
+    const horas: Record<string, string> = {};
+    for (const [nombre, { h }] of porNumero) {
+      if (!sinHora.has(nombre) || !enGaleria.has(nombre)) continue;
+      sinHora.delete(nombre);
+      const hora = await horaDe(await h.getFile()).catch(() => null);
+      if (hora) horas[nombre] = hora;
+      if (Object.keys(horas).length >= 200) break;
+    }
+    if (Object.keys(horas).length) {
+      fetch('/api/upload', {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ evento: slug, horas }),
+      }).catch(() => {
+        // sin señal: en la próxima vuelta se vuelve a intentar
+        for (const n of Object.keys(horas)) sinHora.add(n);
+      });
+    }
+
     for (const [nombre, { h, firma, size }] of porNumero) {
       let reexportada = false;
       if (enGaleria.has(nombre)) {
@@ -157,8 +187,11 @@ async function preparar(file: File) {
 async function subir(t: Tarea) {
   ctx.postMessage({ tipo: 'foto', nombre: t.nombre, estado: 'subiendo' });
   let p: Awaited<ReturnType<typeof preparar>>;
+  let tomada: string | null = null;
   try {
-    p = await preparar(await t.handle.getFile());
+    const archivo = await t.handle.getFile();
+    tomada = await horaDe(archivo).catch(() => null);
+    p = await preparar(archivo);
   } catch {
     enCurso.delete(t.nombre);
     descartadas.add(t.nombre);
@@ -172,6 +205,7 @@ async function subir(t: Tarea) {
   form.set('h', String(p.h));
   form.set('color', p.color);
   form.set('fuente', t.firma);
+  if (tomada) form.set('tomada', tomada);
   if (t.reexportada) form.set('reexportada', '1');
   form.set('web', p.webBlob, `${t.nombre}.jpg`);
   form.set('thumb', p.miniBlob, `${t.nombre}_t.${p.miniBlob.type === 'image/webp' ? 'webp' : 'jpg'}`);
@@ -231,6 +265,8 @@ async function empezar(nuevoDir: DirHandle, nuevoSlug: string) {
     conocidas.clear();
     for (const n of data.names as string[]) enGaleria.add(n);
     for (const [n, f] of Object.entries((data.fuentes ?? {}) as Record<string, string>)) conocidas.set(n, f);
+    sinHora.clear();
+    for (const n of (data.sinHora ?? []) as string[]) sinHora.add(n);
   } catch (e) {
     activo = false;
     estado({ estado: 'error', msg: (e as Error).message || 'No me pude conectar a la galería.' });

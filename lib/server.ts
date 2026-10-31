@@ -77,6 +77,8 @@ export type PhotoRow = {
   con_marca?: boolean;
   print_size?: string | null;
   print_qty?: number;
+  /** Hora en que se sacó la foto (EXIF); null si el archivo no la tenía */
+  tomada_at?: string | null;
   created_at: string;
 };
 
@@ -99,7 +101,7 @@ export function siteUrl() {
 }
 
 export const PHOTO_FIELDS =
-  'id,event_id,thumb_path,web_path,width,height,color,original_name,hidden,to_print,print_size,print_qty,created_at';
+  'id,event_id,thumb_path,web_path,width,height,color,original_name,hidden,to_print,print_size,print_qty,tomada_at,created_at';
 
 export async function getEventBySlug(slug: string) {
   const { data } = await db().from('gv_events').select('*').eq('slug', slug).maybeSingle();
@@ -150,6 +152,8 @@ export function toClient(p: PhotoRow) {
     color: p.color || '#222',
     name: p.original_name,
     at: p.created_at,
+    /** Hora de captura (orden «de la primera a la última»); si falta se usa la de subida */
+    tomada: p.tomada_at ?? null,
   };
 }
 export type ClientPhoto = ReturnType<typeof toClient>;

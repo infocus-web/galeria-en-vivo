@@ -6,6 +6,7 @@ import ClientPhotos from './ClientPhotos';
 import CambiarClave from './CambiarClave';
 import { DescargarTodo, Renovar } from './Album';
 import { albumStatus, applyMpPayment, fechaLarga, pesos } from '@/lib/album';
+import { compararCaptura } from '@/lib/exif';
 
 export const dynamic = 'force-dynamic';
 
@@ -58,6 +59,7 @@ export default async function ClienteFotos({
     thumb: publicUrl(p.thumb_path),
     web: publicUrl(p.web_path),
     at: p.created_at,
+    tomada: p.tomada_at ?? null,
     w: p.width,
     h: p.height,
     color: p.color || '#ddd',
@@ -68,8 +70,7 @@ export default async function ClienteFotos({
     qty: p.print_qty || 1,
   }));
   if (ev.sort_order === 'asc') {
-    const nat = new Intl.Collator('es', { numeric: true, sensitivity: 'base' });
-    photos.sort((a, b) => nat.compare(a.name, b.name));
+    photos.sort(compararCaptura);
   }
   const pedidos = await getPrintOrders(ev.id);
   const visibles = photos.filter((p) => !p.hidden).length;

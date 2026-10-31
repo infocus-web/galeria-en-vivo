@@ -58,7 +58,7 @@ export default function EventSettings({
           Orden de las fotos en la galería
           <select name="sort_order" defaultValue={ev.sort_order ?? 'desc'}>
             <option value="desc">Más nuevas arriba (ideal durante el evento)</option>
-            <option value="asc">De la primera a la última (por número)</option>
+            <option value="asc">De la primera a la última (por hora en que se sacó)</option>
           </select>
         </label>
       </div>

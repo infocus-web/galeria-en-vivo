@@ -57,23 +57,26 @@ export async function GET(req: Request) {
 
   const names: string[] = [];
   const fuentes: Record<string, string> = {};
+  // Fotos sin hora de captura: la subida automática la completa leyendo el archivo de la carpeta
+  const sinHora: string[] = [];
   for (let from = 0; ; from += 1000) {
     const { data, error } = await db()
       .from('gv_photos')
-      .select('original_name,fuente')
+      .select('original_name,fuente,tomada_at')
       .eq('event_id', ev.id)
       .range(from, from + 999);
     if (error) return NextResponse.json({ error: error.message }, { status: 500 });
     for (const r of data) {
       names.push(r.original_name as string);
       if (r.fuente) fuentes[r.original_name as string] = r.fuente as string;
+      if (!r.tomada_at) sinHora.push(r.original_name as string);
     }
     if (data.length < 1000) break;
   }
   // Las versiones en espera cuentan como ya vistas: no se vuelven a mandar
   const { data: espera } = await db().from('gv_reexportadas').select('original_name,fuente').eq('event_id', ev.id);
   for (const r of espera ?? []) if (r.fuente) fuentes[r.original_name as string] = r.fuente as string;
-  return NextResponse.json({ event: { id: ev.id, name: ev.name, slug: ev.slug }, names, fuentes });
+  return NextResponse.json({ event: { id: ev.id, name: ev.name, slug: ev.slug }, names, fuentes, sinHora });
 }
 
 /**
@@ -93,6 +96,9 @@ export async function POST(req: Request) {
   // Firma del archivo de origen ("tamaño:fecha") y si es una versión nueva de una foto ya subida
   const fuente = String(form.get('fuente') || '').slice(0, 80) || null;
   const reexportada = form.get('reexportada') === '1';
+  // Hora de captura leída del EXIF en la notebook (ISO); sin ella se ordena por hora de subida
+  const t = Date.parse(String(form.get('tomada') || ''));
+  const tomada = Number.isFinite(t) ? new Date(t).toISOString() : null;
 
   if (!name || !(web instanceof File) || !(thumb instanceof File) || !width || !height) {
     return NextResponse.json({ error: 'Datos incompletos' }, { status: 400 });
@@ -186,6 +192,7 @@ export async function POST(req: Request) {
         height: alto,
         color,
         fuente,
+        tomada_at: tomada,
         created_at: new Date().toISOString(),
       },
       { onConflict: 'photo_id' }
@@ -215,6 +222,7 @@ export async function POST(req: Request) {
       color,
       original_name: name,
       fuente,
+      tomada_at: tomada,
     })
     .select('id,created_at')
     .single();
@@ -233,6 +241,44 @@ export async function POST(req: Request) {
     color: color || '#222',
     name,
     at: row.created_at,
+    tomada,
   });
   return NextResponse.json({ ok: true, id: row.id });
+}
+
+/**
+ * Completa la hora de captura de fotos que ya estaban subidas sin ella (la manda la subida
+ * automática al leer la carpeta). Solo llena las vacías; las versiones «-2» de la misma foto también.
+ * Cuerpo: { evento, horas: { "DSC_1234": "2026-10-31T13:02:11.000Z", ... } }
+ */
+export async function PATCH(req: Request) {
+  const body = (await req.json().catch(() => null)) as { evento?: string; horas?: Record<string, string> } | null;
+  const slug = String(body?.evento || '');
+  const ev = await getEventBySlug(slug);
+  if (!ev) return (await esAdminOScript(req)) ? noExiste(slug) : deny();
+  if (!(await authorized(req, ev))) return deny();
+
+  const sb = db();
+  let actualizadas = 0;
+  for (const [nombre, iso] of Object.entries(body?.horas ?? {}).slice(0, 500)) {
+    const t = Date.parse(iso);
+    const name = String(nombre).trim().toUpperCase();
+    if (!name || !Number.isFinite(t)) continue;
+    const tomada_at = new Date(t).toISOString();
+    const [a, b] = await Promise.all([
+      sb.from('gv_photos').update({ tomada_at }).eq('event_id', ev.id).eq('original_name', name).is('tomada_at', null).select('id'),
+      sb
+        .from('gv_photos')
+        .update({ tomada_at })
+        .eq('event_id', ev.id)
+        .like('original_name', `${name.replace(/[\\%_]/g, '\\$&')}-%`)
+        .is('tomada_at', null)
+        .select('id'),
+    ]);
+    actualizadas += (a.data?.length ?? 0) + (b.data?.length ?? 0);
+  }
+  if (actualizadas) {
+    revalidatePath(`/e/${ev.slug}`);
+  }
+  return NextResponse.json({ ok: true, actualizadas });
 }
