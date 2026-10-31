@@ -1,0 +1,39 @@
+feature,area,priority,original,clone,notes
+Buscar el colegio en una lista desde el inicio,acceso,must,yes,no,S01; cada turno es una entrada aparte
+Ingresar con Google por colegio,acceso,must,yes,no,S02/S03
+Acceso con un link directo que manda el colegio,acceso,must,yes,no,"preguntas del panel: ""acceso con link directo"""
+Varios hijos de una familia en una sola cuenta,panel de la familia,must,yes,no,S08
+Encargar la carpeta anual antes del día de la foto,pedidos,must,yes,no,S06 no vista
+Copias extra para familiares,pedidos,must,yes,no,"""copias para abuelos o padrinos"""
+Pagar en línea con Mercado Pago o tarjeta,pagos,must,yes,no,S07
+Elegir pagar en efectivo con el monto por hijo a la vista,pagos,must,yes,no,"S08 ""sobre cerrado con nombre y curso"""
+Panel de la familia con fecha turno cantidad y estado de pago por hijo,panel de la familia,must,yes,no,S08
+Mostrar la fecha reprogramada junto a la anterior,panel de la familia,must,yes,no,"S08 ""Reprogramada (antes: 16/03)"""
+Estado de entrega de cada pedido,panel de la familia,must,yes,no,En preparación / en el colegio
+Panel interno: colegios cursos fechas alumnos,panel interno,must,yes,no,S14 deducida
+Panel interno: pedidos por curso y seguimiento de entregas,panel interno,must,yes,no,S14 deducida
+Varias tomas por alumno y la familia elige una (Tarjetas Muestra),elección,should,yes,no,S09; es la modalidad que recomiendan
+Modalidad con una sola foto elegida por el fotógrafo (Tradicional),elección,should,yes,no,
+Descarga digital incluida con la compra,entrega,should,yes,no,
+Descarga digital con un código impreso en la carpeta,entrega,should,yes,no,S10
+Aviso cuando se confirma la fecha (mail),avisos,should,yes,no,Foco Aviso mensaje 1
+Aviso cuando cambia la fecha (mail),avisos,should,yes,no,Foco Aviso mensaje 2
+Aviso cuando la carpeta llega al colegio (mail),avisos,should,yes,no,Foco Aviso mensaje 3
+Los mismos avisos por WhatsApp,avisos,should,yes,no,requiere la API de WhatsApp Business + plantillas
+Tope de 3 mensajes por proceso,avisos,should,yes,no,sus propios textos se contradicen (describen 4 tipos)
+Galería de egresados: elegir fotos digitales o impresas,egresados,should,yes,no,S11
+Murales como producto,pedidos,should,yes,no,
+Inscripción a la foto del primer día (solo 1er grado),pedidos,could,yes,no,S05
+Ausentes: segunda jornada o montaje en la foto grupal,operación,could,yes,no,es casi todo trabajo manual
+Foto grupal sin cargo para cada docente,operación,could,yes,no,regalo del negocio no software
+Guías para familias y directivos,contenido,could,yes,no,escribir las propias; no copiar las de ellos
+"Selector ""¿cuál es tu situación?"" para directivos",contenido,could,yes,no,
+"Calculadora ""¿cuántos primeros días le quedan?""",contenido,could,yes,no,sirve para captar contactos
+Pedir una propuesta por WhatsApp,ventas,could,yes,no,
+Pensada para el celular sin instalar app,plataforma,could,yes,no,
+Sus nombres de marca (Foco / Mi Foco / Foco Aviso),marca,skip,yes,skip,son marcas de ellos
+Sus artículos textos testimonios y estadísticas,contenido,skip,yes,skip,tienen derechos de autor; las estadísticas no tienen fuente
+Sus colegios clientes y su padrón,datos,skip,yes,skip,son relaciones comerciales de ellos
+Sus fotos y su galería de muestras,contenido,skip,yes,skip,son obra de ellos
+Servicio presencial con estudio móvil,operación,skip,yes,skip,es un servicio físico no software
+Trayectoria de 25 años,marca,skip,yes,skip,no se puede copiar; construí tu propia trayectoria
