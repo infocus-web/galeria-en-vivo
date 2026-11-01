@@ -1,5 +1,7 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
+import Consulta from './Consulta';
+import { DEMO_URL } from '@/lib/demo';
 
 export const metadata: Metadata = { title: 'Ayuda · Fotos en vivo' };
 
@@ -109,7 +111,7 @@ export default function Ayuda() {
               {t.titulo}
             </a>
           ))}
-          <a className="ay-ejemplo" href="/e/ejemplo" target="_blank" rel="noreferrer">
+          <a className="ay-ejemplo" href={DEMO_URL} target="_blank" rel="noreferrer">
             Ver una galería de ejemplo ↗
           </a>
         </nav>
@@ -127,10 +129,8 @@ export default function Ayuda() {
           ))}
           <section className="ay-contacto">
             <h2>¿No encontrás lo que buscás?</h2>
-            <p>Escribinos y te respondemos lo antes posible.</p>
-            <a className="btn" href="mailto:alderpol@gmail.com?subject=Consulta%20Fotos%20en%20vivo">
-              Escribir un mail
-            </a>
+            <p>Escribinos acá y te respondemos a tu mail lo antes posible.</p>
+            <Consulta />
           </section>
         </div>
       </div>

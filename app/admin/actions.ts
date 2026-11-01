@@ -7,6 +7,7 @@ import { ADMIN_COOKIE, adminToken } from '@/lib/auth';
 import { BUCKET, borrarArchivos, broadcast, db, printSizesOf, publicUrl, siteUrl } from '@/lib/server';
 import { hashClientPass } from '@/lib/client';
 import { esAdmin, fotografoActual, panelEvento, requireAccesoEvento } from '@/lib/acceso';
+import { filasDesdeBase, preciosBaseDe } from '@/lib/preciosBase';
 
 /** Cada acción vuelve a chequear la sesión (no alcanza con el middleware). */
 async function requireAdmin() {
@@ -76,19 +77,36 @@ export async function createEvent(_: unknown, form: FormData) {
   if (!name) return { error: 'Poné el nombre del evento.' };
 
   // Sufijo al azar: el link no se puede adivinar aunque sepan el nombre del evento
+  // Qué hacen los invitados con las fotos: se elige al crear, porque la venta tiene que estar
+  // activa antes de subir fotos (así llegan con marca de agua).
+  const modoForm = String(form.get('modo') || 'libre');
+  const modo = (['ver', 'libre', 'venta'].includes(modoForm) ? modoForm : 'libre') as 'ver' | 'libre' | 'venta';
+  const fotografoId = fotografo ? fotografo.id : await fotografoDelAdmin();
+
   const slug = `${slugify(name) || 'evento'}-${randomSuffix()}`;
-  const { data, error } = await db()
+  const sb = db();
+  const { data, error } = await sb
     .from('gv_events')
     .insert({
       name,
       subtitle,
       slug,
       theme: String(form.get('theme') || 'oscuro'),
-      fotografo_id: fotografo ? fotografo.id : await fotografoDelAdmin(),
+      fotografo_id: fotografoId,
+      modo,
+      ...(modo !== 'libre' && { allow_download: false }),
     })
-    .select('id')
+    .select('id,print_sizes')
     .single();
   if (error) return { error: error.message };
+  // En venta arranca con los precios habituales del estudio (Mi estudio → Precios de venta)
+  if (modo === 'venta') {
+    const base = await preciosBaseDe(fotografoId);
+    if (base) {
+      const filas = filasDesdeBase(data.id, base, printSizesOf(data as { print_sizes?: string | null }));
+      if (filas.length) await sb.from('gv_precios').insert(filas);
+    }
+  }
   redirect(panelEvento(data.id, admin));
 }
 

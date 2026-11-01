@@ -3,6 +3,7 @@ import Link from 'next/link';
 import QRCode from 'qrcode';
 import { db, publicUrl, siteUrl } from '@/lib/server';
 import CabeceraScroll from '@/components/CabeceraScroll';
+import { DEMO_SLUG } from '@/lib/demo';
 
 // Se regenera cada 5 minutos: así aparece la galería de ejemplo apenas tiene fotos
 export const revalidate = 300;
@@ -15,7 +16,7 @@ export const metadata: Metadata = {
 };
 
 // Evento público que se muestra funcionando dentro del celular
-const DEMO = 'ejemplo';
+const DEMO = DEMO_SLUG;
 const FOTOS_PARA_MOSTRAR = 6;
 // Mosaico de reserva: fotos de public/mosaico/1..8.webp (el color queda de fondo mientras cargan)
 const TONOS = ['#3a2f26', '#5b4a3a', '#7a6248', '#463a30', '#8c7356', '#352c25', '#5f5246', '#6d5844'];

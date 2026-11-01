@@ -71,3 +71,30 @@ export async function desconectarMP() {
   await desconectar(yo.id);
   revalidatePath('/panel/estudio');
 }
+
+export type EstadoConsulta = { error?: string; ok?: boolean } | null;
+
+/** Consulta desde Ayuda: llega por mail a Infocus, con el mail del fotógrafo para responderle directo. */
+export async function enviarConsulta(_: EstadoConsulta, f: FormData): Promise<EstadoConsulta> {
+  const yo = await requireFotografo();
+  const mensaje = texto(f, 'mensaje').slice(0, 4000);
+  if (mensaje.length < 5) return { error: 'Escribí tu consulta.' };
+  const destino = (process.env.PRINT_NOTIFY_EMAIL || '').split(',').map((s) => s.trim()).filter(Boolean);
+  const key = process.env.RESEND_API_KEY;
+  if (!key || !destino.length) return { error: 'No se pudo enviar ahora. Probá más tarde.' };
+  const esc = (t: string) => t.replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;');
+  try {
+    const { Resend } = await import('resend');
+    const { error } = await new Resend(key).emails.send({
+      from: process.env.PRINT_FROM_EMAIL || 'Galería en vivo <galeria@halofineartlab.com>',
+      to: destino,
+      replyTo: yo.email,
+      subject: `Consulta de ${yo.nombre} · Fotos en vivo`,
+      html: `<p><b>${esc(yo.nombre)}</b> (${esc(yo.email)}${yo.whatsapp ? ` · WhatsApp ${esc(yo.whatsapp)}` : ''}) escribió desde Ayuda:</p><p style="white-space:pre-wrap">${esc(mensaje)}</p><p style="color:#888">Respondé este mail y le llega directo.</p>`,
+    });
+    if (error) return { error: 'No se pudo enviar. Probá de nuevo en un rato.' };
+  } catch {
+    return { error: 'No se pudo enviar. Probá de nuevo en un rato.' };
+  }
+  return { ok: true };
+}

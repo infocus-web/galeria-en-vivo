@@ -1,11 +1,18 @@
 'use client';
 
-import { useActionState } from 'react';
+import { useActionState, useState } from 'react';
 import { createEvent } from './actions';
+
+const MODOS = [
+  { id: 'libre', titulo: 'Descarga libre', texto: 'Los invitados ven y bajan las fotos gratis.' },
+  { id: 'venta', titulo: 'Venta', texto: 'Ven las fotos con marca de agua y las compran con Mercado Pago.' },
+  { id: 'ver', titulo: 'Solo ver', texto: 'Miran la galería, sin descargar.' },
+] as const;
 
 /** `desde`: qué panel lo muestra; en /panel el evento siempre es del fotógrafo conectado. */
 export default function NewEventForm({ desde = 'admin' }: { desde?: 'admin' | 'panel' }) {
   const [state, action, pending] = useActionState(createEvent, null);
+  const [modo, setModo] = useState<(typeof MODOS)[number]['id']>('libre');
   return (
     <form action={action} className="f">
       <input type="hidden" name="desde" value={desde} />
@@ -19,6 +26,23 @@ export default function NewEventForm({ desde = 'admin' }: { desde?: 'admin' | 'p
           <input type="text" name="subtitle" placeholder="16 de octubre · Estancia La Linda" maxLength={120} />
         </label>
       </div>
+      <fieldset className="vt" style={{ border: 0, padding: 0, margin: 0 }}>
+        <legend style={{ fontSize: 13, color: 'var(--muted)', marginBottom: 8 }}>¿Qué hacen los invitados con las fotos?</legend>
+        <div className="vt-modos">
+          {MODOS.map((m) => (
+            <label key={m.id} className={`vt-modo${modo === m.id ? ' on' : ''}`}>
+              <input type="radio" name="modo" value={m.id} checked={modo === m.id} onChange={() => setModo(m.id)} />
+              <b>{m.titulo}</b>
+              <span>{m.texto}</span>
+            </label>
+          ))}
+        </div>
+        {modo === 'venta' && (
+          <p className="vt-nota" style={{ marginTop: 8 }}>
+            Arranca con tus precios de Mi estudio; en el evento los podés cambiar. Elegilo ahora: la venta se activa antes de subir fotos.
+          </p>
+        )}
+      </fieldset>
       <div className="row">
         <label style={{ minWidth: 180 }}>
           Estilo

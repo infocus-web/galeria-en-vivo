@@ -4,6 +4,7 @@ import { datosInicio, type EventoInicio, type Paso } from '@/lib/inicio';
 import { publicUrl } from '@/lib/server';
 import NewEventForm from '@/app/admin/NewEventForm';
 import { CopiarLink, DialogoNuevo, IrANuevo } from './AccionesInicio';
+import { DEMO_URL } from '@/lib/demo';
 
 const fmt = (n: number) => n.toLocaleString('es-AR');
 const MODO = { venta: 'Venta', libre: 'Descarga libre', ver: 'Solo ver' } as const;
@@ -66,7 +67,7 @@ export default async function InicioFotografo({ f, vista = false }: { f: Fotogra
               Nuevo evento
             </IrANuevo>
           )}
-          <a className="ap-link" href="/e/ejemplo" target="_blank" rel="noreferrer">
+          <a className="ap-link" href={DEMO_URL} target="_blank" rel="noreferrer">
             Ver una galería de ejemplo <span aria-hidden>›</span>
           </a>
         </div>
@@ -175,7 +176,7 @@ export default async function InicioFotografo({ f, vista = false }: { f: Fotogra
             </p>
             <div className="row">
               {aprobado && !vista && <IrANuevo className="btn">Crear mi primer evento</IrANuevo>}
-              <a className="btn ghost" href="/e/ejemplo" target="_blank" rel="noreferrer">
+              <a className="btn ghost" href={DEMO_URL} target="_blank" rel="noreferrer">
                 Ver una galería de ejemplo ↗
               </a>
             </div>
