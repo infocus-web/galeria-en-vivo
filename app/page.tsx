@@ -17,7 +17,7 @@ export const metadata: Metadata = {
 // Evento público que se muestra funcionando dentro del celular
 const DEMO = 'ejemplo';
 const FOTOS_PARA_MOSTRAR = 6;
-// Colores de espera de la galería, para el mosaico de reserva
+// Mosaico de reserva: fotos de public/mosaico/1..8.webp (el color queda de fondo mientras cargan)
 const TONOS = ['#3a2f26', '#5b4a3a', '#7a6248', '#463a30', '#8c7356', '#352c25', '#5f5246', '#6d5844'];
 
 const pesos = (n: number) => `$${n.toLocaleString('es-AR')}`;
@@ -120,7 +120,7 @@ export default async function Inicio() {
                 <span className="lp-kicker-gris">Para fotógrafos de eventos</span>
               </div>
               <h1>
-                Tus invitados ven las fotos <em>mientras</em> sucede el evento.
+                Tus invitados ven las fotos <em>en vivo</em>, durante el evento.
               </h1>
               <p>
                 Escanean un QR y cada foto aparece en su teléfono segundos después de que la exportás. Con tu marca, desde tu propio
@@ -197,7 +197,13 @@ export default async function Inicio() {
                   ) : (
                     <div className="lp-mosaico" aria-hidden>
                       {TONOS.map((t, i) => (
-                        <span key={i} style={{ background: t, animationDelay: `${0.3 + i * 0.35}s` }} />
+                        <span
+                          key={i}
+                          style={{
+                            background: `${t} url(/mosaico/${i + 1}.webp) center / cover no-repeat`,
+                            animationDelay: `${0.3 + i * 0.35}s`,
+                          }}
+                        />
                       ))}
                     </div>
                   )}
