@@ -31,7 +31,18 @@ const PREGUNTAS: [string, string][] = [
   ['¿Las fotos pierden calidad?', 'Los invitados ven y descargan una versión de 2048 px, ideal para el teléfono y para compartir. Los originales quedan siempre con vos.'],
   ['¿Cuánto tiempo queda online la galería?', '60 días desde que creás el evento. Después la galería se cierra y las fotos se borran del servidor.'],
   ['¿Puedo sacar fotos de la galería?', 'Sí, desde tu panel, de a una o varias juntas. Tu cliente también puede ocultar o borrar fotos con su propio acceso.'],
-  ['¿Cuándo llega la venta de fotos?', 'Estamos terminándola: precios por evento, cobro por Mercado Pago directo a tu cuenta y entrega automática en alta.'],
+  [
+    '¿Cómo empiezo?',
+    'Creás tu cuenta gratis. La revisamos y te llega un mail cuando está habilitada; desde ahí ya podés crear eventos.',
+  ],
+  [
+    '¿Cómo conecto mi Mercado Pago?',
+    'En tu panel, en Mi estudio → Cobros, tocás «Conectar Mercado Pago», entrás a tu cuenta de Mercado Pago y autorizás. Listo: no hace falta copiar claves ni datos, y nunca vemos tu contraseña.',
+  ],
+  [
+    '¿Cómo cobro las fotos que vendo?',
+    'Al crear el evento elegís «Venta» y ponés tus precios. Los invitados pagan con tarjeta, débito o dinero en cuenta y la plata entra directo en tu Mercado Pago; la comisión de la plataforma se descuenta sola en cada cobro.',
+  ],
 ];
 
 // Íconos dibujados (trazo 1.75, mismo peso en toda la página)
@@ -375,20 +386,24 @@ export default async function Inicio() {
       <section className="lp-sec">
         <div className="lp-w">
           <div className="lp-sec-cab lp-centro lp-rev">
-            <h2>Listo en tres pasos.</h2>
+            <h2>Cómo empezar.</h2>
           </div>
           <ol className="lp-pasos">
             <li className="lp-rev">
-              <b>Creás el evento</b>
-              <span>Nombre, portada y estilo. El link y el QR quedan listos al instante.</span>
+              <b>Creás tu cuenta</b>
+              <span>Es gratis. La revisamos y te avisamos por mail cuando está habilitada.</span>
             </li>
             <li className="lp-rev">
-              <b>Ponés el QR en el salón</b>
-              <span>Imprimís el cartel A5 para las mesas o la entrada, o lo sumás a tu diseño.</span>
+              <b>Conectás tu Mercado Pago</b>
+              <span>Un botón en tu panel: entrás a Mercado Pago y autorizás. Lo que vendas entra directo en tu cuenta.</span>
+            </li>
+            <li className="lp-rev">
+              <b>Creás el evento</b>
+              <span>Nombre, portada y precios si vendés. El link y el QR para las mesas quedan listos al instante.</span>
             </li>
             <li className="lp-rev">
               <b>Sacás fotos</b>
-              <span>Con la carpeta elegida, cada foto que exportás aparece en los teléfonos de los invitados.</span>
+              <span>Cada foto que exportás aparece en los teléfonos de los invitados, y la pueden comprar ahí mismo.</span>
             </li>
           </ol>
         </div>
@@ -397,9 +412,9 @@ export default async function Inicio() {
       <section className="lp-sec" id="planes">
         <div className="lp-w">
           <div className="lp-sec-cab lp-centro lp-rev">
-            <h2>Hoy, sin costo.</h2>
+            <h2>Pagás solo cuando vendés.</h2>
             <p className="lp-sec-bajada">
-              La galería en vivo se usa gratis. Cuando llegue la venta de fotos, se cobra una comisión sobre lo que vendas, según tu plan.
+              La galería en vivo es gratis. Si vendés fotos, la comisión se descuenta sola en cada cobro de Mercado Pago, según tu plan.
             </p>
           </div>
           <div className="lp-planes">
@@ -446,7 +461,7 @@ export default async function Inicio() {
               </ul>
             </article>
           </div>
-          <p className="lp-planes-nota">Venta de fotos: próximamente. Revisamos cada cuenta nueva antes de habilitarla.</p>
+          <p className="lp-planes-nota">Empezás en el plan Gratis. Para pasar a Pro, pedilo desde Ayuda en tu panel.</p>
         </div>
       </section>
 
