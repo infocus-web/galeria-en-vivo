@@ -1,8 +1,8 @@
 'use client';
 
-import { useEffect, useState, useTransition } from 'react';
+import { useEffect, useMemo, useState, useTransition } from 'react';
 import { deletePhoto, deletePhotos } from '@/app/admin/actions';
-import OrdenarFotos from './OrdenarFotos';
+import OrdenarFotos, { ordenGaleria } from './OrdenarFotos';
 
 export type FotoPanel = {
   id: string;
@@ -34,6 +34,8 @@ export default function FotosPanel({
 }) {
   const [eligiendo, setEligiendo] = useState(false);
   const [ordenando, setOrdenando] = useState(false);
+  // La grilla muestra las fotos en el mismo orden que la galería de los invitados
+  const enOrden = useMemo(() => ordenGaleria(fotos, orden), [fotos, orden]);
   const [marcadas, setMarcadas] = useState<Set<string>>(new Set());
   const [confirmar, setConfirmar] = useState(false);
   const [pending, start] = useTransition();
@@ -141,7 +143,7 @@ export default function FotosPanel({
         <p style={{ color: 'var(--muted)', marginTop: 14 }}>Todavía no hay fotos. Subilas desde «Subir fotos».</p>
       ) : (
         <div className={`pn-photos${eligiendo ? ' eligiendo' : ''}`} style={{ marginTop: 14 }}>
-          {fotos.map((p) => {
+          {enOrden.map((p, i) => {
             const sel = marcadas.has(p.id);
             return (
               <div
@@ -155,6 +157,7 @@ export default function FotosPanel({
                 onKeyDown={eligiendo ? (e) => (e.key === ' ' || e.key === 'Enter') && (e.preventDefault(), alternar(p.id)) : undefined}
               >
                 <img src={p.thumb} alt="" loading="lazy" />
+                {orden === 'manual' && <b className="of-num">{i + 1}</b>}
                 <span>
                   {p.name}
                   {p.hidden ? ' · oculta' : ''}

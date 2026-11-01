@@ -5,6 +5,14 @@ import { guardarOrden, quitarOrdenManual } from '@/app/admin/actions';
 import { compararCaptura, compararManual } from '@/lib/exif';
 import type { FotoPanel } from './FotosPanel';
 
+/** Las fotos en el mismo orden en que las ven los invitados en la galería. */
+export function ordenGaleria(fotos: FotoPanel[], orden: 'asc' | 'desc' | 'manual') {
+  const lista = fotos.map((f) => ({ ...f, at: f.at ?? '' }));
+  if (orden === 'manual') return lista.sort(compararManual);
+  if (orden === 'asc') return lista.sort(compararCaptura);
+  return lista.sort((a, b) => (a.at < b.at ? 1 : a.at > b.at ? -1 : 0));
+}
+
 /**
  * Modo «Ordenar» de la grilla del evento: se arrastran las fotos al lugar que se quiere
  * (en el celular, con las flechas) y se guarda. La galería pasa a orden manual.
@@ -21,12 +29,7 @@ export default function OrdenarFotos({
   alTerminar: (aviso?: string) => void;
 }) {
   // Arranca en el mismo orden en que hoy la ven los invitados
-  const inicial = useMemo(() => {
-    const lista = fotos.map((f) => ({ ...f, at: f.at ?? '' }));
-    if (orden === 'manual') return lista.sort(compararManual);
-    if (orden === 'asc') return lista.sort(compararCaptura);
-    return lista.sort((a, b) => (a.at < b.at ? 1 : a.at > b.at ? -1 : 0));
-  }, [fotos, orden]);
+  const inicial = useMemo(() => ordenGaleria(fotos, orden), [fotos, orden]);
 
   const [lista, setLista] = useState(inicial);
   const [arrastrando, setArrastrando] = useState<string | null>(null);
