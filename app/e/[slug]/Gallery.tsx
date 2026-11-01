@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { ClientPhoto, TipoLupa } from '@/lib/server';
-import { compararCaptura } from '@/lib/exif';
+import { compararCaptura, compararManual } from '@/lib/exif';
 import { montarLupa, type LupaMontada } from '@/lib/lupaNitida';
 import { BarraCarrito, BotonVisor, MarcaTile, PanelCarrito, VentaCabecera, useCarrito, type VentaInfo } from './Carrito';
 
@@ -17,8 +17,8 @@ type Props = {
   allowDownload: boolean;
   allowShare: boolean;
   initial: ClientPhoto[];
-  /** 'asc' = de la primera a la última (por número de cámara); 'desc' = más nuevas arriba */
-  order?: 'asc' | 'desc';
+  /** 'asc' = de la primera a la última (por hora de captura); 'desc' = más nuevas arriba; 'manual' = el orden que armó el fotógrafo */
+  order?: 'asc' | 'desc' | 'manual';
   /** Marca del fotógrafo dueño del evento (crédito discreto al pie) */
   credito?: { nombre: string; logo: string | null; whatsapp: string | null; color?: string | null; red?: { href: string; texto: string } | null } | null;
   /** Evento en venta: precios y si el fotógrafo ya puede cobrar */
@@ -75,7 +75,7 @@ function colsFor(w: number) {
 
 /** Ordena (más nuevas primero) y saca repetidas por id o por número de cámara. */
 
-function merge(incoming: ClientPhoto[], prev: ClientPhoto[], asc = false) {
+function merge(incoming: ClientPhoto[], prev: ClientPhoto[], asc = false, manual = false) {
   const seen = new Set<string>();
   const out: ClientPhoto[] = [];
   for (const p of [...incoming, ...prev]) {
@@ -86,6 +86,7 @@ function merge(incoming: ClientPhoto[], prev: ClientPhoto[], asc = false) {
     out.push(p);
   }
   // De la primera a la última: por hora de captura (las dos cámaras quedan intercaladas)
+  if (manual) return out.sort(compararManual);
   if (asc) return out.sort(compararCaptura);
   return out.sort((a, b) => (a.at < b.at ? 1 : a.at > b.at ? -1 : 0));
 }
@@ -122,8 +123,10 @@ function layout(photos: ClientPhoto[], cols: number, asc = false) {
 
 export default function Gallery(props: Props) {
   const { slug, eventId, name, subtitle, logo, cover, theme } = props;
-  const asc = props.order === 'asc';
-  const [photos, setPhotos] = useState<ClientPhoto[]>(() => merge(props.initial, [], asc));
+  // El orden manual se muestra como «de la primera a la última»: las nuevas se suman al final
+  const manual = props.order === 'manual';
+  const asc = props.order === 'asc' || manual;
+  const [photos, setPhotos] = useState<ClientPhoto[]>(() => merge(props.initial, [], asc, manual));
   const [pending, setPending] = useState<ClientPhoto[]>([]);
   const [freshIds, setFreshIds] = useState<Set<string>>(() => new Set());
   const [cols, setCols] = useState(2);
@@ -155,7 +158,7 @@ export default function Gallery(props: Props) {
 
   const applyNow = useCallback((items: ClientPhoto[]) => {
     if (!items.length) return;
-    setPhotos((prev) => merge(items, prev, asc));
+    setPhotos((prev) => merge(items, prev, asc, manual));
     setFreshIds((prev) => {
       const n = new Set(prev);
       items.forEach((p) => n.add(p.id));
@@ -172,7 +175,7 @@ export default function Gallery(props: Props) {
       if (!nuevas.length) return;
       // En orden ascendente las nuevas van al final: se agregan sin mover nada
       if (asc || (window.scrollY < 300 && open === null)) applyNow(nuevas);
-      else setPending((prev) => merge(nuevas, prev, asc));
+      else setPending((prev) => merge(nuevas, prev, asc, manual));
     },
     [applyNow, open]
   );

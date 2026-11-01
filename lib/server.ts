@@ -28,7 +28,7 @@ export type EventRow = {
   theme: 'oscuro' | 'claro' | 'celeste';
   client_user?: string | null;
   print_sizes?: string | null;
-  sort_order?: 'asc' | 'desc';
+  sort_order?: 'asc' | 'desc' | 'manual';
   print_sent_at?: string | null;
   allow_download: boolean;
   allow_share: boolean;
@@ -79,6 +79,8 @@ export type PhotoRow = {
   print_qty?: number;
   /** Hora en que se sacó la foto (EXIF); null si el archivo no la tenía */
   tomada_at?: string | null;
+  /** Orden manual (arrastrar y soltar); null = sin posición, va al final */
+  posicion?: number | null;
   created_at: string;
 };
 
@@ -101,7 +103,7 @@ export function siteUrl() {
 }
 
 export const PHOTO_FIELDS =
-  'id,event_id,thumb_path,web_path,width,height,color,original_name,hidden,to_print,print_size,print_qty,tomada_at,created_at';
+  'id,event_id,thumb_path,web_path,width,height,color,original_name,hidden,to_print,print_size,print_qty,tomada_at,posicion,created_at';
 
 export async function getEventBySlug(slug: string) {
   const { data } = await db().from('gv_events').select('*').eq('slug', slug).maybeSingle();
@@ -142,7 +144,18 @@ export async function countPhotos(eventId: string) {
 }
 
 /** Foto lista para el navegador: URLs completas, sin rutas internas. */
-export function toClient(p: PhotoRow) {
+export function toClient(p: PhotoRow): {
+  id: string;
+  thumb: string;
+  web: string;
+  w: number;
+  h: number;
+  color: string;
+  name: string;
+  at: string;
+  tomada: string | null;
+  pos?: number;
+} {
   return {
     id: p.id,
     thumb: publicUrl(p.thumb_path),
@@ -154,6 +167,8 @@ export function toClient(p: PhotoRow) {
     at: p.created_at,
     /** Hora de captura (orden «de la primera a la última»); si falta se usa la de subida */
     tomada: p.tomada_at ?? null,
+    /** Posición en el orden manual (sin posición = al final) */
+    pos: (p.posicion ?? undefined) as number | undefined,
   };
 }
 export type ClientPhoto = ReturnType<typeof toClient>;

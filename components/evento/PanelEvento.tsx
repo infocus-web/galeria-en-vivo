@@ -256,6 +256,7 @@ export default async function PanelEvento({ ev, admin }: { ev: EventRow; admin: 
             <FotosPanel
               eventId={ev.id}
               total={total}
+              orden={ev.sort_order ?? 'desc'}
               fotos={photos.map((p) => ({
                 id: p.id,
                 thumb: publicUrl(p.thumb_path),
@@ -263,6 +264,9 @@ export default async function PanelEvento({ ev, admin }: { ev: EventRow; admin: 
                 color: p.color,
                 hidden: p.hidden,
                 to_print: p.to_print,
+                pos: p.posicion ?? null,
+                tomada: p.tomada_at ?? null,
+                at: p.created_at,
               }))}
             />
           </section>

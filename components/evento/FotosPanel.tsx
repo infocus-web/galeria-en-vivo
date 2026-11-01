@@ -2,15 +2,38 @@
 
 import { useEffect, useState, useTransition } from 'react';
 import { deletePhoto, deletePhotos } from '@/app/admin/actions';
+import OrdenarFotos from './OrdenarFotos';
 
-export type FotoPanel = { id: string; thumb: string; name: string; color: string | null; hidden?: boolean; to_print?: boolean };
+export type FotoPanel = {
+  id: string;
+  thumb: string;
+  name: string;
+  color: string | null;
+  hidden?: boolean;
+  to_print?: boolean;
+  /** Para el modo «Ordenar» */
+  pos?: number | null;
+  tomada?: string | null;
+  at?: string;
+};
 
 /**
  * Grilla de fotos del panel del evento. Se borran de a una (✕) o en el modo «Seleccionar»,
  * marcando varias o todas y confirmando una vez.
  */
-export default function FotosPanel({ eventId, fotos, total }: { eventId: string; fotos: FotoPanel[]; total: number }) {
+export default function FotosPanel({
+  eventId,
+  fotos,
+  total,
+  orden = 'desc',
+}: {
+  eventId: string;
+  fotos: FotoPanel[];
+  total: number;
+  orden?: 'asc' | 'desc' | 'manual';
+}) {
   const [eligiendo, setEligiendo] = useState(false);
+  const [ordenando, setOrdenando] = useState(false);
   const [marcadas, setMarcadas] = useState<Set<string>>(new Set());
   const [confirmar, setConfirmar] = useState(false);
   const [pending, start] = useTransition();
@@ -56,6 +79,19 @@ export default function FotosPanel({ eventId, fotos, total }: { eventId: string;
   const n = marcadas.size;
   const todas = n === fotos.length && n > 0;
 
+  if (ordenando)
+    return (
+      <OrdenarFotos
+        eventId={eventId}
+        fotos={fotos}
+        orden={orden}
+        alTerminar={(texto) => {
+          setOrdenando(false);
+          if (texto) setAviso(texto);
+        }}
+      />
+    );
+
   return (
     <>
       <div className="fp-cab">
@@ -69,9 +105,16 @@ export default function FotosPanel({ eventId, fotos, total }: { eventId: string;
               Cancelar
             </button>
           ) : (
-            <button className="btn ghost fp-chico" onClick={() => setEligiendo(true)}>
-              Seleccionar
-            </button>
+            <div className="row" style={{ gap: 6 }}>
+              {fotos.length > 1 && (
+                <button className="btn ghost fp-chico" onClick={() => setOrdenando(true)}>
+                  Ordenar
+                </button>
+              )}
+              <button className="btn ghost fp-chico" onClick={() => setEligiendo(true)}>
+                Seleccionar
+              </button>
+            </div>
           ))}
       </div>
 

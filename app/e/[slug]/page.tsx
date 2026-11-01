@@ -115,7 +115,7 @@ export default async function EventPage({ params }: Props) {
       allowDownload={ev.allow_download}
       allowShare={ev.allow_share}
       initial={photos}
-      order={ev.sort_order === 'asc' ? 'asc' : 'desc'}
+      order={ev.sort_order === 'asc' || ev.sort_order === 'manual' ? ev.sort_order : 'desc'}
       credito={credito}
       venta={venta}
     />

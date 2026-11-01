@@ -59,6 +59,7 @@ export default function EventSettings({
           <select name="sort_order" defaultValue={ev.sort_order ?? 'desc'}>
             <option value="desc">Más nuevas arriba (ideal durante el evento)</option>
             <option value="asc">De la primera a la última (por hora en que se sacó)</option>
+            {ev.sort_order === 'manual' && <option value="manual">Orden manual (el que armaste con «Ordenar»)</option>}
           </select>
         </label>
       </div>

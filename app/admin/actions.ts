@@ -117,7 +117,7 @@ export async function updateEvent(id: string, _: unknown, form: FormData) {
     name: String(form.get('name') || '').trim(),
     subtitle: String(form.get('subtitle') || '').trim() || null,
     theme: ['claro', 'celeste'].includes(String(form.get('theme'))) ? String(form.get('theme')) : 'oscuro',
-    sort_order: form.get('sort_order') === 'asc' ? 'asc' : 'desc',
+    sort_order: ['asc', 'manual'].includes(String(form.get('sort_order'))) ? String(form.get('sort_order')) : 'desc',
     allow_download: form.get('allow_download') === 'on',
     allow_share: form.get('allow_share') === 'on',
     active: form.get('active') === 'on',
@@ -539,4 +539,36 @@ export async function moverHDAccion(_: EstadoMover): Promise<EstadoMover> {
   } catch (e) {
     return { movidas: 0, quedan: -1, error: (e as Error).message || 'No se pudo mover. Probá de nuevo.' };
   }
+}
+
+/**
+ * Orden manual de la galería (arrastrar y soltar en el panel): guarda la posición de cada foto
+ * y pasa el evento a orden «manual». Las fotos que se suban después quedan al final.
+ */
+export async function guardarOrden(eventId: string, ids: string[]) {
+  await requireAccesoEvento(eventId);
+  if (!Array.isArray(ids) || ids.length > 10000 || ids.some((i) => typeof i !== 'string' || !/^[0-9a-f-]{36}$/.test(i)))
+    return { error: 'Orden inválido.' };
+  const sb = db();
+  // De a 25 para no saturar la base con cientos de pedidos juntos
+  for (let i = 0; i < ids.length; i += 25) {
+    const tanda = ids.slice(i, i + 25);
+    const res = await Promise.all(
+      tanda.map((id, k) => sb.from('gv_photos').update({ posicion: i + k }).eq('id', id).eq('event_id', eventId))
+    );
+    if (res.some((r) => r.error)) return { error: 'No se pudo guardar el orden. Probá de nuevo.' };
+  }
+  await sb.from('gv_events').update({ sort_order: 'manual' }).eq('id', eventId);
+  revalidarEvento(eventId);
+  return { ok: true };
+}
+
+/** Deshace el orden manual: la galería vuelve a ordenarse sola (por hora de captura o más nuevas arriba). */
+export async function quitarOrdenManual(eventId: string, modo: 'asc' | 'desc') {
+  await requireAccesoEvento(eventId);
+  const sb = db();
+  await sb.from('gv_photos').update({ posicion: null }).eq('event_id', eventId);
+  await sb.from('gv_events').update({ sort_order: modo === 'asc' ? 'asc' : 'desc' }).eq('id', eventId);
+  revalidarEvento(eventId);
+  return { ok: true };
 }

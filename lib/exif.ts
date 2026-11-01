@@ -80,3 +80,14 @@ export function compararCaptura(a: { tomada?: string | null; at: string; name: s
   const tb = Date.parse(b.tomada || b.at) || 0;
   return ta - tb || natural.compare(a.name, b.name);
 }
+
+/** Orden manual (arrastrar y soltar): primero las que tienen posición; las nuevas, al final por hora de captura. */
+export function compararManual(
+  a: { pos?: number | null; tomada?: string | null; at: string; name: string },
+  b: { pos?: number | null; tomada?: string | null; at: string; name: string }
+) {
+  const pa = a.pos ?? Number.POSITIVE_INFINITY;
+  const pb = b.pos ?? Number.POSITIVE_INFINITY;
+  if (pa !== pb) return pa < pb ? -1 : 1;
+  return compararCaptura(a, b);
+}
