@@ -673,7 +673,7 @@ a { color: inherit; }
 .lb-stage.con-lupa { cursor: crosshair; }
 .lb-lupa {
   position: absolute; left: 0; top: 0; z-index: 4; display: none;
-  width: 200px; height: 200px; border-radius: 50%; pointer-events: none;
+  width: 240px; height: 240px; border-radius: 50%; pointer-events: none;
   border: 3px solid rgba(255,255,255,.92); box-shadow: 0 8px 28px rgba(0,0,0,.5);
   background-repeat: no-repeat; background-color: #111; will-change: transform;
 }

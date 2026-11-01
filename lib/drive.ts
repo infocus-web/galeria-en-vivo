@@ -161,3 +161,40 @@ export async function papelera(id: string) {
     body: JSON.stringify({ trashed: true }),
   });
 }
+
+/**
+ * Sesión de subida directa a Drive (los originales exportados, ~3 MB): el servidor la abre con su permiso
+ * y le pasa la dirección a la notebook, que manda el archivo directo a Google sin pasar por Vercel
+ * (que corta los cuerpos de más de 4,5 MB). La dirección sirve solo para ese archivo y vence en una semana.
+ * El archivo lo crea la app, así que queda dentro del permiso «drive.file».
+ */
+export async function abrirSubidaDirecta(
+  ev: { id: string; name: string; slug: string },
+  nombre: string,
+  tamano: number,
+  tipo = 'image/jpeg'
+) {
+  const carpeta = await carpetaEvento(ev);
+  const r = await api(`${SUBIR}?uploadType=resumable&fields=id,size`, {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json; charset=UTF-8',
+      'X-Upload-Content-Type': tipo,
+      'X-Upload-Content-Length': String(tamano),
+    },
+    body: JSON.stringify({ name: nombre, parents: [carpeta] }),
+  });
+  const url = r.headers.get('location');
+  if (!r.ok || !url) {
+    const d = await r.json().catch(() => ({}));
+    throw new Error(d.error?.message || 'Drive no abrió la subida');
+  }
+  return { url, carpeta };
+}
+
+/** Datos de un archivo de Drive (para confirmar que una subida directa terminó bien). */
+export async function datosArchivoDrive(id: string) {
+  const r = await api(`/files/${encodeURIComponent(id)}?fields=id,name,size,parents,trashed`);
+  if (!r.ok) return null;
+  return (await r.json()) as { id: string; name: string; size?: string; parents?: string[]; trashed?: boolean };
+}

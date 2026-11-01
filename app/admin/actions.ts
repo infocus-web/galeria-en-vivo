@@ -322,6 +322,7 @@ export async function resolverReexportada(form: FormData) {
     color: r.color,
     hd_path: r.hd_path,
     hd_drive_id: r.hd_drive_id,
+    hd_original: !!r.hd_original,
     con_marca: r.con_marca,
   };
   // Si algo falla, la foto vuelve a quedar en espera

@@ -150,3 +150,8 @@ alter table public.gv_events add column if not exists lupa text not null default
 -- Fotos reexportadas en espera (reemplazar / subir como nueva / descartar): ver supabase/reexportadas.sql
 -- alter table public.gv_photos add column fuente text;
 -- create table public.gv_reexportadas (...);  -- RLS sin políticas
+
+-- Original exportado en Drive (migración galeria_hd_original, 01/11/2026): la notebook sube el archivo tal cual
+-- directo a Drive y queda en hd_drive_id. Es el que va al laboratorio y a las descargas en HD.
+alter table public.gv_photos add column if not exists hd_original boolean not null default false;
+alter table public.gv_reexportadas add column if not exists hd_original boolean not null default false;

@@ -3,12 +3,15 @@
  * Galería en vivo — script de subida
  *
  * Vigila una carpeta y cada foto nueva que aparece la achica en la notebook y la
- * manda a la galería. Nunca sube dos veces el mismo número de cámara: si una foto ya
+ * manda a la galería. Además sube el archivo original tal cual (sin achicar ni recomprimir)
+ * directo a Google Drive: ese es el que va al laboratorio y a las descargas en HD. Nunca sube dos veces el mismo número de cámara: si una foto ya
  * subida se vuelve a exportar retocada (mismo número, archivo distinto), la manda como
  * «reexportada» y queda en espera en el panel hasta que decidís reemplazar o subir como nueva.
  *
  * Uso:
  *   node subir.mjs --evento miriams-lunch-k7q4p --carpeta "C:\Fotos\Export"
+ *   node subir.mjs --evento miriams-lunch-k7q4p --carpeta "C:\Fotos\Export" --solo-originales
+ *     (evento ya subido: solo completa los originales que faltan en Drive, no publica nada nuevo)
  *
  * Necesita un archivo .env (ver .env.example) con GALERIA_URL y ADMIN_PASSWORD.
  */
@@ -19,8 +22,11 @@ import chokidar from 'chokidar';
 import sharp from 'sharp';
 
 const EXTENSIONES = new Set(['.jpg', '.jpeg', '.png', '.tif', '.tiff', '.webp', '.heic', '.heif']);
-const LADO_WEB = 2048; // lo que ve el invitado al abrir y lo que descarga
+const LADO_WEB = 2560; // lo que ve el invitado al abrir (el original va aparte, a Drive)
+const CALIDAD_WEB = 90;
 const LADO_MINI = 720; // miniatura de la grilla
+// El original va a Drive solo si es JPG (lo que recibe el laboratorio)
+const ES_JPG = (archivo) => /\.jpe?g$/i.test(archivo);
 const CONCURRENCIA = Math.max(1, Number(process.env.CONCURRENCIA) || 3);
 
 // ───────── argumentos ─────────
@@ -32,6 +38,7 @@ const SLUG = arg('evento');
 const CARPETA = arg('carpeta') ? path.resolve(arg('carpeta')) : undefined;
 const URL_BASE = (process.env.GALERIA_URL || '').replace(/\/$/, '');
 const CLAVE = process.env.ADMIN_PASSWORD || '';
+const SOLO_ORIGINALES = process.argv.includes('--solo-originales');
 
 if (!SLUG || !CARPETA) {
   console.log('\nUso: node subir.mjs --evento <codigo-del-evento> --carpeta "<carpeta de fotos>"\n');
@@ -70,6 +77,9 @@ const yaSubidas = new Set();
 const conocidas = new Map();
 // Fotos que están en la galería sin hora de captura: se completa leyendo el archivo
 const sinHora = new Set();
+// Fotos que están en la galería pero sin su original en Drive
+const sinOriginal = new Set();
+let hayDrive = false;
 try {
   const r = await fetch(`${URL_BASE}/api/upload?evento=${encodeURIComponent(SLUG)}`, { headers: auth });
   const data = await r.json().catch(() => ({}));
@@ -81,6 +91,8 @@ try {
   data.names.forEach((n) => yaSubidas.add(n));
   Object.entries(data.fuentes || {}).forEach(([n, f]) => conocidas.set(n, f));
   (data.sinHora || []).forEach((n) => sinHora.add(n));
+  (data.sinOriginal || []).forEach((n) => sinOriginal.add(n));
+  hayDrive = !!data.drive;
 } catch (e) {
   console.error(`\n✗ No me pude conectar a ${URL_BASE}: ${e.message}\n`);
   process.exit(1);
@@ -90,7 +102,16 @@ console.log('');
 console.log(`  Evento:   ${evento.name}`);
 console.log(`  Galería:  ${URL_BASE}/e/${evento.slug}`);
 console.log(`  Carpeta:  ${CARPETA}`);
-console.log(`  Ya hay ${yaSubidas.size} fotos en la galería. Esperando fotos nuevas…  (Ctrl+C para terminar)`);
+if (SOLO_ORIGINALES) {
+  console.log(`  Modo solo originales: ${sinOriginal.size} fotos de la galería todavía no tienen su original en Drive.`);
+} else {
+  console.log(`  Ya hay ${yaSubidas.size} fotos en la galería. Esperando fotos nuevas…  (Ctrl+C para terminar)`);
+}
+if (!hayDrive) {
+  console.log('');
+  console.log('  ⚠  Google Drive no está conectado en el panel admin: las fotos se publican, pero los');
+  console.log('     originales para el laboratorio NO se guardan. Conectalo y volvé a correr con --solo-originales.');
+}
 console.log('');
 
 // ───────── cola de subida ─────────
@@ -99,6 +120,7 @@ const cola = [];
 let activos = 0;
 let subidasSesion = 0;
 let repetidas = 0;
+let originalesSesion = 0;
 
 // ───────── hora de captura (EXIF) ─────────
 /** Hora en que se sacó la foto, leída del EXIF del JPG (hora local de esta notebook). null si no la tiene. */
@@ -218,16 +240,29 @@ function encolar(archivo, inicial) {
     const antes = conocidas.get(numero);
     // Foto subida antes de que existiera la firma: la de ahora queda como referencia
     if (!antes && firma) conocidas.set(numero, firma);
-    if (!antes || !firma || antes === firma) {
+    if (!antes || !firma || antes === firma || SOLO_ORIGINALES) {
+      // Ya publicada: si le falta el original en Drive, se completa
+      if (sinOriginal.has(numero) && hayDrive && ES_JPG(archivo)) return encolarOriginal(archivo, numero, false);
       repetidas++;
       if (!inicial) log('·', `${numero} ya está en la galería, no se sube de nuevo`);
       return;
     }
     reexportada = true;
     log('↻', `${numero} se volvió a exportar: va al panel para que decidas`);
+  } else if (SOLO_ORIGINALES) {
+    return; // en este modo no se publica nada nuevo
   }
   enCurso.add(numero);
   cola.push({ archivo, numero, intento: 0, firma, reexportada });
+  siguiente();
+}
+
+/** Sube solo el original a Drive (foto ya publicada, o versión retocada en espera). */
+function encolarOriginal(archivo, numero, espera) {
+  const clave = `${numero}#original`;
+  if (enCurso.has(clave)) return;
+  enCurso.add(clave);
+  cola.push({ archivo, numero, clave, intento: 0, soloOriginal: true, espera });
   siguiente();
 }
 
@@ -247,14 +282,14 @@ function siguiente() {
 function reintentar(tarea, e) {
   tarea.intento++;
   if (tarea.intento > 10) {
-    enCurso.delete(tarea.numero);
+    enCurso.delete(tarea.clave || tarea.numero);
     return log('✗', `${tarea.numero}: no se pudo subir (${e?.message || e}). Reiniciá el script para reintentar.`);
   }
   const demora = Math.min(60, 2 ** tarea.intento) * 1000;
   log('!', `${tarea.numero}: ${e?.message || e} — reintento en ${demora / 1000} s`);
   setTimeout(() => {
     if (!fs.existsSync(tarea.archivo)) {
-      enCurso.delete(tarea.numero);
+      enCurso.delete(tarea.clave || tarea.numero);
       return log('·', `${tarea.numero} ya no está en la carpeta, se descarta`);
     }
     cola.push(tarea);
@@ -262,7 +297,9 @@ function reintentar(tarea, e) {
   }, demora);
 }
 
-async function procesar({ archivo, numero, firma, reexportada }) {
+async function procesar(tarea) {
+  if (tarea.soloOriginal) return subirOriginal(tarea);
+  const { archivo, numero, firma, reexportada } = tarea;
   const t0 = Date.now();
 
   // 1) Achicar en la notebook: el invitado baja ~400 KB en vez de 20 MB
@@ -271,7 +308,7 @@ async function procesar({ archivo, numero, firma, reexportada }) {
     base
       .clone()
       .resize(LADO_WEB, LADO_WEB, { fit: 'inside', withoutEnlargement: true })
-      .jpeg({ quality: 85, mozjpeg: true, progressive: true })
+      .jpeg({ quality: CALIDAD_WEB, mozjpeg: true, progressive: true })
       .toBuffer({ resolveWithObject: true }),
     base
       .clone()
@@ -303,16 +340,66 @@ async function procesar({ archivo, numero, firma, reexportada }) {
   yaSubidas.add(numero);
   enCurso.delete(numero);
   if (firma) conocidas.set(numero, firma);
+  // El original va aparte, directo a Drive (si falla, se reintenta solo, sin volver a publicar la foto)
+  const conOriginal = hayDrive && ES_JPG(archivo);
   if (res.pendiente) {
+    if (conOriginal) encolarOriginal(archivo, numero, true);
     return log('⏸', `${numero} retocada: en espera en el panel (reemplazar o subir como nueva)`);
   }
   if (res.dup) {
     repetidas++;
+    if (conOriginal && sinOriginal.has(numero)) encolarOriginal(archivo, numero, false);
     return log('·', `${numero} ya estaba en la galería`);
+  }
+  if (conOriginal) {
+    sinOriginal.add(numero);
+    encolarOriginal(archivo, numero, false);
   }
   subidasSesion++;
   const kb = Math.round(web.data.length / 1024);
   log('✓', `${numero}  ${kb} KB  ${((Date.now() - t0) / 1000).toFixed(1)} s   · ${yaSubidas.size} en la galería`);
+}
+
+// ───────── original a Drive ─────────
+/**
+ * Manda el archivo tal cual a Google Drive: la galería abre la subida, el archivo va directo de la
+ * notebook a Google (no pasa por Vercel, que corta lo que pesa más de 4,5 MB) y después se confirma.
+ */
+async function subirOriginal({ archivo, numero, clave, espera }) {
+  const t0 = Date.now();
+  const datos = fs.readFileSync(archivo);
+  const json = { 'Content-Type': 'application/json' };
+
+  const r1 = await fetch(`${URL_BASE}/api/upload/original`, {
+    method: 'POST',
+    headers: { ...auth, ...json },
+    body: JSON.stringify({ evento: evento.slug, name: numero, tamano: datos.length, espera }),
+  });
+  const a = await r1.json().catch(() => ({}));
+  if (!r1.ok) throw new Error(`original: ${a.error || `Error ${r1.status}`}`);
+  if (a.ya) {
+    enCurso.delete(clave);
+    if (!espera) sinOriginal.delete(numero);
+    return;
+  }
+  {
+    const r2 = await fetch(a.url, { method: 'PUT', headers: { 'Content-Type': 'image/jpeg' }, body: datos });
+    const g = await r2.json().catch(() => ({}));
+    if (!r2.ok || !g.id) throw new Error(`original: Drive respondió ${r2.status}`);
+    if (Number(g.size) !== datos.length) throw new Error('original: llegó incompleto a Drive');
+    const r3 = await fetch(`${URL_BASE}/api/upload/original`, {
+      method: 'PATCH',
+      headers: { ...auth, ...json },
+      body: JSON.stringify({ evento: evento.slug, name: numero, espera, id: g.id }),
+    });
+    const c = await r3.json().catch(() => ({}));
+    if (!r3.ok) throw new Error(`original: ${c.error || `Error ${r3.status}`}`);
+  }
+  enCurso.delete(clave);
+  if (!espera) sinOriginal.delete(numero);
+  originalesSesion++;
+  const mb = (datos.length / 1048576).toFixed(1);
+  log('☁', `${numero}  original ${mb} MB a Drive  ${((Date.now() - t0) / 1000).toFixed(1)} s${espera ? '  (versión en espera)' : ''}`);
 }
 
 // ───────── vigilar la carpeta ─────────
@@ -333,11 +420,13 @@ chokidar
     const pendientes = cola.length + activos;
     if (pendientes) log('↑', `Subiendo ${pendientes} fotos que ya estaban en la carpeta…`);
     if (repetidas) log('·', `${repetidas} fotos de la carpeta ya estaban en la galería (se saltean)`);
+    if (SOLO_ORIGINALES && !pendientes) log('✓', 'No falta ningún original de las fotos de esta carpeta.');
   })
   .on('error', (e) => log('!', `Error vigilando la carpeta: ${e.message}`));
 
 process.on('SIGINT', () => {
-  console.log(`\n\n  Listo. Subidas en esta sesión: ${subidasSesion}. Total en la galería: ${yaSubidas.size}.`);
+  console.log(`\n\n  Listo. Subidas en esta sesión: ${subidasSesion}. Originales a Drive: ${originalesSesion}. Total en la galería: ${yaSubidas.size}.`);
+  if (sinOriginal.size) console.log(`  Fotos de la galería todavía sin original en Drive: ${sinOriginal.size}.`);
   if (cola.length + activos) console.log(`  Quedaron ${cola.length + activos} sin subir: volvé a correr el script y las sube.`);
   console.log('');
   process.exit(0);

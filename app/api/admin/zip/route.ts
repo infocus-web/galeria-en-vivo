@@ -1,11 +1,11 @@
-import { zipSync, strToU8 } from 'fflate';
+import { Zip, ZipPassThrough, strToU8 } from 'fflate';
 import { BUCKET, db, getPrintOrder, printSizesOf, type EventRow } from '@/lib/server';
 import { leerHD, tieneHD, type FotoHD } from '@/lib/hd';
 import { accesoEvento } from '@/lib/acceso';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
-export const maxDuration = 60;
+export const maxDuration = 300; // con originales de ~3 MB, un pedido grande tarda
 
 type Item = { id: string; name: string; size: string; qty: number };
 
@@ -43,54 +43,81 @@ export async function GET(req: Request) {
   // Rutas de las imágenes
   const { data: photos } = await sb
     .from('gv_photos')
-    .select('id,web_path,hd_path,hd_drive_id')
+    .select('id,web_path,hd_path,hd_drive_id,hd_original')
     .in(
       'id',
       items.map((i) => i.id)
     );
-  // En eventos en venta la galería tiene marca de agua: para imprimir se usa la foto limpia (Drive o bucket privado)
-  const pathOf = new Map((photos ?? []).map((p) => [p.id as string, p as { web_path: string } & FotoHD]));
+  // Para imprimir se usa el original exportado (en Drive). Si una foto no lo tiene todavía, va la mejor copia
+  // que haya (la HD de los eventos en venta o la versión web) y el LEEME lo avisa.
+  type Archivo = { web_path: string; hd_original: boolean } & FotoHD;
+  const pathOf = new Map((photos ?? []).map((p) => [p.id as string, p as Archivo]));
 
-  const files: Record<string, Uint8Array> = {};
+  const bajar = async (arch: Archivo): Promise<Uint8Array | null> => {
+    if (tieneHD(arch)) return leerHD(arch);
+    const { data } = await sb.storage.from(BUCKET).download(arch.web_path);
+    return data ? new Uint8Array(await data.arrayBuffer()) : null;
+  };
+
+  const ordenados = [...items].sort((a, b) => (a.size === b.size ? a.name.localeCompare(b.name) : a.size.localeCompare(b.size)));
   const lineas: string[] = [];
   const faltan: string[] = [];
+  const sinOriginal: string[] = [];
 
-  // Descarga de a 6 en paralelo
-  for (let k = 0; k < items.length; k += 6) {
-    await Promise.all(
-      items.slice(k, k + 6).map(async (i) => {
-        const arch = pathOf.get(i.id);
-        if (!arch) return void faltan.push(i.name);
-        let buf: Uint8Array | null = null;
-        if (tieneHD(arch)) buf = await leerHD(arch);
-        else {
-          const { data } = await sb.storage.from(BUCKET).download(arch.web_path);
-          buf = data ? new Uint8Array(await data.arrayBuffer()) : null;
+  // El ZIP se arma mientras se descarga: con originales no entra entero en la respuesta (límite de 4,5 MB)
+  const stream = new ReadableStream<Uint8Array>({
+    async start(ctrl) {
+      const zip = new Zip((err, chunk, final) => {
+        if (err) return ctrl.error(err);
+        ctrl.enqueue(chunk);
+        if (final) ctrl.close();
+      });
+      // Se bajan de a 4 adelantadas y se agregan en orden
+      const PARALELO = 4;
+      const pendientes: Promise<Uint8Array | null>[] = [];
+      const pedir = (k: number) => {
+        const arch = pathOf.get(ordenados[k].id);
+        pendientes[k] = arch ? bajar(arch).catch(() => null) : Promise.resolve(null);
+      };
+      for (let k = 0; k < Math.min(PARALELO, ordenados.length); k++) pedir(k);
+      for (let k = 0; k < ordenados.length; k++) {
+        if (k + PARALELO < ordenados.length) pedir(k + PARALELO);
+        const i = ordenados[k];
+        const buf = await pendientes[k];
+        delete pendientes[k];
+        if (!buf) {
+          faltan.push(i.name);
+          continue;
         }
-        if (!buf) return void faltan.push(i.name);
-        const carpeta = `${i.size} cm`;
+        if (!pathOf.get(i.id)?.hd_original) sinOriginal.push(i.name);
         const archivo = i.qty > 1 ? `${i.name} (x${i.qty}).jpg` : `${i.name}.jpg`;
-        files[`${carpeta}/${archivo}`] = buf;
+        const entrada = new ZipPassThrough(`${i.size} cm/${archivo}`); // las JPG ya están comprimidas
+        zip.add(entrada);
+        entrada.push(buf, true);
         lineas.push(`${i.size}\t${i.name}\t${i.qty}`);
-      })
-    );
-  }
+      }
 
-  lineas.sort();
-  const resumen = new Map<string, number>();
-  for (const i of items) resumen.set(i.size, (resumen.get(i.size) || 0) + i.qty);
-  const txt =
-    `${eventName} — ${nombre}\r\n` +
-    `${items.length} fotos, ${items.reduce((a, i) => a + i.qty, 0)} copias\r\n` +
-    [...resumen.entries()].map(([s, n]) => `  ${s} cm: ${n} copias`).join('\r\n') +
-    `\r\n\r\nTAMAÑO\tFOTO\tCANTIDAD\r\n${lineas.join('\r\n')}\r\n` +
-    (faltan.length ? `\r\nNo se encontraron: ${faltan.join(', ')}\r\n` : '') +
-    `\r\nNota: son las versiones web (2048 px de lado mayor). Para imprimir en grande usá los originales con el mismo número.\r\n`;
-  files['LEEME - pedido.txt'] = strToU8(txt);
+      const resumen = new Map<string, number>();
+      for (const i of items) resumen.set(i.size, (resumen.get(i.size) || 0) + i.qty);
+      const txt =
+        `${eventName} — ${nombre}\r\n` +
+        `${items.length} fotos, ${items.reduce((a, i) => a + i.qty, 0)} copias\r\n` +
+        [...resumen.entries()].map(([s, n]) => `  ${s} cm: ${n} copias`).join('\r\n') +
+        `\r\n\r\nTAMAÑO\tFOTO\tCANTIDAD\r\n${lineas.join('\r\n')}\r\n` +
+        (faltan.length ? `\r\nNo se encontraron: ${faltan.join(', ')}\r\n` : '') +
+        (sinOriginal.length
+          ? `\r\nATENCIÓN: estas fotos van en la versión web (más chica), porque su original todavía no se subió:\r\n${sinOriginal.join(', ')}\r\n` +
+            `Corré la subida con --solo-originales sobre la carpeta del evento y volvé a descargar el ZIP.\r\n`
+          : `\r\nTodas las fotos son los originales exportados.\r\n`);
+      const leeme = new ZipPassThrough('LEEME - pedido.txt');
+      zip.add(leeme);
+      leeme.push(strToU8(txt), true);
+      zip.end();
+    },
+  });
 
-  const zip = zipSync(files, { level: 0 }); // las JPG ya están comprimidas
   const slug = eventName.normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[^\w]+/g, '-').replace(/^-|-$/g, '').toLowerCase();
-  return new Response(Buffer.from(zip), {
+  return new Response(stream, {
     headers: {
       'Content-Type': 'application/zip',
       'Content-Disposition': `attachment; filename="${slug || 'evento'}-${nombre}.zip"`,

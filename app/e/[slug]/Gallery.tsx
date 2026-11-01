@@ -647,9 +647,11 @@ export function Lightbox({
     applyZ(true);
   };
 
-  const LADO_LUPA = 200;
+  const LADO_LUPA = 240;
+  /** 01/11: era de 2× a 3,5× y Pablo lo sintió demasiado; ahora agranda 1,5× fijo. */
+  const AUMENTO_LUPA = 1.5;
   /**
-   * Ubica la lupa bajo el mouse y muestra esa zona agrandada (mínimo 2×).
+   * Ubica la lupa bajo el mouse y muestra esa zona agrandada (1,5×).
    * Mide la foto en pantalla (con el zoom aplicado), así sigue andando con la foto ampliada.
    */
   const moverLupa = (cx: number, cy: number) => {
@@ -666,7 +668,7 @@ export function Lightbox({
     const mx = cx - r.left;
     const my = cy - r.top;
     if (mx < x0 || mx > x0 + w || my < y0 || my > y0 + h) return ocultarLupa();
-    const f = Math.min(3.5, Math.max(2, 1 / esc));
+    const f = AUMENTO_LUPA;
     el.style.display = 'block';
     el.style.transform = `translate3d(${mx - LADO_LUPA / 2}px, ${my - LADO_LUPA / 2}px, 0)`;
     el.style.backgroundImage = `url("${p.web}")`;

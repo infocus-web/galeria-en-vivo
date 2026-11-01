@@ -6,7 +6,10 @@ import sharp from 'sharp';
 // next.config.mjs la incluye en la función de /api/upload.
 const FUENTE = path.join(process.cwd(), 'lib/fuentes/Inter-Bold.ttf');
 
-const LADO_MUESTRA = 1600; // lo que ve el invitado al abrir una foto en venta
+// 01/11: la muestra se veía demasiado nítida (servía como foto final con una captura de pantalla).
+// Ahora es más chica, un poco suavizada y más comprimida: alcanza para elegir, la nitidez real se ve con la lupa.
+const LADO_MUESTRA = 1200; // lo que ve el invitado al abrir una foto en venta
+const SUAVIZADO_MUESTRA = 0.8; // desenfoque leve (sigma de sharp) solo en la muestra grande
 const LADO_MINI = 720; // miniatura de la grilla
 
 function escapar(texto: string) {
@@ -49,10 +52,12 @@ async function azulejo(texto: string, anchoFoto: number) {
     .toBuffer();
 }
 
-async function conMarca(foto: Buffer, lado: number, texto: string, calidad: number) {
-  const { data, info } = await sharp(foto, { failOn: 'none' })
+async function conMarca(foto: Buffer, lado: number, texto: string, calidad: number, suavizado = 0) {
+  let base = sharp(foto, { failOn: 'none' })
     .rotate()
-    .resize({ width: lado, height: lado, fit: 'inside', withoutEnlargement: true })
+    .resize({ width: lado, height: lado, fit: 'inside', withoutEnlargement: true });
+  if (suavizado > 0.3) base = base.blur(suavizado);
+  const { data, info } = await base
     .toBuffer({ resolveWithObject: true });
   const capa = await azulejo(texto, info.width);
   const out = await sharp(data).composite([{ input: capa, tile: true, blend: 'over' }]).jpeg({ quality: calidad, mozjpeg: true }).toBuffer();
@@ -65,6 +70,6 @@ async function conMarca(foto: Buffer, lado: number, texto: string, calidad: numb
  */
 export async function versionesConMarca(foto: Buffer, textoMarca: string) {
   const texto = textoMarca.trim() || 'Fotos en vivo';
-  const [muestra, mini] = await Promise.all([conMarca(foto, LADO_MUESTRA, texto, 78), conMarca(foto, LADO_MINI, texto, 72)]);
+  const [muestra, mini] = await Promise.all([conMarca(foto, LADO_MUESTRA, texto, 68, SUAVIZADO_MUESTRA), conMarca(foto, LADO_MINI, texto, 72)]);
   return { muestra, mini };
 }

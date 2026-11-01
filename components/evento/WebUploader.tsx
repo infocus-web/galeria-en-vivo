@@ -5,7 +5,7 @@ import { useRouter } from 'next/navigation';
 
 type Item = { key: string; name: string; status: 'espera' | 'subiendo' | 'ok' | 'repetida' | 'error'; msg?: string };
 
-const LADO_WEB = 2048;
+const LADO_WEB = 2560;
 const LADO_MINI = 720;
 const CONCURRENCIA = 3;
 
@@ -47,7 +47,7 @@ async function preparar(file: File) {
   pctx.drawImage(mini, 0, 0, 1, 1);
   const [r, g, b] = pctx.getImageData(0, 0, 1, 1).data;
   const color = `#${[r, g, b].map((v) => v.toString(16).padStart(2, '0')).join('')}`;
-  const webBlob = await toBlob(web, 'image/jpeg', 0.86);
+  const webBlob = await toBlob(web, 'image/jpeg', 0.9);
   let miniBlob = await toBlob(mini, 'image/webp', 0.74);
   if (miniBlob.type !== 'image/webp') miniBlob = await toBlob(mini, 'image/jpeg', 0.78);
   return { webBlob, miniBlob, w: web.width, h: web.height, color };

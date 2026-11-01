@@ -28,7 +28,7 @@ type FileHandle = { name: string; kind: 'file'; getFile(): Promise<File> };
 
 const ctx = self as unknown as { postMessage(m: MensajeWorker): void; onmessage: ((e: MessageEvent) => void) | null };
 
-const LADO_WEB = 2048;
+const LADO_WEB = 2560;
 const LADO_MINI = 720;
 const CONCURRENCIA = 3;
 const CADA_MS = 3000;
@@ -178,7 +178,7 @@ async function preparar(file: File) {
   pg.drawImage(mini, 0, 0, 1, 1);
   const [r, g, b] = pg.getImageData(0, 0, 1, 1).data;
   const color = `#${[r, g, b].map((v) => v.toString(16).padStart(2, '0')).join('')}`;
-  const webBlob = await web.convertToBlob({ type: 'image/jpeg', quality: 0.86 });
+  const webBlob = await web.convertToBlob({ type: 'image/jpeg', quality: 0.9 });
   let miniBlob = await mini.convertToBlob({ type: 'image/webp', quality: 0.74 });
   if (miniBlob.type !== 'image/webp') miniBlob = await mini.convertToBlob({ type: 'image/jpeg', quality: 0.78 });
   return { webBlob, miniBlob, w: web.width, h: web.height, color };

@@ -1,12 +1,11 @@
-import { timingSafeEqual, randomUUID } from 'node:crypto';
+import { randomUUID } from 'node:crypto';
 import { NextResponse } from 'next/server';
 import { revalidatePath } from 'next/cache';
-import { cookies } from 'next/headers';
-import { ADMIN_COOKIE, adminToken } from '@/lib/auth';
-import { BUCKET, borrarArchivos, broadcast, db, getEventBySlug, publicUrl, type EventRow } from '@/lib/server';
+import { BUCKET, borrarArchivos, broadcast, db, getEventBySlug, publicUrl } from '@/lib/server';
 import { borrarHD, guardarHD } from '@/lib/hd';
+import { driveListo } from '@/lib/drive';
 import { versionesConMarca } from '@/lib/marca-de-agua';
-import { accesoEvento } from '@/lib/acceso';
+import { autorizadoSubida, esAdminOScript, eventoNoExiste, sinPermiso } from '@/lib/subida';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -14,24 +13,10 @@ export const maxDuration = 60; // la HD sube a Google Drive
 
 /**
  * Endpoint que usan el script de la notebook (uploader/subir.mjs) y la subida web del panel.
- * El script se autentica con la contraseña del panel: la notebook no necesita claves de Supabase.
+ * El original exportado no pasa por acá (Vercel corta los cuerpos de más de 4,5 MB): va directo
+ * de la notebook a Drive, ver /api/upload/original.
  */
-async function esAdminOScript(req: Request) {
-  const pass = process.env.ADMIN_PASSWORD || '';
-  // Desde el panel admin (sesión iniciada) o desde el script con la contraseña
-  const c = (await cookies()).get(ADMIN_COOKIE)?.value;
-  if (pass && c && c === (await adminToken())) return true;
-  const got = (req.headers.get('authorization') || '').replace(/^Bearer\s+/i, '');
-  if (!pass || !got) return false;
-  const a = Buffer.from(pass);
-  const b = Buffer.from(got);
-  return a.length === b.length && timingSafeEqual(a, b);
-}
-
-/** Admin o script con la contraseña, o el fotógrafo dueño del evento (subida web desde su panel). */
-async function authorized(req: Request, ev: EventRow) {
-  return (await esAdminOScript(req)) || !!(await accesoEvento(ev.id));
-}
+const authorized = autorizadoSubida;
 
 /** Texto de la marca de agua: el nombre del estudio dueño del evento (o el del evento si no tiene). */
 async function textoMarca(fotografoId: string | null | undefined, evento: string) {
@@ -40,8 +25,8 @@ async function textoMarca(fotografoId: string | null | undefined, evento: string
   return (data?.nombre as string | undefined) || evento;
 }
 
-const deny = () => NextResponse.json({ error: 'Contraseña incorrecta' }, { status: 401 });
-const noExiste = (slug: string) => NextResponse.json({ error: `No existe el evento "${slug}"` }, { status: 404 });
+const deny = sinPermiso;
+const noExiste = eventoNoExiste;
 
 /**
  * Datos del evento + números de cámara que ya están subidos (para no repetir) y, por número,
@@ -59,10 +44,12 @@ export async function GET(req: Request) {
   const fuentes: Record<string, string> = {};
   // Fotos sin hora de captura: la subida automática la completa leyendo el archivo de la carpeta
   const sinHora: string[] = [];
+  // Fotos cuyo original exportado todavía no está en Drive: la subida automática lo completa
+  const sinOriginal: string[] = [];
   for (let from = 0; ; from += 1000) {
     const { data, error } = await db()
       .from('gv_photos')
-      .select('original_name,fuente,tomada_at')
+      .select('original_name,fuente,tomada_at,hd_original')
       .eq('event_id', ev.id)
       .range(from, from + 999);
     if (error) return NextResponse.json({ error: error.message }, { status: 500 });
@@ -70,13 +57,14 @@ export async function GET(req: Request) {
       names.push(r.original_name as string);
       if (r.fuente) fuentes[r.original_name as string] = r.fuente as string;
       if (!r.tomada_at) sinHora.push(r.original_name as string);
+      if (!r.hd_original) sinOriginal.push(r.original_name as string);
     }
     if (data.length < 1000) break;
   }
   // Las versiones en espera cuentan como ya vistas: no se vuelven a mandar
   const { data: espera } = await db().from('gv_reexportadas').select('original_name,fuente').eq('event_id', ev.id);
   for (const r of espera ?? []) if (r.fuente) fuentes[r.original_name as string] = r.fuente as string;
-  return NextResponse.json({ event: { id: ev.id, name: ev.name, slug: ev.slug }, names, fuentes, sinHora });
+  return NextResponse.json({ event: { id: ev.id, name: ev.name, slug: ev.slug }, names, fuentes, sinHora, sinOriginal, drive: await driveListo() });
 }
 
 /**
