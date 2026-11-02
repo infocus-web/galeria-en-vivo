@@ -22,7 +22,9 @@ function saludo() {
  */
 export default async function InicioFotografo({ f, vista = false }: { f: Fotografo; vista?: boolean }) {
   const aprobado = f.estado === 'aprobado';
-  const { eventos, numeros, pasos } = await datosInicio(f);
+  const { eventos, numeros, pasos, mpConectado } = await datosInicio(f);
+  // Conectar Mercado Pago es obligatorio para crear eventos
+  const puedeCrear = aprobado && mpConectado;
   const hechos = pasos.filter((p) => p.hecho).length;
   const siguiente = pasos.find((p) => !p.hecho)?.id;
   const hrefEvento = (id: string) => `/panel/eventos/${id}`;
@@ -55,11 +57,11 @@ export default async function InicioFotografo({ f, vista = false }: { f: Fotogra
               ? 'Esto es lo que está pasando con tus galerías.'
               : 'Tu cuenta está lista. Armemos tu primera galería.'
             : f.estado === 'pendiente'
-              ? 'Estamos revisando tu cuenta.'
+              ? 'Tu cuenta todavía no está habilitada.'
               : 'Tu cuenta está suspendida.'}
         </p>
         <div className="ap-hero-acc">
-          {aprobado && !vista && (
+          {puedeCrear && !vista && (
             <IrANuevo className="btn ap-btn-grande">
               <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden>
                 <path d="M12 5v14M5 12h14" />
@@ -75,9 +77,9 @@ export default async function InicioFotografo({ f, vista = false }: { f: Fotogra
 
       {f.estado === 'pendiente' && (
         <section className="pn-aviso ap-angosto" role="status">
-          <h3>Tu cuenta está en revisión</h3>
+          <h3>Tu cuenta todavía no está habilitada</h3>
           <p>
-            Revisamos cada cuenta antes de habilitarla y te avisamos por mail. Mientras tanto, completá{' '}
+            Escribinos desde Ayuda y la revisamos. Mientras tanto, completá{' '}
             <Link href="/panel/estudio">tu estudio</Link>: nombre, logo y WhatsApp aparecen en las galerías de tus invitados.
           </p>
         </section>
@@ -86,6 +88,22 @@ export default async function InicioFotografo({ f, vista = false }: { f: Fotogra
         <section className="pn-aviso malo ap-angosto" role="status">
           <h3>Tu cuenta está suspendida</h3>
           <p>No podés crear ni editar eventos. Escribinos para resolverlo.</p>
+        </section>
+      )}
+
+      {aprobado && !mpConectado && (
+        <section className="pn-aviso ap-angosto" role="status">
+          <h3>Conectá tu Mercado Pago para empezar</h3>
+          <p>
+            Es obligatorio para crear eventos, aunque no vayas a vender fotos. Es un botón: entrás a Mercado Pago y autorizás.
+          </p>
+          {!vista && (
+            <div className="row" style={{ marginTop: 12 }}>
+              <a className="btn" href="/api/mp/conectar">
+                Conectar Mercado Pago
+              </a>
+            </div>
+          )}
         </section>
       )}
 
@@ -131,7 +149,7 @@ export default async function InicioFotografo({ f, vista = false }: { f: Fotogra
           <ol className="ini-pasos-lista">
             {pasos.map((p, i) => (
               <li key={p.id} className={`ini-paso${p.hecho ? ' hecho' : ''}${p.id === siguiente ? ' sigue' : ''}`}>
-                <PasoLink p={p} vista={vista}>
+                <PasoLink p={p} vista={vista} puedeCrear={puedeCrear}>
                   <span className="ini-paso-marca" aria-hidden>
                     {p.hecho ? (
                       <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.6" strokeLinecap="round" strokeLinejoin="round">
@@ -175,7 +193,7 @@ export default async function InicioFotografo({ f, vista = false }: { f: Fotogra
               las venden.
             </p>
             <div className="row">
-              {aprobado && !vista && <IrANuevo className="btn">Crear mi primer evento</IrANuevo>}
+              {puedeCrear && !vista && <IrANuevo className="btn">Crear mi primer evento</IrANuevo>}
               <a className="btn ghost" href={DEMO_URL} target="_blank" rel="noreferrer">
                 Ver una galería de ejemplo ↗
               </a>
@@ -219,7 +237,7 @@ export default async function InicioFotografo({ f, vista = false }: { f: Fotogra
         </p>
       </section>
 
-      {aprobado && !vista && (
+      {puedeCrear && !vista && (
         <DialogoNuevo>
           <NewEventForm desde="panel" />
         </DialogoNuevo>
@@ -228,8 +246,8 @@ export default async function InicioFotografo({ f, vista = false }: { f: Fotogra
   );
 }
 
-function PasoLink({ p, vista, children }: { p: Paso; vista: boolean; children: React.ReactNode }) {
-  if (vista || p.hecho) return <div className="ini-paso-in">{children}</div>;
+function PasoLink({ p, vista, puedeCrear, children }: { p: Paso; vista: boolean; puedeCrear: boolean; children: React.ReactNode }) {
+  if (vista || p.hecho || (p.href === '#nuevo-evento' && !puedeCrear)) return <div className="ini-paso-in">{children}</div>;
   if (p.href === '#nuevo-evento') return <IrANuevo className="ini-paso-in">{children}</IrANuevo>;
   return (
     <Link className="ini-paso-in" href={p.href}>

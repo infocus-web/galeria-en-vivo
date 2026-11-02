@@ -1663,3 +1663,16 @@ html:not([data-modo="noche"]) .app-main::before { background: rgba(245, 158, 11,
 .of-flechas button { width: 28px; height: 28px; border-radius: 8px; border: 0; background: rgba(0,0,0,.65); color: #fff; font-size: 14px; cursor: pointer; }
 .of-flechas button:disabled { opacity: .3; cursor: default; }
 @media (hover: hover) and (pointer: fine) { .of-flechas { opacity: 0; transition: opacity .15s; } .of-item:hover .of-flechas { opacity: 1; } }
+
+/* Video «Cómo funciona» (portada) */
+.lp-ver-video { display: inline-flex; align-items: center; gap: 10px; margin-top: 18px; font-size: 14.5px; font-weight: 600; color: var(--fg); text-decoration: none; }
+.lp-ver-video i { width: 34px; height: 34px; border-radius: 50%; display: grid; place-items: center; font-style: normal; font-size: 11px; padding-left: 2px; background: var(--accent); color: var(--accent-ink); transition: transform .2s; }
+@media (hover: hover) and (pointer: fine) {
+  .lp-ver-video:hover span { text-decoration: underline; text-underline-offset: 3px; }
+  .lp-ver-video:hover i { transform: scale(1.08); }
+}
+.lp-video { padding: 112px 0 0; scroll-margin-top: 72px; }
+.lp-video .lp-sec-cab { margin-bottom: 36px; }
+.lp-video-caja { max-width: 1000px; margin-inline: auto; aspect-ratio: 16 / 9; border-radius: 18px; overflow: hidden; border: 1px solid var(--line); background: #0b0b0c; box-shadow: var(--sombra-alta); }
+.lp-video-caja video { display: block; width: 100%; height: 100%; object-fit: cover; }
+@media (max-width: 640px) { .lp-video { padding-top: 80px; } .lp-video-caja { border-radius: 12px; } }

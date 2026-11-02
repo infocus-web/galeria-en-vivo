@@ -30,7 +30,7 @@ export default function Terminos() {
 
       <h2>Cuentas</h2>
       <p>
-        Las cuentas de fotógrafo se revisan antes de habilitarse. Podemos suspender una cuenta si se usa para algo ilegal o contrario a
+        Las cuentas de fotógrafo se habilitan al confirmar el mail. Podemos suspender una cuenta si se usa para algo ilegal o contrario a
         estos términos.
       </p>
 

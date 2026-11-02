@@ -26,6 +26,13 @@ export default function NewEventForm({ desde = 'admin' }: { desde?: 'admin' | 'p
           <input type="text" name="subtitle" placeholder="16 de octubre · Estancia La Linda" maxLength={120} />
         </label>
       </div>
+      <label>
+        Mail de quien te contrató
+        <input type="email" name="client_email" placeholder="ana@gmail.com" required autoComplete="off" maxLength={160} />
+        <span style={{ fontSize: 12.5, color: 'var(--muted)' }}>
+          Le llegan los avisos cuando el álbum está por vencer, para que descargue las fotos o lo renueve.
+        </span>
+      </label>
       <fieldset className="vt" style={{ border: 0, padding: 0, margin: 0 }}>
         <legend style={{ fontSize: 13, color: 'var(--muted)', marginBottom: 8 }}>¿Qué hacen los invitados con las fotos?</legend>
         <div className="vt-modos">

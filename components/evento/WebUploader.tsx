@@ -35,7 +35,7 @@ function draw(bmp: ImageBitmap, lado: number) {
   return c;
 }
 
-/** Achica en el navegador (2048 px + miniatura 720 px) para que la subida sea rápida. */
+/** Achica en el navegador (2560 px + miniatura 720 px) para que la subida sea rápida. */
 async function preparar(file: File) {
   const bmp = await createImageBitmap(file, { imageOrientation: 'from-image' });
   const web = draw(bmp, LADO_WEB);

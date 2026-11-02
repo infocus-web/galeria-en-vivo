@@ -73,6 +73,14 @@ export async function datosInicio(f: Fotografo) {
   const conFotos = lista.find((e) => e.fotos > 0);
   const pasos: Paso[] = [
     {
+      id: 'cobros',
+      titulo: 'Conectá Mercado Pago',
+      detalle: 'Obligatorio para crear eventos. Lo que vendas entra directo en tu cuenta.',
+      hecho: mp.conectado,
+      href: '/panel/estudio#mercadopago',
+      accion: 'Conectar',
+    },
+    {
       id: 'estudio',
       titulo: 'Completá tu estudio',
       detalle: 'Logo y WhatsApp aparecen al pie de cada galería.',
@@ -96,15 +104,7 @@ export async function datosInicio(f: Fotografo) {
       href: lista[0] ? `/panel/eventos/${lista[0].id}` : '#nuevo-evento',
       accion: 'Subir',
     },
-    {
-      id: 'cobros',
-      titulo: 'Conectá Mercado Pago',
-      detalle: 'Para vender fotos: la plata entra directo en tu cuenta.',
-      hecho: mp.conectado,
-      href: '/panel/estudio#mercadopago',
-      accion: 'Conectar',
-    },
   ];
 
-  return { eventos: lista, numeros, pasos };
+  return { eventos: lista, numeros, pasos, mpConectado: mp.conectado };
 }

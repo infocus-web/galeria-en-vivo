@@ -18,8 +18,9 @@ const FILTROS = [
 export default async function Eventos({ searchParams }: { searchParams: Promise<{ ver?: string }> }) {
   const f = await requireFotografo();
   const { ver = 'todos' } = await searchParams;
-  const { eventos } = await datosInicio(f);
-  const aprobado = f.estado === 'aprobado';
+  const { eventos, mpConectado } = await datosInicio(f);
+  // Conectar Mercado Pago es obligatorio para crear eventos
+  const aprobado = f.estado === 'aprobado' && mpConectado;
 
   const filtrados = eventos.filter((e) =>
     ver === 'activos'

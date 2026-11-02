@@ -114,6 +114,9 @@ export default function Ayuda() {
           <a className="ay-ejemplo" href={DEMO_URL} target="_blank" rel="noreferrer">
             Ver una galería de ejemplo ↗
           </a>
+          <a className="ay-ejemplo" href="/#como-funciona" target="_blank" rel="noreferrer">
+            Ver el video de cómo funciona ↗
+          </a>
         </nav>
         <div className="ay-temas">
           {TEMAS.map((t) => (

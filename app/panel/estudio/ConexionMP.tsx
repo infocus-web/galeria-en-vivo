@@ -19,11 +19,11 @@ export default function ConexionMP({ conectado, cuenta, desde, comision, aviso }
       <div className="mp-cab">
         <span className={`mp-punto${conectado ? ' on' : ''}`} aria-hidden />
         <div>
-          <b>{conectado ? 'Mercado Pago conectado' : 'Conectá Mercado Pago para vender'}</b>
+          <b>{conectado ? 'Mercado Pago conectado' : 'Conectá Mercado Pago para crear tus eventos'}</b>
           <span>
             {conectado
               ? `Cuenta ${cuenta}${desde ? ` · desde el ${new Date(desde).toLocaleDateString('es-AR')}` : ''}. Lo que vendas entra directo ahí.`
-              : 'Los invitados pagan con tarjeta, débito o dinero en cuenta, y la plata entra directo en tu cuenta.'}
+              : 'Es obligatorio, aunque no vendas fotos. Si vendés, los invitados pagan con tarjeta, débito o dinero en cuenta, y la plata entra directo en tu cuenta.'}
           </span>
         </div>
       </div>

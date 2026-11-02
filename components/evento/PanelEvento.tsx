@@ -216,7 +216,7 @@ export default async function PanelEvento({ ev, admin }: { ev: EventRow; admin: 
             )}
             {!ev.client_email && (
               <p style={{ fontSize: 12, color: 'var(--muted)', marginTop: 10 }}>
-                Cargá el mail del cliente en Opciones para que le lleguen los avisos (si no, te llegan solo a vos).
+                Cargá el mail del cliente en Opciones: es obligatorio y le llegan los avisos de vencimiento. Mientras falte, los avisos te llegan a vos.
               </p>
             )}
           </section>

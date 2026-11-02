@@ -4,7 +4,8 @@ import { headers } from 'next/headers';
 import { redirect } from 'next/navigation';
 import { supabaseSesion } from '@/lib/supabase/server';
 import { normalizarRed } from '@/lib/redes';
-import { db } from '@/lib/server';
+import { db, siteUrl } from '@/lib/server';
+import { notifyPablo } from '@/lib/album';
 
 export type EstadoCuenta = { error?: string; ok?: string } | null;
 
@@ -40,7 +41,7 @@ export async function registrarse(_: EstadoCuenta, f: FormData): Promise<EstadoC
   const red = normalizarRed(texto(f, 'instagram'));
   if (red.error) return { error: red.error };
 
-  // El trigger crear_fotografo_al_registrarse crea la fila en fotografos (estado pendiente)
+  // El trigger crear_fotografo_al_registrarse crea la fila en fotografos (ya habilitada: no hay revisión manual)
   const { data, error } = await (await supabaseSesion()).auth.signUp({
     email,
     password,
@@ -52,6 +53,14 @@ export async function registrarse(_: EstadoCuenta, f: FormData): Promise<EstadoC
     return { error: 'Ya hay una cuenta con ese mail. Ingresá con tu contraseña (es la misma del marketplace).' };
   // El trigger no conoce este dato: se guarda aparte, sobre la fila que acaba de crear
   if (data.user && red.valor) await db().from('fotografos').update({ instagram: red.valor }).eq('id', data.user.id);
+  // Aviso a Pablo de cada alta nueva (si el mail falla, el registro sigue igual)
+  if (data.user) {
+    const datos = [`Mail: ${email}`, whatsapp && `WhatsApp: ${whatsapp}`, red.valor && `Instagram o web: ${red.valor}`].filter(Boolean);
+    await notifyPablo(
+      `Nuevo fotógrafo: ${nombre}`,
+      `${nombre} se registró en Fotos en vivo.\n${datos.join('\n')}\n\nSi hace falta suspenderlo: ${siteUrl()}/admin/fotografos`,
+    );
+  }
   if (data.session) redirect('/panel');
   return { ok: `Te mandamos un mail a ${email}. Abrilo y tocá el link para confirmar la cuenta.` };
 }

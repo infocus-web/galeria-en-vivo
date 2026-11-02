@@ -1,5 +1,5 @@
-import { albumStatus, fechaLarga, mailCliente, notifyPablo, pesos, purgeAlbum } from '@/lib/album';
-import { db, siteUrl, type EventRow } from '@/lib/server';
+import { albumStatus, fechaLarga, mailCliente, pesos, purgeAlbum } from '@/lib/album';
+import { db, type EventRow } from '@/lib/server';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -30,7 +30,6 @@ export async function GET(req: Request) {
 
     if (st.diasBorrado <= 0) {
       await purgeAlbum(ev.id);
-      await notifyPablo(`Álbum borrado · ${ev.name}`, `Terminó el período de gracia y se borraron las fotos de «${ev.name}».\n\n${siteUrl()}/admin/${ev.id}`);
       log.push(`${ev.slug}: borrado`);
       continue;
     }

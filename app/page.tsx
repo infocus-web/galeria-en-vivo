@@ -29,12 +29,12 @@ const PREGUNTAS: [string, string][] = [
     '¿Qué necesito para subir las fotos?',
     'Una computadora con Chrome o Edge. Elegís la carpeta donde exportás y cada foto nueva sube sola mientras la pestaña está abierta. También podés arrastrarlas a mano.',
   ],
-  ['¿Las fotos pierden calidad?', 'Los invitados ven y descargan una versión de 2048 px, ideal para el teléfono y para compartir. Los originales quedan siempre con vos.'],
+  ['¿Las fotos pierden calidad?', 'Los invitados ven y descargan una versión de 2560 px, ideal para el teléfono y para compartir. Los originales quedan siempre con vos.'],
   ['¿Cuánto tiempo queda online la galería?', '60 días desde que creás el evento. Después la galería se cierra y las fotos se borran del servidor.'],
   ['¿Puedo sacar fotos de la galería?', 'Sí, desde tu panel, de a una o varias juntas. Tu cliente también puede ocultar o borrar fotos con su propio acceso.'],
   [
     '¿Cómo empiezo?',
-    'Creás tu cuenta gratis. La revisamos y te llega un mail cuando está habilitada; desde ahí ya podés crear eventos.',
+    'Creás tu cuenta gratis, confirmás tu mail y conectás tu Mercado Pago. Desde ese momento ya podés crear eventos.',
   ],
   [
     '¿Cómo conecto mi Mercado Pago?',
@@ -152,6 +152,10 @@ export default async function Inicio() {
                   </Link>
                 )}
               </div>
+              <a href="#como-funciona" className="lp-ver-video">
+                <i aria-hidden>▶</i>
+                <span>Ver cómo funciona · 2 min</span>
+              </a>
               <div className="lp-garantias">
                 {['Sin apps para los invitados', 'Con tu logo y tu WhatsApp', 'QR listo al instante'].map((t) => (
                   <span key={t}>
@@ -186,7 +190,7 @@ export default async function Inicio() {
               <dt>Listo al crear el evento</dt>
             </div>
             <div>
-              <dd className="ambar">2048 px</dd>
+              <dd className="ambar">2560 px</dd>
               <dt>Fotos para ver y descargar</dt>
             </div>
             <div>
@@ -252,6 +256,21 @@ export default async function Inicio() {
         </div>
       </section>
 
+      <section className="lp-video" id="como-funciona">
+        <div className="lp-w">
+          <div className="lp-sec-cab lp-centro lp-rev">
+            <h2>Mirá cómo funciona.</h2>
+            <p className="lp-sec-bajada">Un recorrido por todo Fotos en vivo: de crear tu cuenta al pedido listo para el laboratorio.</p>
+          </div>
+          <div className="lp-video-caja lp-rev">
+            {/* preload=none: el video (10 MB) se descarga recién cuando tocan play */}
+            <video controls playsInline preload="none" poster="/video/recorrido.jpg" width={1920} height={1080}>
+              <source src="/video/recorrido.mp4" type="video/mp4" />
+            </video>
+          </div>
+        </div>
+      </section>
+
       {tira.length >= FOTOS_PARA_MOSTRAR && (
         <section className="lp-tira">
           <div className="lp-w">
@@ -297,7 +316,7 @@ export default async function Inicio() {
               </div>
               <div>
                 <dt>Formato</dt>
-                <dd>2048 px</dd>
+                <dd>2560 px</dd>
               </div>
             </dl>
           </div>
@@ -392,11 +411,11 @@ export default async function Inicio() {
           <ol className="lp-pasos">
             <li className="lp-rev">
               <b>Creás tu cuenta</b>
-              <span>Es gratis. La revisamos y te avisamos por mail cuando está habilitada.</span>
+              <span>Es gratis. Solo tenés que confirmar tu mail.</span>
             </li>
             <li className="lp-rev">
               <b>Conectás tu Mercado Pago</b>
-              <span>Un botón en tu panel: entrás a Mercado Pago y autorizás. Lo que vendas entra directo en tu cuenta.</span>
+              <span>Es obligatorio, aunque no vendas. Un botón en tu panel: entrás a Mercado Pago y autorizás. Lo que vendas entra directo en tu cuenta.</span>
             </li>
             <li className="lp-rev">
               <b>Creás el evento</b>

@@ -3,7 +3,7 @@
  *
  * Revisa cada pocos segundos la carpeta que eligió el fotógrafo, espera a que cada
  * archivo termine de escribirse, lo achica igual que el script de la notebook
- * (2048 px + miniatura 720 px) y lo manda a /api/upload con la sesión del navegador.
+ * (2560 px + miniatura 720 px) y lo manda a /api/upload con la sesión del navegador.
  * Nunca sube dos veces el mismo número de cámara. Si una foto ya subida se vuelve a exportar
  * (mismo número, archivo distinto), la manda como «reexportada»: queda en espera en el panel
  * hasta que el fotógrafo decide si reemplaza la original o sube como foto nueva.

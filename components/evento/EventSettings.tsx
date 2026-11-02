@@ -121,8 +121,8 @@ Después podés cambiar la clave desde ahí.`}
 
       <div className="cols2">
         <label>
-          Mail del cliente (avisos de vencimiento)
-          <input type="email" name="client_email" defaultValue={ev.client_email ?? ''} autoComplete="off" />
+          Mail del cliente (le llegan los avisos de vencimiento)
+          <input type="email" name="client_email" defaultValue={ev.client_email ?? ''} autoComplete="off" required={!admin} />
         </label>
         {admin && (
         <div className="cols2">

@@ -94,7 +94,7 @@ export function DescargarTodo({ total, slug }: { total: number; slug: string }) 
       </button>
       <span className="alb-note">
         {msg ??
-          `Gratis · HD 2048 px.${partes > 1 ? ` Se bajan en ${partes} archivos ZIP.` : ''} Mejor desde una computadora.`}
+          `Gratis · HD 2560 px.${partes > 1 ? ` Se bajan en ${partes} archivos ZIP.` : ''} Mejor desde una computadora.`}
       </span>
     </div>
   );

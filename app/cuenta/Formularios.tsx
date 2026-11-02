@@ -77,7 +77,7 @@ export function FormRegistro() {
       </label>
       <label>
         <span>
-          Instagram o web <span className="ct-opt">opcional, nos ayuda a aprobarte más rápido</span>
+          Instagram o web <span className="ct-opt">opcional</span>
         </span>
         <input type="text" name="instagram" autoComplete="url" placeholder="@estudioluz" autoCapitalize="none" spellCheck={false} maxLength={200} />
       </label>

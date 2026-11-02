@@ -112,11 +112,15 @@ export async function notifyPablo(subject: string, text: string) {
   } catch {}
 }
 
-/** Mail al cliente (con copia a Pablo). Si el cliente no tiene mail cargado, le llega solo a Pablo. */
+/** Mail al cliente. Si un evento viejo no tiene el mail del cliente, le llega al fotógrafo. */
 export async function mailCliente(ev: EventRow, subject: string, parrafos: string[]) {
   const m = mailer();
   if (!m) return;
-  const to = ev.client_email ? [ev.client_email] : PABLO();
+  let to = ev.client_email ? [ev.client_email] : [];
+  if (!to.length && ev.fotografo_id) {
+    const { data: f } = await db().from('fotografos').select('email').eq('id', ev.fotografo_id).maybeSingle();
+    if (f?.email) to = [f.email as string];
+  }
   if (!to.length) return;
   const link = `${siteUrl()}/cliente`;
   const html =
@@ -129,7 +133,6 @@ export async function mailCliente(ev: EventRow, subject: string, parrafos: strin
     await m.emails.send({
       from: FROM(),
       to,
-      bcc: ev.client_email ? PABLO() : undefined,
       subject,
       html,
       text: parrafos.join('\n\n').replace(/<[^>]+>/g, '') + `\n\n${link}`,

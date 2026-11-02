@@ -8,6 +8,7 @@ import { BUCKET, borrarArchivos, broadcast, db, printSizesOf, publicUrl, siteUrl
 import { hashClientPass } from '@/lib/client';
 import { esAdmin, fotografoActual, panelEvento, requireAccesoEvento } from '@/lib/acceso';
 import { filasDesdeBase, preciosBaseDe } from '@/lib/preciosBase';
+import { estadoConexion } from '@/lib/mp';
 
 /** Cada acción vuelve a chequear la sesión (no alcanza con el middleware). */
 async function requireAdmin() {
@@ -71,10 +72,17 @@ export async function createEvent(_: unknown, form: FormData) {
   const desdePanel = form.get('desde') === 'panel';
   const admin = !desdePanel && (await esAdmin());
   const fotografo = admin ? null : await fotografoActual();
-  if (!admin && fotografo?.estado !== 'aprobado') return { error: 'Tu cuenta todavía no está aprobada para crear eventos.' };
+  if (!admin && fotografo?.estado !== 'aprobado') return { error: 'Tu cuenta todavía no está habilitada para crear eventos.' };
+  // Conectar Mercado Pago es obligatorio para usar la plataforma, aunque el evento no venda fotos
+  if (!admin && fotografo && !(await estadoConexion(fotografo.id)).conectado)
+    return { error: 'Para crear eventos primero conectá tu Mercado Pago en Mi estudio.' };
   const name = String(form.get('name') || '').trim();
   const subtitle = String(form.get('subtitle') || '').trim() || null;
   if (!name) return { error: 'Poné el nombre del evento.' };
+  // El mail del cliente es obligatorio: los avisos de vencimiento le llegan a él, no a la plataforma
+  const clientEmail = String(form.get('client_email') || '').trim().toLowerCase();
+  const mailOk = /^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(clientEmail);
+  if (!admin && !mailOk) return { error: 'Poné el mail de quien te contrató: le llegan los avisos de vencimiento del álbum.' };
 
   // Sufijo al azar: el link no se puede adivinar aunque sepan el nombre del evento
   // Qué hacen los invitados con las fotos: se elige al crear, porque la venta tiene que estar
@@ -93,6 +101,7 @@ export async function createEvent(_: unknown, form: FormData) {
       slug,
       theme: String(form.get('theme') || 'oscuro'),
       fotografo_id: fotografoId,
+      client_email: mailOk ? clientEmail : null,
       modo,
       ...(modo !== 'libre' && { allow_download: false }),
     })
@@ -122,8 +131,11 @@ export async function updateEvent(id: string, _: unknown, form: FormData) {
     allow_share: form.get('allow_share') === 'on',
     active: form.get('active') === 'on',
   };
-  const email = String(form.get('client_email') || '').trim();
-  patch.client_email = /^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email) ? email : null;
+  const email = String(form.get('client_email') || '').trim().toLowerCase();
+  const mailOk = /^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email);
+  // Obligatorio para el fotógrafo; el admin lo puede dejar vacío
+  if (!admin && !mailOk) return { error: 'Poné el mail de quien te contrató: le llegan los avisos de vencimiento del álbum.', ok: false };
+  patch.client_email = mailOk ? email : null;
   const pm = parseInt(String(form.get('price_month') || ''), 10);
   const py = parseInt(String(form.get('price_year') || ''), 10);
   // Los precios de renovación los define solo el admin (todavía no está decidido para la plataforma)
