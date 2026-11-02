@@ -1,6 +1,7 @@
 'use client';
 
-import { startTransition, useActionState, useState } from 'react';
+import { startTransition, useActionState, useEffect, useState } from 'react';
+import { useRouter } from 'next/navigation';
 import { guardarVenta } from '@/app/admin/actions';
 import type { Precio, TipoLupa } from '@/lib/server';
 
@@ -59,7 +60,39 @@ export default function VentaEvento({
   const [retiro, setRetiro] = useState(entrega.retiro);
   const [lupa, setLupa] = useState<TipoLupa>(lupaInicial);
 
-  const ventaBloqueada = conFotos && modoInicial !== 'venta';
+  // Pasar a venta un evento que ya tiene fotos: se les pone la marca de agua de a tandas
+  const router = useRouter();
+  const [marca, setMarca] = useState<{ total: number; hechas: number; error?: string; listo?: boolean } | null>(null);
+  useEffect(() => {
+    const total = estado?.convertir;
+    if (!total || pending) return;
+    let seguir = true;
+    setMarca({ total, hechas: 0 });
+    (async () => {
+      let restantes = total;
+      while (seguir && restantes > 0) {
+        try {
+          const r = await fetch(`/api/evento/${eventId}/marca`, { method: 'POST' });
+          const j = (await r.json()) as { restantes?: number; trabada?: boolean; error?: string };
+          if (!r.ok || j.trabada) throw new Error(j.error || 'Algunas fotos no se pudieron procesar.');
+          restantes = j.restantes ?? 0;
+          setMarca({ total, hechas: total - restantes });
+        } catch (e) {
+          setMarca({ total, hechas: total - restantes, error: `${(e as Error).message} Tocá Guardar para seguir desde donde quedó.` });
+          return;
+        }
+      }
+      if (seguir) {
+        setMarca({ total, hechas: total, listo: true });
+        router.refresh();
+      }
+    })();
+    return () => {
+      seguir = false;
+    };
+  }, [estado, pending, eventId, router]);
+  const convirtiendo = !!marca && !marca.listo && !marca.error;
+  const conFotosLimpias = conFotos && modoInicial !== 'venta';
   const fotoN = parseInt(foto, 10) || 0;
 
   return (
@@ -75,16 +108,22 @@ export default function VentaEvento({
     >
       <div className="vt-modos" role="radiogroup" aria-label="Modo del evento">
         {MODOS.map((m) => {
-          const bloq = m.id === 'venta' && ventaBloqueada;
           return (
-            <label key={m.id} className={`vt-modo${modo === m.id ? ' on' : ''}${bloq ? ' bloq' : ''}`}>
-              <input type="radio" name="modo" value={m.id} checked={modo === m.id} disabled={bloq} onChange={() => setModo(m.id)} />
+            <label key={m.id} className={`vt-modo${modo === m.id ? ' on' : ''}`}>
+              <input type="radio" name="modo" value={m.id} checked={modo === m.id} disabled={convirtiendo} onChange={() => setModo(m.id)} />
               <b>{m.titulo}</b>
-              <span>{bloq ? 'Para vender, creá un evento nuevo antes de subir fotos.' : m.texto}</span>
+              <span>{m.texto}</span>
             </label>
           );
         })}
       </div>
+
+      {modo === 'venta' && conFotosLimpias && !marca?.listo && (
+        <p className="vt-aviso" role="status">
+          Al guardar, a las fotos que ya subiste se les pone la marca de agua (tarda unos minutos, no cierres esta página). Las limpias
+          quedan guardadas para entregárselas a quien compre.
+        </p>
+      )}
 
       {modo === 'venta' && !mpConectado && (
         <p className="vt-aviso" role="status">
@@ -244,10 +283,20 @@ export default function VentaEvento({
       )}
 
       <div className="row">
-        <button className="btn" disabled={pending}>
-          {pending ? 'Guardando…' : 'Guardar'}
+        <button className="btn" disabled={pending || convirtiendo}>
+          {pending ? 'Guardando…' : convirtiendo ? 'Poniendo marca de agua…' : 'Guardar'}
         </button>
-        {estado?.ok && !pending && <span className="es-ok">Guardado</span>}
+        {estado?.ok && !pending && !marca && <span className="es-ok">Guardado</span>}
+        {marca && !marca.error && (
+          <span className="es-ok" role="status">
+            {marca.listo ? 'Listo: el evento quedó en venta, con marca de agua.' : `Marca de agua: ${marca.hechas} de ${marca.total} fotos…`}
+          </span>
+        )}
+        {marca?.error && (
+          <span className="err" role="alert">
+            {marca.error}
+          </span>
+        )}
         {estado?.error && (
           <span className="err" role="alert">
             {estado.error}

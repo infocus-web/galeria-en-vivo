@@ -53,7 +53,7 @@ const TEMAS: { id: string; titulo: string; items: { p: string; r: React.ReactNod
     items: [
       {
         p: '¿Cómo activo la venta?',
-        r: 'En un evento nuevo, antes de subir fotos, elegí «Venta» en «Venta de fotos» y poné tus precios: foto suelta, paquetes, todas las fotos y copias impresas.',
+        r: 'En el evento, elegí «Venta» en «Venta de fotos» y poné tus precios: foto suelta, paquetes, todas las fotos y copias impresas. Si ya habías subido fotos, al guardar se les pone la marca de agua (tarda unos minutos).',
       },
       {
         p: '¿Cómo cobro?',

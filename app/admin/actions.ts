@@ -4,11 +4,12 @@ import { cookies } from 'next/headers';
 import { redirect } from 'next/navigation';
 import { revalidatePath } from 'next/cache';
 import { ADMIN_COOKIE, adminToken } from '@/lib/auth';
-import { BUCKET, borrarArchivos, broadcast, db, printSizesOf, publicUrl, siteUrl } from '@/lib/server';
+import { BUCKET, borrarArchivos, broadcast, db, printSizesOf, publicUrl, siteUrl, type EventRow } from '@/lib/server';
 import { hashClientPass } from '@/lib/client';
 import { esAdmin, fotografoActual, panelEvento, requireAccesoEvento } from '@/lib/acceso';
 import { filasDesdeBase, preciosBaseDe } from '@/lib/preciosBase';
 import { estadoConexion } from '@/lib/mp';
+import { albumStatus } from '@/lib/album';
 
 /** Cada acción vuelve a chequear la sesión (no alcanza con el middleware). */
 async function requireAdmin() {
@@ -61,6 +62,9 @@ function slugify(s: string) {
     .slice(0, 50);
 }
 
+/** Eventos online a la vez (sin contar los de venta) para el plan Gratis. */
+const EVENTOS_GRATIS = 3;
+
 function randomSuffix() {
   const abc = 'abcdefghjkmnpqrstuvwxyz23456789';
   return Array.from(crypto.getRandomValues(new Uint8Array(5)), (b) => abc[b % abc.length]).join('');
@@ -76,6 +80,15 @@ export async function createEvent(_: unknown, form: FormData) {
   // Conectar Mercado Pago es obligatorio para usar la plataforma, aunque el evento no venda fotos
   if (!admin && fotografo && !(await estadoConexion(fotografo.id)).conectado)
     return { error: 'Para crear eventos primero conectá tu Mercado Pago en Mi estudio.' };
+  // Plan Gratis: hasta EVENTOS_GRATIS eventos online a la vez sin venta (los de venta no cuentan)
+  if (!admin && fotografo && fotografo.plan !== 'pro' && String(form.get('modo') || 'libre') !== 'venta') {
+    const { data: suyos } = await db().from('gv_events').select('*').eq('fotografo_id', fotografo.id).is('archived_at', null).neq('modo', 'venta');
+    const online = ((suyos ?? []) as EventRow[]).filter((e) => ['activo', 'por_vencer'].includes(albumStatus(e).estado)).length;
+    if (online >= EVENTOS_GRATIS)
+      return {
+        error: `En el plan Gratis podés tener hasta ${EVENTOS_GRATIS} eventos online a la vez sin venta. Para crear otro, elegí «Venta» en este evento, esperá a que venza uno o pasate al plan Pro (pedilo desde Ayuda).`,
+      };
+  }
   const name = String(form.get('name') || '').trim();
   const subtitle = String(form.get('subtitle') || '').trim() || null;
   if (!name) return { error: 'Poné el nombre del evento.' };
@@ -433,11 +446,14 @@ export async function deletePhotos(eventId: string, ids: string[]) {
   return { borradas };
 }
 
-export type EstadoVenta = { error?: string; ok?: boolean } | null;
+/** convertir: cuántas fotos ya subidas hay que pasar a marca de agua antes de que el evento quede en venta. */
+export type EstadoVenta = { error?: string; ok?: boolean; convertir?: number } | null;
 
 /**
  * Modo del evento (solo ver / descarga libre / venta) y sus precios.
- * La venta se activa en eventos sin fotos: las que se suban después ya llegan con marca de agua.
+ * Las fotos que se suban con el evento en venta llegan con marca de agua. Si ya había fotos limpias,
+ * el evento queda en su modo anterior (sin descarga) hasta que el panel termina de ponerles la marca
+ * con /api/evento/[id]/marca, que recién ahí lo pasa a venta.
  */
 export async function guardarVenta(eventId: string, _: EstadoVenta, form: FormData): Promise<EstadoVenta> {
   await requireAccesoEvento(eventId);
@@ -446,9 +462,10 @@ export async function guardarVenta(eventId: string, _: EstadoVenta, form: FormDa
   if (!ev) return { error: 'No existe el evento.' };
 
   const modo = ['ver', 'libre', 'venta'].includes(String(form.get('modo'))) ? (String(form.get('modo')) as 'ver' | 'libre' | 'venta') : 'libre';
+  let convertir = 0;
   if (modo === 'venta' && ev.modo !== 'venta') {
-    const { count } = await sb.from('gv_photos').select('id', { count: 'exact', head: true }).eq('event_id', eventId);
-    if (count) return { error: 'La venta se activa en eventos nuevos, antes de subir fotos. Creá un evento nuevo para vender.' };
+    const { count } = await sb.from('gv_photos').select('id', { count: 'exact', head: true }).eq('event_id', eventId).eq('con_marca', false);
+    convertir = count ?? 0;
   }
 
   const pesos = (v: FormDataEntryValue | null) => {
@@ -501,7 +518,8 @@ export async function guardarVenta(eventId: string, _: EstadoVenta, form: FormDa
   // En venta, nadie descarga gratis; en solo ver, tampoco
   const lupa = String(form.get('lupa'));
   const patch: Record<string, unknown> = {
-    modo,
+    // Con fotos sin marca, el modo venta lo pone /api/evento/[id]/marca al terminar
+    modo: convertir ? ev.modo : modo,
     ...(['nitida', 'aumento', 'no'].includes(lupa) && { lupa }),
     copias_minimo: Number.isFinite(minimo) && minimo > 1 ? Math.min(minimo, 500) : null,
     copias_retiro: retiro || !envio,
@@ -513,7 +531,7 @@ export async function guardarVenta(eventId: string, _: EstadoVenta, form: FormDa
   // La galería abierta reemplaza todos los valores con lo que llega: se manda el estado completo
   if (act) await broadcast(eventId, 'evento', { allowDownload: act.allow_download, allowShare: act.allow_share, active: act.active });
   revalidarEvento(eventId);
-  return { ok: true };
+  return { ok: true, ...(convertir && { convertir }) };
 }
 
 /** Estado de las copias impresas de una venta: pendiente → en proceso → entregado. */

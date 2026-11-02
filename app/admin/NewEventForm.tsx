@@ -46,7 +46,7 @@ export default function NewEventForm({ desde = 'admin' }: { desde?: 'admin' | 'p
         </div>
         {modo === 'venta' && (
           <p className="vt-nota" style={{ marginTop: 8 }}>
-            Arranca con tus precios de Mi estudio; en el evento los podés cambiar. Elegilo ahora: la venta se activa antes de subir fotos.
+            Arranca con tus precios de Mi estudio; en el evento los podés cambiar. Si lo elegís ahora, las fotos llegan directo con marca de agua.
           </p>
         )}
       </fieldset>

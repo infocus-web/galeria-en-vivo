@@ -458,6 +458,10 @@ export default async function Inicio() {
                   <Ico d={I.check} size={15} />
                   <span>Galería en vivo, QR y tu marca incluidos</span>
                 </li>
+                <li>
+                  <Ico d={I.check} size={15} />
+                  <span>Hasta 3 eventos online a la vez (los de venta no cuentan)</span>
+                </li>
               </ul>
             </article>
             <article className="lp-plan pro lp-rev">
@@ -478,7 +482,7 @@ export default async function Inicio() {
                 </li>
                 <li>
                   <Ico d={I.check} size={15} />
-                  <span>Todo lo del plan Gratis</span>
+                  <span>Todo lo del plan Gratis, con eventos ilimitados</span>
                 </li>
               </ul>
             </article>

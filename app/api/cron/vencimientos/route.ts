@@ -1,4 +1,4 @@
-import { albumStatus, fechaLarga, mailCliente, pesos, purgeAlbum } from '@/lib/album';
+import { albumStatus, fechaLarga, mailCliente, notifyPablo, pesos, purgeAlbum } from '@/lib/album';
 import { db, type EventRow } from '@/lib/server';
 
 export const runtime = 'nodejs';
@@ -67,5 +67,30 @@ export async function GET(req: Request) {
     await sb.from('gv_events').update({ reminders_sent: [...new Set([...sent, ...marcar])] }).eq('id', ev.id);
     log.push(`${ev.slug}: ${key}`);
   }
+  await avisoEspacio(log);
   return Response.json({ ok: true, log });
+}
+
+/** Espacio incluido en el plan Pro de Supabase (GB) y desde qué porcentaje se avisa. */
+const ESPACIO_GB = 100;
+const AVISO_PCT = 70;
+
+/**
+ * Aviso a Pablo del espacio que ocupan las fotos: un resumen el día 1 de cada mes y, si pasa del
+ * AVISO_PCT % de lo incluido, todos los días hasta que baje. El tráfico se ve en el panel de Supabase.
+ */
+async function avisoEspacio(log: string[]) {
+  const { data, error } = await db().rpc('uso_almacenamiento');
+  if (error || data === null) return;
+  const gb = Number(data) / 1024 ** 3;
+  const pct = Math.round((gb / ESPACIO_GB) * 100);
+  log.push(`espacio: ${gb.toFixed(1)} GB (${pct}%)`);
+  const alto = pct >= AVISO_PCT;
+  if (!alto && new Date().getUTCDate() !== 1) return;
+  await notifyPablo(
+    alto ? `Fotos en vivo: el espacio está al ${pct}%` : `Fotos en vivo: espacio usado este mes (${pct}%)`,
+    `Las fotos ocupan ${gb.toFixed(1)} GB de los ${ESPACIO_GB} GB incluidos en el plan (${pct}%).` +
+      (alto ? '\n\nConviene revisar los eventos online o subir el límite de eventos del plan Gratis.' : '') +
+      '\n\nEl tráfico (lo que miran los invitados) se ve en el panel de Supabase → Usage.',
+  );
 }
