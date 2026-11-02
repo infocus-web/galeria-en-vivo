@@ -3,6 +3,7 @@ import Link from 'next/link';
 import QRCode from 'qrcode';
 import { db, publicUrl, siteUrl } from '@/lib/server';
 import CabeceraScroll from '@/components/CabeceraScroll';
+import VideoPortada from '@/components/VideoPortada';
 import { DEMO_SLUG } from '@/lib/demo';
 
 // Se regenera cada 5 minutos: así aparece la galería de ejemplo apenas tiene fotos
@@ -168,6 +169,7 @@ export default async function Inicio() {
             <figure className="lp-foto">
               <img src="/marca/portada.webp" alt="Invitados de una fiesta sacándose una foto con el celular" width={1600} height={1067} fetchPriority="high" />
               <span className="lp-foto-scrim" aria-hidden />
+              <VideoPortada />
               <span className="lp-foto-live">
                 <i aria-hidden />
                 En vivo

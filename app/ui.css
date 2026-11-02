@@ -1676,3 +1676,20 @@ html:not([data-modo="noche"]) .app-main::before { background: rgba(245, 158, 11,
 .lp-video-caja { max-width: 1000px; margin-inline: auto; aspect-ratio: 16 / 9; border-radius: 18px; overflow: hidden; border: 1px solid var(--line); background: #0b0b0c; box-shadow: var(--sombra-alta); }
 .lp-video-caja video { display: block; width: 100%; height: 100%; object-fit: cover; }
 @media (max-width: 640px) { .lp-video { padding-top: 80px; } .lp-video-caja { border-radius: 12px; } }
+
+/* Botón de video sobre la foto de la portada */
+.lp-play { position: absolute; inset: 0 0 34% 0; z-index: 2; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 14px; background: none; border: 0; cursor: pointer; color: #fff; }
+.lp-play-boton { width: 88px; height: 88px; border-radius: 50%; display: grid; place-items: center; padding-left: 5px; background: var(--accent); color: var(--accent-ink); box-shadow: 0 0 0 0 color-mix(in srgb, var(--accent) 55%, transparent), 0 14px 40px rgba(0, 0, 0, .45); animation: lp-play-pulso 2.2s ease-out infinite; transition: transform .25s cubic-bezier(0.23, 1, 0.32, 1); }
+.lp-play-txt { font-size: 15px; font-weight: 600; letter-spacing: .01em; padding: 8px 16px; border-radius: 999px; background: rgba(0, 0, 0, .55); backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px); }
+@media (hover: hover) and (pointer: fine) { .lp-play:hover .lp-play-boton { transform: scale(1.08); } }
+.lp-play:focus-visible .lp-play-boton { outline: 3px solid #fff; outline-offset: 4px; }
+@keyframes lp-play-pulso {
+  0% { box-shadow: 0 0 0 0 color-mix(in srgb, var(--accent) 55%, transparent), 0 14px 40px rgba(0, 0, 0, .45); }
+  70%, 100% { box-shadow: 0 0 0 22px transparent, 0 14px 40px rgba(0, 0, 0, .45); }
+}
+@media (prefers-reduced-motion: reduce) { .lp-play-boton { animation: none; } }
+@media (max-width: 640px) { .lp-play-boton { width: 72px; height: 72px; } .lp-play-txt { font-size: 14px; } }
+.lp-play-dlg { width: min(1100px, 100vw - 24px); max-width: none; padding: 0; border: 0; border-radius: 14px; overflow: visible; background: #000; }
+.lp-play-dlg::backdrop { background: rgba(0, 0, 0, .82); backdrop-filter: blur(4px); }
+.lp-play-dlg video { display: block; width: 100%; height: auto; border-radius: 14px; }
+.lp-play-cerrar { position: absolute; top: -46px; right: 0; width: 38px; height: 38px; border-radius: 50%; border: 0; background: rgba(255, 255, 255, .14); color: #fff; font-size: 16px; cursor: pointer; }
