@@ -1689,7 +1689,9 @@ html:not([data-modo="noche"]) .app-main::before { background: rgba(245, 158, 11,
 }
 @media (prefers-reduced-motion: reduce) { .lp-play-boton { animation: none; } }
 @media (max-width: 640px) { .lp-play-boton { width: 72px; height: 72px; } .lp-play-txt { font-size: 14px; } }
-.lp-play-dlg { width: min(1100px, 100vw - 24px); max-width: none; padding: 0; border: 0; border-radius: 14px; overflow: visible; background: #000; }
+.lp-play-dlg { position: fixed; inset: 0; margin: auto; height: fit-content; max-height: none; max-width: none; padding: 0; border: 0; border-radius: 14px; overflow: visible; background: #000;
+  /* centrado en la pantalla y entero a la vista, también con la pantalla baja o el celular acostado */
+  width: min(1100px, 100vw - 24px, (100dvh - 120px) * 16 / 9); }
 .lp-play-dlg::backdrop { background: rgba(0, 0, 0, .82); backdrop-filter: blur(4px); }
 .lp-play-dlg video { display: block; width: 100%; height: auto; border-radius: 14px; }
 .lp-play-cerrar { position: absolute; top: -46px; right: 0; width: 38px; height: 38px; border-radius: 50%; border: 0; background: rgba(255, 255, 255, .14); color: #fff; font-size: 16px; cursor: pointer; }
