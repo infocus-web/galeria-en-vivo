@@ -6,7 +6,7 @@ export const metadata: Metadata = { title: 'Crear cuenta · Fotos en vivo' };
 
 export default function Registro() {
   return (
-    <Marco titulo="Crear cuenta" bajada="Revisamos cada cuenta antes de habilitarla. Te avisamos por mail.">
+    <Marco titulo="Crear cuenta" bajada="Es gratis. Confirmás tu mail, conectás tu Mercado Pago y ya podés crear tu primer evento.">
       <FormRegistro />
     </Marco>
   );
