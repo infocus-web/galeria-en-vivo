@@ -1,0 +1,425 @@
+- generic [ref=e3]:
+  - banner [ref=e4]:
+    - generic [ref=e6]:
+      - generic [ref=e7] [cursor=pointer]: HALO FINE ART LAB
+      - navigation [ref=e8]:
+        - button "Formatos" [ref=e9] [cursor=pointer]
+        - button "Procesos" [ref=e10] [cursor=pointer]
+        - button "Calidad" [ref=e11] [cursor=pointer]
+        - button "Historias" [ref=e12] [cursor=pointer]
+        - button "Seguimiento" [ref=e13] [cursor=pointer]
+      - generic [ref=e14]:
+        - button "Diseñar mi libro" [ref=e15] [cursor=pointer]
+        - button "Ver Bolsa de Pedido" [ref=e16] [cursor=pointer]
+        - button "Iniciar Sesión" [ref=e20] [cursor=pointer]
+  - main [ref=e24]:
+    - generic [ref=e25]:
+      - generic [ref=e29]:
+        - generic [ref=e30]: Laboratorio de Encuadernación Artesanal
+        - heading "Tus recuerdos merecen algo más que una pantalla." [level=1] [ref=e35]
+        - paragraph [ref=e36]: Transformamos los momentos guardados en tu celular en fotolibros impresos en auténtico papel fotográfico químico Layflat con tapas de lino natural grabadas en oro. Hechos para durar generaciones.
+        - generic [ref=e37]:
+          - button "Diseñar mi propio álbum" [ref=e38] [cursor=pointer]
+          - button "✦ Nosotros te lo diseñamos" [ref=e45] [cursor=pointer]:
+            - generic [ref=e46]: ✦
+            - generic [ref=e47]: Nosotros te lo diseñamos
+        - generic [ref=e48]:
+          - generic [ref=e49]: Producción artesanal
+          - generic [ref=e53]: Envíos a todo Argentina
+      - img "Fotolibro abierto sobre mesa de lectura con café" [ref=e61]
+      - generic [ref=e62]:
+        - generic [ref=e63]:
+          - heading "Un proceso simple, pensado para emocionarte." [level=2] [ref=e64]
+          - paragraph [ref=e65]: Del celular a un recuerdo para siempre.
+        - generic [ref=e66]:
+          - generic [ref=e67]:
+            - generic [ref=e71]: Paso 1
+            - heading "Elegí tus Fotos" [level=3] [ref=e72]
+            - paragraph [ref=e73]: Selecciona tus fotos favoritas desde tu celular o computadora. Subida rápida sin pérdida de calidad.
+          - generic [ref=e74]:
+            - generic [ref=e81]: Paso 2
+            - heading "Diseñamos tu Historia" [level=3] [ref=e82]
+            - paragraph [ref=e83]: Maqueta con nuestro editor visual en minutos o deja que nuestro equipo de diseñadores arme la propuesta perfecta.
+          - generic [ref=e84]:
+            - generic [ref=e90]: Paso 3
+            - heading "Impresión Fine Art" [level=3] [ref=e91]
+            - paragraph [ref=e92]: Revelado químico profesional sobre papel fotográfico HD y encuadernación artesanal cosida a mano.
+          - generic [ref=e93]:
+            - generic [ref=e98]: Paso 4
+            - heading "Un Recuerdo Para Siempre" [level=3] [ref=e99]
+            - paragraph [ref=e100]: "Recibilo en tu casa: un libro de calidad museo, protegido en caja de presentación listo para compartir en familia."
+    - generic [ref=e103]:
+      - generic [ref=e104]:
+        - generic [ref=e105]: EL VALOR DE LO TANGIBLE
+        - heading "¿Cuántas fotos tenés guardadas y nunca volvés a mirar?" [level=2] [ref=e106]
+        - paragraph [ref=e107]: Transformalas en algo que puedas volver a vivir.
+        - paragraph [ref=e108]: Pequeños momentos. Grandes recuerdos. Fotolibros hechos para durar y emocionar siempre. No dejes que las imágenes más importantes de tu vida queden sepultadas en la nube o en la memoria del teléfono.
+        - generic [ref=e109]:
+          - generic [ref=e110]: Apertura Layflat 180° sin cortes
+          - generic [ref=e113]: Papel químico fotográfico de 650 g/m²
+          - generic [ref=e116]: Tapas de lino con hot stamping oro
+          - generic [ref=e119]: Garantía de archivo +100 años
+        - generic [ref=e122]:
+          - button "Diseñar mi fotolibro" [ref=e123] [cursor=pointer]
+          - button "Nosotros te lo diseñamos" [ref=e130] [cursor=pointer]
+      - generic [ref=e133]:
+        - img "Muestrario de linos y álbum Fine Art HALO" [ref=e135]
+        - generic [ref=e136]:
+          - generic [ref=e137]: Lino Crudo & Grabado Oro
+          - generic [ref=e138]: Producción Artesanal
+    - generic [ref=e139]:
+      - generic [ref=e141]:
+        - generic [ref=e142]:
+          - generic [ref=e143]: CATÁLOGO & TALLER DE REVELADO
+          - heading "Obras impresas con fidelidad de archivo" [level=2] [ref=e144]
+          - paragraph [ref=e145]: Fotolibros cosidos en tapa dura con apertura 180° Layflat y copias de autor individuales en papel químico de museo.
+        - generic [ref=e147]:
+          - button "Fotolibros de Autor Grandes Formatos" [ref=e148] [cursor=pointer]:
+            - generic [ref=e151]: Fotolibros de Autor
+            - generic [ref=e152]: Grandes Formatos
+          - button "Fotos Fine Art Tamaños Estándar" [ref=e153] [cursor=pointer]:
+            - generic [ref=e158]: Fotos Fine Art
+            - generic [ref=e159]: Tamaños Estándar
+      - generic [ref=e161]:
+        - generic [ref=e162]:
+          - generic [ref=e163]: “Cuanto más grande el libro, más presente la historia.”
+          - paragraph [ref=e164]: Colección Grandes Formatos · Presupuesto Oficial
+        - generic [ref=e166]:
+          - generic [ref=e167]:
+            - generic [ref=e168]:
+              - img "30 × 30 cm" [ref=e169]
+              - generic [ref=e170]: Incluye Caja Contenedora sin cargo
+              - generic [ref=e176]: 30 × 30 cm (abierto 30 × 60 cm)
+            - generic [ref=e177]:
+              - generic [ref=e178]:
+                - generic [ref=e179]: Apertura 180°
+                - paragraph [ref=e180]: Hojas rígidas Layflat de 650 g/m² sin corte central.
+              - generic [ref=e181]:
+                - generic [ref=e182]: Caja Personalizada
+                - paragraph [ref=e183]: Estuche rígido de conservación a medida de regalo.
+              - generic [ref=e184]:
+                - generic [ref=e185]: Capacidad Base
+                - paragraph [ref=e186]: 10 hojas base (20 pliegos). 40 a 120 fotos.
+              - generic [ref=e187]:
+                - generic [ref=e188]: Producción
+                - paragraph [ref=e189]: 15 a 20 días hábiles de encuadernación artesanal.
+          - generic [ref=e190]:
+            - generic [ref=e191]:
+              - generic [ref=e192]: Colección Grandes Formatos
+              - heading "Fotolibro de Autor en Tapa Dura" [level=3] [ref=e197]
+              - paragraph [ref=e198]: Impresión química en papel fotográfico premium Layflat 180° con alma rígida. Cada ejemplar incluye caja contenedora personalizada a juego sin cargo y maquetado editorial asistido.
+            - generic [ref=e199]:
+              - generic [ref=e200]:
+                - generic [ref=e201]: 1. Seleccionar Formato Cerrado (y Abierto)
+                - generic [ref=e202]: Base 10 hojas (20 págs)
+              - generic [ref=e203]:
+                - 'button "Más Solicitado 30 × 30 cm abierto 30 × 60 cm Desde: $ 166.000 ARS + $ 12.400 por hoja extra" [ref=e204] [cursor=pointer]':
+                  - generic [ref=e205]: Más Solicitado
+                  - generic [ref=e206]: 30 × 30 cm
+                  - generic [ref=e207]: abierto 30 × 60 cm
+                  - generic [ref=e208]:
+                    - generic [ref=e209]: "Desde:"
+                    - strong [ref=e210]: $ 166.000 ARS
+                  - generic [ref=e211]: + $ 12.400 por hoja extra
+                - 'button "30 × 45 cm abierto 30 × 90 cm Desde: $ 258.000 ARS + $ 17.200 por hoja extra" [ref=e212] [cursor=pointer]':
+                  - generic [ref=e213]: 30 × 45 cm
+                  - generic [ref=e214]: abierto 30 × 90 cm
+                  - generic [ref=e215]:
+                    - generic [ref=e216]: "Desde:"
+                    - strong [ref=e217]: $ 258.000 ARS
+                  - generic [ref=e218]: + $ 17.200 por hoja extra
+                - 'button "Más Solicitado 40 × 30 cm abierto 40 × 60 cm Desde: $ 290.000 ARS + $ 21.000 por hoja extra" [ref=e219] [cursor=pointer]':
+                  - generic [ref=e220]: Más Solicitado
+                  - generic [ref=e221]: 40 × 30 cm
+                  - generic [ref=e222]: abierto 40 × 60 cm
+                  - generic [ref=e223]:
+                    - generic [ref=e224]: "Desde:"
+                    - strong [ref=e225]: $ 290.000 ARS
+                  - generic [ref=e226]: + $ 21.000 por hoja extra
+                - 'button "40 × 40 cm abierto 40 × 80 cm Desde: $ 316.000 ARS + $ 30.000 por hoja extra" [ref=e227] [cursor=pointer]':
+                  - generic [ref=e228]: 40 × 40 cm
+                  - generic [ref=e229]: abierto 40 × 80 cm
+                  - generic [ref=e230]:
+                    - generic [ref=e231]: "Desde:"
+                    - strong [ref=e232]: $ 316.000 ARS
+                  - generic [ref=e233]: + $ 30.000 por hoja extra
+            - generic [ref=e234]:
+              - generic [ref=e235]:
+                - generic [ref=e236]: 2. Terminación de Tapa
+                - generic [ref=e237]: Ambas al mismo valor
+              - generic [ref=e238]:
+                - button "Envolvente (Foto Continua) La fotografía se extiende por la tapa, lomo y contratapa de forma panorámica e ininterrumpida con laminado mate aterciopelado soft-touch." [ref=e239] [cursor=pointer]:
+                  - generic [ref=e240]: Envolvente (Foto Continua)
+                  - paragraph [ref=e245]: La fotografía se extiende por la tapa, lomo y contratapa de forma panorámica e ininterrumpida con laminado mate aterciopelado soft-touch.
+                - button "Foto Tapa + Cuero Combina una ventana fotográfica central montada al ras con lomo y guarda trasera en cuero artisan italiano o lino puro." [ref=e246] [cursor=pointer]:
+                  - generic [ref=e247]: Foto Tapa + Cuero
+                  - paragraph [ref=e252]: Combina una ventana fotográfica central montada al ras con lomo y guarda trasera en cuero artisan italiano o lino puro.
+            - generic [ref=e253]:
+              - generic [ref=e254]:
+                - generic [ref=e255]:
+                  - generic [ref=e256]: 3. Hojas Adicionales
+                  - paragraph [ref=e257]:
+                    - text: "Base incluida:"
+                    - strong [ref=e258]: 10 hojas
+                    - text: (20 páginas). Cada hoja agrega 2 carillas de apertura plana.
+                - generic [ref=e259]:
+                  - button [disabled] [ref=e260]
+                  - generic [ref=e262]: +0 hojas
+                  - button [ref=e263] [cursor=pointer]
+              - generic [ref=e266]:
+                - text: "Total:"
+                - strong [ref=e267]: 10 hojas
+                - text: (20 páginas / pliegos)
+            - generic [ref=e268]:
+              - generic [ref=e269]:
+                - generic [ref=e270]:
+                  - generic [ref=e271]: Precio Total Presupuesto Oficial (IVA incluido)
+                  - generic [ref=e272]: $ 166.000 ARS
+                  - generic [ref=e273]: "Seña 50%: $ 83.000 ARS · Saldo contra entrega"
+                - button "Agregar al Carrito" [ref=e274] [cursor=pointer]
+              - generic [ref=e279]:
+                - button "Diseñar en Editor Layflat" [ref=e280] [cursor=pointer]
+                - button "Pedir Maquetado Concierge" [ref=e284] [cursor=pointer]
+        - generic [ref=e289]:
+          - generic [ref=e290]:
+            - generic [ref=e291]:
+              - heading "Tabla de Valores — Colección Grandes Formatos" [level=4] [ref=e292]
+              - paragraph [ref=e293]: Precios finales en pesos argentinos con IVA incluido. Todos los formatos incluyen caja contenedora a juego.
+            - generic [ref=e294]: Actualizado Agosto 2026
+          - table [ref=e296]:
+            - rowgroup [ref=e297]:
+              - row [ref=e298]:
+                - columnheader "Formato Cerrado" [ref=e299]
+                - columnheader "Abierto (Pliego)" [ref=e300]
+                - columnheader "Envolvente (10 hojas + tapa)" [ref=e301]
+                - columnheader "Foto Tapa + Cuero (10 hojas + tapa)" [ref=e302]
+                - columnheader "Hoja Adicional" [ref=e303]
+            - rowgroup [ref=e304]:
+              - row [ref=e305]:
+                - cell "30 × 30 cmInsignia" [ref=e306]
+                - cell "abierto 30 × 60 cm" [ref=e307]
+                - cell "$ 166.000 ARS" [ref=e308]
+                - cell "$ 166.000 ARS" [ref=e309]
+                - cell "+ $ 12.400 ARS" [ref=e310]
+              - row [ref=e311]:
+                - cell "30 × 45 cm" [ref=e312]
+                - cell "abierto 30 × 90 cm" [ref=e313]
+                - cell "$ 258.000 ARS" [ref=e314]
+                - cell "$ 258.000 ARS" [ref=e315]
+                - cell "+ $ 17.200 ARS" [ref=e316]
+              - row [ref=e317]:
+                - cell "40 × 30 cmInsignia" [ref=e318]
+                - cell "abierto 40 × 60 cm" [ref=e319]
+                - cell "$ 290.000 ARS" [ref=e320]
+                - cell "$ 290.000 ARS" [ref=e321]
+                - cell "+ $ 21.000 ARS" [ref=e322]
+              - row [ref=e323]:
+                - cell "40 × 40 cm" [ref=e324]
+                - cell "abierto 40 × 80 cm" [ref=e325]
+                - cell "$ 316.000 ARS" [ref=e326]
+                - cell "$ 316.000 ARS" [ref=e327]
+                - cell "+ $ 30.000 ARS" [ref=e328]
+          - generic [ref=e332]:
+            - strong [ref=e333]: "Formatos menores a 30×30 cm y otras terminaciones clásicas:"
+            - paragraph [ref=e334]: Contamos con la colección clásica en 20×20 cm, 15×15 cm y 30×20 cm con encuadernación en linos puros europeos. Para consultar la lista completa y presupuestos a medida para souvenirs o fotógrafos profesionales, consultanos por WhatsApp.
+      - generic [ref=e336]:
+        - generic [ref=e337]:
+          - generic [ref=e338]: TRANSPARENCIA & COMPROMISO
+          - heading "Condiciones Comerciales y Plazos de Entrega" [level=3] [ref=e339]
+        - generic [ref=e340]:
+          - generic [ref=e341]:
+            - generic [ref=e342]: "1"
+            - heading "Presupuesto Válido 15 Días" [level=4] [ref=e343]
+            - paragraph [ref=e344]: Los valores vigentes en pesos argentinos se congelan por 15 días corridos desde su emisión.
+          - generic [ref=e345]:
+            - generic [ref=e346]: "2"
+            - heading "Seña del 50%" [level=4] [ref=e347]
+            - paragraph [ref=e348]: Confirmación de orden tras aprobar el diseño final. El 50% de saldo restante se abona contra entrega o despacho.
+          - generic [ref=e349]:
+            - generic [ref=e350]: "3"
+            - heading "15 a 20 Días de Taller" [level=4] [ref=e351]
+            - paragraph [ref=e352]: Tiempo de elaboración artesanal milimétrica y secado de prensa desde la aprobación formal del archivo.
+          - generic [ref=e353]:
+            - generic [ref=e354]: "4"
+            - heading "Envíos Asegurados" [level=4] [ref=e355]
+            - paragraph [ref=e356]: Bonificado en Pilar y corredor Panamericana km 38 a 60. Envíos con seguro de arte a toda la Argentina.
+      - generic [ref=e359]:
+        - generic [ref=e360]:
+          - generic [ref=e361]:
+            - generic [ref=e362]: ✦
+            - generic [ref=e363]: CALIDAD DE ARCHIVO
+          - heading "Materiales nobles para historias que trascienden." [level=2] [ref=e364]
+          - paragraph [ref=e365]: Cada ejemplar es una pieza de arte irrepetible. Desde el corte milimétrico del bloque de páginas hasta el grabado térmico de la tipografía, ensamblamos cada fotolibro a mano en nuestro laboratorio en Pilar.
+          - generic [ref=e366]:
+            - generic [ref=e371]:
+              - heading "Papel Fotográfico Químico Layflat" [level=4] [ref=e372]
+              - paragraph [ref=e373]: Hojas rígidas de 650 g/m² con alma central. Tono continuo sin trama de puntos para negros puros.
+            - generic [ref=e378]:
+              - heading "Linos Puros y Cueros Italianos" [level=4] [ref=e379]
+              - paragraph [ref=e380]: Telas naturales y cueros genuinos de primera selección para una experiencia táctil inigualable.
+            - generic [ref=e385]:
+              - heading "Hot Stamping en Oro" [level=4] [ref=e386]
+              - paragraph [ref=e387]: Grabado artesanal térmico en bajorrelieve para títulos y monogramas en la tapa.
+        - generic [ref=e388]:
+          - img "Textura de lino crudo artesanal" [ref=e390]
+          - generic [ref=e391]:
+            - img "Libros apilados en lino blanco" [ref=e393]
+            - img "Libro abierto sobre mesa junto a ventana" [ref=e395]
+          - img "Prensa manual de encuadernación en taller" [ref=e397]
+    - generic [ref=e399]:
+      - generic [ref=e400]:
+        - generic [ref=e401]: CIENCIA DEL COLOR & ARTE DE ENCUADERNACIÓN
+        - heading "¿Por qué papel químico fotográfico y no imprenta digital común?" [level=2] [ref=e402]
+        - paragraph [ref=e403]: La mayoría de los fotolibros comerciales se imprimen con tinta offset sobre papel fino de revista. En HALO revelamos cada página pliego a pliego con emulsión fotográfica de haluros de plata.
+      - generic [ref=e404]:
+        - generic [ref=e405]:
+          - generic [ref=e407]:
+            - text: Mercado Estándar
+            - heading "Imprenta Digital / Offset" [level=3] [ref=e408]
+          - list [ref=e414]:
+            - listitem [ref=e415]:
+              - generic [ref=e417]:
+                - strong [ref=e418]: "Papel delgado (150–170 g/m²):"
+                - text: Hojas finas y flexibles que se arrugan, traslucen la foto del reverso y se doblan.
+            - listitem [ref=e419]:
+              - generic [ref=e421]:
+                - strong [ref=e422]: "Trama de puntos perceptibles (CMYK):"
+                - text: Pequeños puntitos de tinta visibles que restan nitidez a los rostros y gradientes.
+            - listitem [ref=e423]:
+              - generic [ref=e425]:
+                - strong [ref=e426]: "Encuadernación con canaleta curva:"
+                - text: Se pierde parte de la foto en el lomo central y el libro no queda plano en la mesa.
+            - listitem [ref=e427]:
+              - generic [ref=e429]:
+                - strong [ref=e430]: "Durabilidad efímera:"
+                - text: Las tintas comerciales tienden a perder tono y amarillear en 5 a 10 años.
+        - generic [ref=e431]:
+          - generic [ref=e433]:
+            - text: Fuji Crystal Archive HD
+            - heading "Papel Fotográfico Layflat" [level=3] [ref=e434]
+          - list [ref=e439]:
+            - listitem [ref=e440]:
+              - generic [ref=e444]:
+                - strong [ref=e445]: "Hojas rígidas de 650 g/m² con alma central:"
+                - text: Páginas sólidas e indeformables con peso noble.
+            - listitem [ref=e446]:
+              - generic [ref=e450]:
+                - strong [ref=e451]: "Tono continuo sin trama de puntos:"
+                - text: Transiciones tonales perfectas y negros profundos de rango infinito.
+            - listitem [ref=e452]:
+              - generic [ref=e456]:
+                - strong [ref=e457]: "Apertura 180° Layflat total:"
+                - text: Las panorámicas cruzan ambas páginas limpiamente sin corte en el centro.
+            - listitem [ref=e458]:
+              - generic [ref=e462]:
+                - strong [ref=e463]: "Garantía de archivo +100 años:"
+                - text: Resistencia absoluta a la luz UV, envejecimiento y humedad ambiente.
+    - generic [ref=e465]:
+      - generic [ref=e466]:
+        - generic [ref=e467]: PRODUCCIÓN ARTESANAL (4 A 6 DÍAS)
+        - heading "Seguimiento de tu Fotolibro" [level=2] [ref=e468]
+        - paragraph [ref=e469]: Consultá el avance exclusivo de tu pedido en taller y recibí notificaciones automáticas en cada etapa de confección.
+      - generic [ref=e470]:
+        - generic [ref=e471]:
+          - generic [ref=e472]:
+            - 'textbox "Ingresá tu N° de pedido (ej: HALO-849201) o tu email..." [ref=e477]'
+            - button "Buscar Pedido" [ref=e478] [cursor=pointer]
+          - generic [ref=e479]: Búsqueda privada protegida para clientes
+        - generic [ref=e484]:
+          - heading "Ingresá tus datos para consultar tu pedido" [level=4] [ref=e490]
+          - paragraph [ref=e491]: Tu información es privada. Cada cliente accede únicamente al seguimiento de sus propios fotolibros ingresando su código o email.
+    - generic [ref=e492]:
+      - generic [ref=e494]:
+        - generic [ref=e495]:
+          - generic [ref=e496]: OPINIONES & TESTIMONIOS REALES
+          - heading "Historias que ya viven en papel" [level=2] [ref=e497]
+          - paragraph [ref=e498]: Familias y fotógrafos que transformaron sus memorias digitales en legados tangibles.
+        - generic [ref=e499]:
+          - generic [ref=e500]:
+            - generic [ref=e501]:
+              - img "Álbum de Boda Fine Art 30x30" [ref=e503]
+              - paragraph [ref=e515]: "\"Teníamos las fotos de nuestra boda guardadas en un pendrive desde hacía dos años. Vivimos en Pilar y nos lo entregaron en mano en 5 días. Verlas en el libro con lino natural y grabado en oro nos emocionó hasta las lágrimas. ¡La apertura plana es una obra de arte!\""
+            - generic [ref=e516]:
+              - img "Valentina & Mateo Rossi" [ref=e517]
+              - generic [ref=e518]:
+                - heading "Valentina & Mateo Rossi" [level=4] [ref=e519]
+                - generic [ref=e520]: Gran Cuadrado 30x30 cm · Lino Natural Crudo · Pilar, Buenos Aires
+          - generic [ref=e521]:
+            - generic [ref=e522]:
+              - 'img "Servicio Concierge: Viaje a la Patagonia" [ref=e524]'
+              - paragraph [ref=e536]: "\"No tenía tiempo de maquetar 300 fotos de mi viaje. Les pasé el link de Drive y en 48 horas me mandaron una propuesta editorial perfecta. Llegó por correo a Córdoba impecablemente embalado. El peso del libro y el papel Fuji Lustre demuestran que es pura calidad profesional.\""
+            - generic [ref=e537]:
+              - img "Santiago Morales" [ref=e538]
+              - generic [ref=e539]:
+                - heading "Santiago Morales" [level=4] [ref=e540]
+                - generic [ref=e541]: Apaisado 30x20 cm · Papel Químico Fuji Lustre · Córdoba Capital
+          - generic [ref=e542]:
+            - generic [ref=e543]:
+              - img "Primer Año de Sofía" [ref=e545]
+              - paragraph [ref=e557]: "\"El regalo más hermoso que le vamos a dejar a nuestra hija. La ventanita con su foto en la portada de lino arena queda tan delicada en la mesa del living. La atención por WhatsApp fue súper cálida y personalizada.\""
+            - generic [ref=e558]:
+              - img "Lucía Fernández" [ref=e559]
+              - generic [ref=e560]:
+                - heading "Lucía Fernández" [level=4] [ref=e561]
+                - generic [ref=e562]: Cuadrado 20x20 cm · Lino Arena + Ventana · Nordelta, Tigre, Buenos Aires
+      - generic [ref=e564]:
+        - generic [ref=e565]:
+          - generic [ref=e566]: PREGUNTAS FRECUENTES
+          - heading "Todo lo que necesitas saber antes de pedir" [level=2] [ref=e567]
+        - generic [ref=e568]:
+          - generic [ref=e569]:
+            - button "¿Cuáles son los tiempos de producción y entrega?" [ref=e570] [cursor=pointer]
+            - generic [ref=e574]: Cada fotolibro se confecciona artesanalmente a mano en nuestro laboratorio en Pilar (Zona Norte, Buenos Aires). El tiempo de producción es de tan solo 4 a 6 días hábiles. Ofrecemos entrega sin cargo en un radio de 20 km alrededor de Pilar, y enviamos por correo a cualquier punto de Argentina con embalaje reforzado anti-golpes.
+          - button "¿Cómo funciona la entrega gratuita en Pilar y alrededores (radio 20 km)?" [ref=e576] [cursor=pointer]
+          - button "¿Qué medios de pago aceptan?" [ref=e581] [cursor=pointer]
+          - button "¿Cuál es la diferencia entre papel fotográfico auténtico y la imprenta digital común?" [ref=e586] [cursor=pointer]
+          - button "¿Qué es la apertura Layflat 180°?" [ref=e591] [cursor=pointer]
+          - button "¿Cómo funciona la opción \"Nosotros lo diseñamos por vos\"?" [ref=e596] [cursor=pointer]
+          - button "¿Las fotos del celular tienen suficiente calidad para imprimir?" [ref=e601] [cursor=pointer]
+  - contentinfo [ref=e605]:
+    - generic [ref=e606]:
+      - generic [ref=e607]:
+        - generic [ref=e608]:
+          - generic [ref=e609]:
+            - generic [ref=e610]: HALO
+            - generic [ref=e611]: FINE ART LAB
+          - paragraph [ref=e612]: Laboratorio especializado en encuadernación artesanal y revelado químico sobre auténtico papel fotográfico Layflat. Piezas de arte para guardar lo que de verdad importa.
+          - generic [ref=e613]:
+            - generic [ref=e614] [cursor=pointer]
+            - generic [ref=e618] [cursor=pointer]
+        - generic [ref=e621]:
+          - heading "Navegación" [level=4] [ref=e622]
+          - list [ref=e623]:
+            - listitem [ref=e624]:
+              - button "Formatos & Precios" [ref=e625] [cursor=pointer]
+            - listitem [ref=e626]:
+              - button "Papel Fotográfico vs Offset" [ref=e627] [cursor=pointer]
+            - listitem [ref=e628]:
+              - button "Cómo Funciona" [ref=e629] [cursor=pointer]
+            - listitem [ref=e630]:
+              - button "Historias de Clientes" [ref=e631] [cursor=pointer]
+            - listitem [ref=e632]:
+              - button "Preguntas Frecuentes" [ref=e633] [cursor=pointer]
+        - generic [ref=e634]:
+          - heading "Empezar" [level=4] [ref=e635]
+          - generic [ref=e636]:
+            - button "Diseñar en el Editor Online →" [ref=e637] [cursor=pointer]:
+              - generic [ref=e638]: Diseñar en el Editor Online
+              - generic [ref=e639]: →
+            - button "Nosotros te lo diseñamos →" [ref=e640] [cursor=pointer]:
+              - generic [ref=e641]: Nosotros te lo diseñamos
+              - generic [ref=e642]: →
+          - generic [ref=e643]:
+            - paragraph [ref=e644]:
+              - generic [ref=e648]: contacto@halofineartlab.com
+            - paragraph [ref=e649]:
+              - link "+54 9 11 6763-8958 (WhatsApp)" [ref=e652] [cursor=pointer]:
+                - /url: https://wa.me/5491167638958
+            - paragraph [ref=e653]: Pilar, Buenos Aires · Envíos asegurados a todo el país
+      - generic [ref=e654]:
+        - paragraph [ref=e655]: © 2026 HALO Fine Art Lab. Todos los derechos reservados.
+        - button "Taller / Admin" [ref=e656] [cursor=pointer]
+        - paragraph [ref=e658]: Encuadernación artesanal para recuerdos eternos
+  - generic [ref=e659]:
+    - button "Tracker de Pedido (4-6 días)" [ref=e660]
+    - button "¿Dudas? Nosotros lo Diseñamos" [ref=e666]
