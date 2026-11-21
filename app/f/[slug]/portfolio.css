@@ -11,7 +11,8 @@
 /* Barra */
 .pf-nav {
   position: fixed; inset: 0 0 auto; z-index: 20; display: flex; align-items: center; justify-content: space-between; gap: 16px;
-  padding: 18px clamp(18px, 4vw, 48px); background: linear-gradient(rgba(9,9,11,.75), rgba(9,9,11,0));
+  padding: 16px clamp(18px, 4vw, 48px); background: rgba(9,9,11,.72); -webkit-backdrop-filter: blur(14px) saturate(1.2); backdrop-filter: blur(14px) saturate(1.2);
+  border-bottom: 1px solid rgba(64,64,64,.35);
 }
 .pf-logo { font-family: 'Playfair Display', serif; font-size: 18px; letter-spacing: .08em; text-transform: uppercase; }
 .pf-logo img { height: 40px; width: auto; display: block; }
@@ -42,7 +43,7 @@
 .pf-btn-2:hover { box-shadow: none; border-color: var(--pf-acc); }
 
 /* Secciones */
-.pf-sec { padding: clamp(72px, 12vw, 140px) clamp(18px, 4vw, 48px) 0; max-width: 1400px; margin: 0 auto; }
+.pf-sec { scroll-margin-top: 64px; padding: clamp(72px, 12vw, 140px) clamp(18px, 4vw, 48px) 0; max-width: 1400px; margin: 0 auto; }
 .pf-sec-cab { margin-bottom: 34px; }
 .pf-sec h2 { font-size: clamp(34px, 5vw, 56px); line-height: 1.05; }
 .pf-vacio { color: var(--pf-2); text-align: center; font-family: 'Playfair Display', serif; font-style: italic; font-size: 22px; }
@@ -100,3 +101,68 @@
   .pf-hero-img, .pf-hero-txt, .pf-visor, .pf-visor img { animation: none; }
   .pf-pieza img { transition: none; }
 }
+
+/* Trabajos (álbumes) */
+.pf-trabajos { display: grid; gap: 18px; grid-template-columns: repeat(auto-fill, minmax(min(100%, 380px), 1fr)); }
+.pf-trabajo { display: grid; gap: 14px; }
+.pf-trabajo-img { display: block; aspect-ratio: 3 / 2; overflow: hidden; border-radius: 4px; background: #171717; }
+.pf-trabajo-img img { width: 100%; height: 100%; object-fit: cover; transition: transform .8s cubic-bezier(.2,.7,.2,1); }
+.pf-trabajo:hover .pf-trabajo-img img { transform: scale(1.04); }
+.pf-trabajo-txt { display: grid; gap: 4px; }
+.pf-trabajo-txt small { font-size: 11px; letter-spacing: .24em; text-transform: uppercase; color: var(--pf-acc); }
+.pf-trabajo-txt b { font-family: 'Playfair Display', serif; font-weight: 400; font-size: 26px; line-height: 1.15; }
+.pf-trabajo-txt span { color: var(--pf-2); font-size: 14px; }
+
+.pf-hero-trabajo { min-height: 78svh; }
+.pf-hero-trabajo h1 { font-size: clamp(40px, 7vw, 88px); }
+.pf-historia { max-width: 760px; margin: 0 0 40px !important; }
+.pf-siguiente { display: flex; justify-content: space-between; align-items: center; gap: 24px; flex-wrap: wrap; padding-bottom: clamp(64px, 10vw, 120px); }
+.pf-siguiente .pf-ctas { margin: 0; }
+.pf-sig { display: grid; gap: 4px; text-align: right; margin-left: auto; }
+.pf-sig small { font-size: 11px; letter-spacing: .24em; text-transform: uppercase; color: var(--pf-2); }
+.pf-sig b { font-family: 'Playfair Display', serif; font-weight: 400; font-size: clamp(22px, 3vw, 32px); transition: color .2s; }
+.pf-sig:hover b { color: var(--pf-acc); }
+
+/* Servicios */
+.pf-servicios { display: grid; gap: 1px; grid-template-columns: repeat(auto-fit, minmax(min(100%, 260px), 1fr)); background: var(--pf-line); border: 1px solid var(--pf-line); }
+.pf-servicio { background: var(--pf-bg); padding: 32px 28px; display: flex; flex-direction: column; gap: 14px; }
+.pf-servicio-n { font-family: 'JetBrains Mono', monospace; font-size: 12px; color: var(--pf-acc); }
+.pf-servicio h3 { font-family: 'Playfair Display', serif; font-weight: 400; font-size: 28px; margin: 0; line-height: 1.1; }
+.pf-servicio p { margin: 0; color: var(--pf-2); font-size: 15px; line-height: 1.65; font-weight: 300; }
+.pf-servicio ul { list-style: none; margin: 4px 0 8px; padding: 0; display: grid; gap: 9px; flex: 1; }
+.pf-servicio li { font-size: 14px; color: #d4d4d4; padding-left: 20px; position: relative; line-height: 1.5; }
+.pf-servicio li::before { content: ''; position: absolute; left: 0; top: .65em; width: 10px; height: 1px; background: var(--pf-acc); }
+.pf-servicio .pf-btn { align-self: flex-start; }
+
+/* Opiniones */
+.pf-opiniones { display: grid; gap: 18px; grid-template-columns: repeat(auto-fit, minmax(min(100%, 320px), 1fr)); }
+.pf-opinion { margin: 0; border: 1px solid var(--pf-line); border-radius: 16px; padding: 30px 28px; display: flex; flex-direction: column; gap: 18px; justify-content: space-between; }
+.pf-opinion blockquote { margin: 0; font-family: 'Playfair Display', serif; font-style: italic; font-size: 19px; line-height: 1.55; color: #e5e5e5; }
+.pf-opinion figcaption { display: grid; gap: 2px; }
+.pf-opinion figcaption b { font-size: 14px; letter-spacing: .04em; }
+.pf-opinion figcaption span { font-size: 13px; color: var(--pf-2); }
+
+/* Contacto con formulario */
+.pf-contacto { display: grid; gap: 40px; text-align: left !important; align-items: start; }
+@media (min-width: 900px) { .pf-contacto { grid-template-columns: 1fr 1.15fr; gap: 72px; } }
+.pf-contacto .pf-ctas { justify-content: flex-start !important; }
+.pf-contacto .pf-bajada { margin-inline: 0 !important; }
+.pf-form { display: grid; gap: 14px; border: 1px solid var(--pf-line); border-radius: 16px; padding: clamp(20px, 3vw, 32px); background: rgba(23,23,23,.35); }
+.pf-form-2 { display: grid; gap: 14px; grid-template-columns: 1fr; }
+@media (min-width: 560px) { .pf-form-2 { grid-template-columns: 1fr 1fr; } }
+.pf-form label { display: grid; gap: 6px; font-size: 11px; font-weight: 600; letter-spacing: .12em; text-transform: uppercase; color: var(--pf-2); }
+.pf-form :is(input, select, textarea) {
+  font: inherit; font-size: 16px; font-weight: 400; letter-spacing: 0; text-transform: none; color: var(--pf-fg); color-scheme: dark;
+  background: #171717; border: 1px solid #262626; border-radius: 8px; padding: 12px 14px; width: 100%;
+}
+.pf-form textarea { resize: vertical; min-height: 110px; }
+.pf-form :is(input, select, textarea):focus { outline: none; border-color: var(--pf-acc); }
+.pf-form .pf-btn { justify-self: start; border: 0; cursor: pointer; font-family: inherit; }
+.pf-form .pf-btn:disabled { opacity: .6; cursor: wait; }
+.pf-trampa { position: absolute !important; left: -9999px; width: 1px; height: 1px; overflow: hidden; }
+.pf-err { color: #fca5a5; font-size: 14px; margin: 0; }
+.pf-gracias h3 { font-family: 'Playfair Display', serif; font-weight: 400; font-size: 30px; margin: 0; }
+.pf-gracias p { margin: 0; color: var(--pf-2); }
+.pf-gracias .pf-btn { justify-self: start; }
+
+.pf-hero-trabajo + .pf-sec { padding-top: clamp(40px, 6vw, 72px); }

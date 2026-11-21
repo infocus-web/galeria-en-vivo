@@ -1,26 +1,13 @@
 import type { Metadata } from 'next';
 import { notFound } from 'next/navigation';
-import { cache } from 'react';
-import { db, publicUrl, siteUrl } from '@/lib/server';
-import { CATEGORIAS, estudioExtra, fotosPortfolio } from '@/lib/portfolio';
+import { publicUrl, siteUrl } from '@/lib/server';
+import { CATEGORIAS, estudioExtra, fotosPortfolio, opinionesDe, serviciosDe, trabajosDe } from '@/lib/portfolio';
 import { linkRed } from '@/lib/redes';
 import { dominioDeSlug } from '@/lib/dominios';
+import { baseDe, estudioPorSlug, waLink } from './datos';
 import Galeria from './Galeria';
+import FormConsulta from './FormConsulta';
 import './portfolio.css';
-
-export const revalidate = 300;
-
-type Estudio = { id: string; nombre: string; slug: string; whatsapp: string | null; instagram: string | null; logo_path: string | null };
-
-const estudioPorSlug = cache(async (slug: string) => {
-  if (!/^[a-z0-9]+(-[a-z0-9]+)*$/.test(slug)) return null;
-  const { data } = await db()
-    .from('fotografos')
-    .select('id,nombre,slug,whatsapp,instagram,logo_path,estado')
-    .eq('slug', slug)
-    .maybeSingle();
-  return data && data.estado !== 'suspendido' ? (data as Estudio) : null;
-});
 
 export async function generateMetadata({ params }: { params: Promise<{ slug: string }> }): Promise<Metadata> {
   const { slug } = await params;
@@ -28,11 +15,12 @@ export async function generateMetadata({ params }: { params: Promise<{ slug: str
   if (!e) return { title: 'Portfolio' };
   const fotos = await fotosPortfolio(e.id);
   const desc = `Fotografía de eventos, retratos, retrato escolar y restauración — ${e.nombre}.`;
+  const dominio = dominioDeSlug(e.slug);
   return {
-    title: `${e.nombre} · Portfolio`,
+    title: `${e.nombre} · Fotografía`,
     description: desc,
     robots: { index: true, follow: true },
-    alternates: { canonical: dominioDeSlug(e.slug) ? `https://${dominioDeSlug(e.slug)}` : `${siteUrl()}/f/${e.slug}` },
+    alternates: { canonical: dominio ? `https://${dominio}` : `${siteUrl()}/f/${e.slug}` },
     openGraph: {
       title: e.nombre,
       description: desc,
@@ -42,17 +30,24 @@ export async function generateMetadata({ params }: { params: Promise<{ slug: str
   };
 }
 
-function waLink(numero: string) {
-  let d = numero.replace(/\D/g, '');
-  if (!d.startsWith('54')) d = `549${d.replace(/^0/, '')}`;
-  return `https://wa.me/${d}?text=${encodeURIComponent('¡Hola! Vi tu portfolio y quería consultarte por un trabajo.')}`;
-}
-
-export default async function PortfolioPublico({ params }: { params: Promise<{ slug: string }> }) {
-  const { slug } = await params;
+export default async function PortfolioPublico({
+  params,
+  searchParams,
+}: {
+  params: Promise<{ slug: string }>;
+  searchParams: Promise<{ servicio?: string }>;
+}) {
+  const [{ slug }, { servicio: servicioPedido }] = await Promise.all([params, searchParams]);
   const e = await estudioPorSlug(slug);
   if (!e) notFound();
-  const [fotos, extra] = await Promise.all([fotosPortfolio(e.id), estudioExtra(e.id)]);
+  const [fotos, extra, trabajos, servicios, opiniones, base] = await Promise.all([
+    fotosPortfolio(e.id),
+    estudioExtra(e.id),
+    trabajosDe(e.id),
+    serviciosDe(e.id),
+    opinionesDe(e.id),
+    baseDe(slug),
+  ]);
 
   const cats = CATEGORIAS.filter((c) => fotos.some((f) => f.categoria === c.id)).map((c) => ({ id: c.id, nombre: c.nombre }));
   // Portada: la primera horizontal (la más reciente o destacada), o la primera que haya
@@ -60,15 +55,24 @@ export default async function PortfolioPublico({ params }: { params: Promise<{ s
   const red = e.instagram ? linkRed(e.instagram) : null;
   const wa = e.whatsapp ? waLink(e.whatsapp) : null;
   const [primero, ...resto] = e.nombre.split(' ');
+  // Trabajos con fotos, cada uno con su foto de tapa (la primera horizontal)
+  const conFotos = trabajos
+    .map((t) => {
+      const deT = fotos.filter((f) => f.trabajo_id === t.id);
+      return { t, n: deT.length, tapa: deT.find((f) => f.width > f.height) ?? deT[0] };
+    })
+    .filter((x) => x.n > 0);
+  const inicio = base || '/';
 
   return (
     <div className="pf" data-theme="oscuro">
       <header className="pf-nav">
-        <a href="#inicio" className="pf-logo">
+        <a href={inicio} className="pf-logo">
           {e.logo_path ? <img src={publicUrl(e.logo_path)} alt={e.nombre} /> : e.nombre}
         </a>
         <nav aria-label="Secciones">
-          {fotos.length > 0 && <a href="#trabajos">Trabajos</a>}
+          {(conFotos.length > 0 || fotos.length > 0) && <a href="#trabajos">Trabajos</a>}
+          {servicios.length > 0 && <a href="#servicios">Servicios</a>}
           {extra.bio && <a href="#sobre-mi">Sobre mí</a>}
           <a href="#contacto">Contacto</a>
         </nav>
@@ -76,14 +80,7 @@ export default async function PortfolioPublico({ params }: { params: Promise<{ s
 
       <section id="inicio" className="pf-hero">
         {portada && (
-          <img
-            className="pf-hero-img"
-            src={publicUrl(portada.web_path)}
-            alt=""
-            width={portada.width}
-            height={portada.height}
-            fetchPriority="high"
-          />
+          <img className="pf-hero-img" src={publicUrl(portada.web_path)} alt="" width={portada.width} height={portada.height} fetchPriority="high" />
         )}
         <div className="pf-hero-txt">
           <p className="pf-kicker">Fotografía</p>
@@ -97,36 +94,108 @@ export default async function PortfolioPublico({ params }: { params: Promise<{ s
                 Ver trabajos
               </a>
             )}
-            {wa && (
-              <a href={wa} className="pf-btn pf-btn-2" target="_blank" rel="noopener noreferrer">
-                Consultar fecha
-              </a>
-            )}
+            <a href="#contacto" className="pf-btn pf-btn-2">
+              Consultar fecha
+            </a>
           </div>
         </div>
       </section>
 
-      {fotos.length > 0 ? (
+      {conFotos.length > 0 && (
         <section id="trabajos" className="pf-sec">
           <div className="pf-sec-cab">
-            <p className="pf-kicker">Portfolio</p>
+            <p className="pf-kicker">Historias</p>
             <h2>Trabajos</h2>
+          </div>
+          <div className="pf-trabajos">
+            {conFotos.map(({ t, n, tapa }) => (
+              <a key={t.id} href={`${base}/t/${t.slug}`} className="pf-trabajo">
+                <span className="pf-trabajo-img">
+                  {tapa && <img src={publicUrl(tapa.thumb_path)} alt="" width={tapa.width} height={tapa.height} loading="lazy" />}
+                </span>
+                <span className="pf-trabajo-txt">
+                  <small>{CATEGORIAS.find((c) => c.id === t.categoria)?.nombre}</small>
+                  <b>{t.titulo}</b>
+                  <span>
+                    {[t.lugar, t.fecha && new Date(`${t.fecha}T12:00:00`).toLocaleDateString('es-AR', { month: 'long', year: 'numeric' })]
+                      .filter(Boolean)
+                      .join(' · ')}
+                    {t.lugar || t.fecha ? ' · ' : ''}
+                    {n} fotos
+                  </span>
+                </span>
+              </a>
+            ))}
+          </div>
+        </section>
+      )}
+
+      {fotos.length > 0 ? (
+        <section id={conFotos.length ? 'galeria' : 'trabajos'} className="pf-sec">
+          <div className="pf-sec-cab">
+            <p className="pf-kicker">Portfolio</p>
+            <h2>{conFotos.length ? 'Galería' : 'Trabajos'}</h2>
           </div>
           <Galeria
             categorias={cats}
-            fotos={fotos.map((f) => ({
-              id: f.id,
-              categoria: f.categoria,
-              thumb: publicUrl(f.thumb_path),
-              web: publicUrl(f.web_path),
-              w: f.width,
-              h: f.height,
-            }))}
+            fotos={fotos.map((f) => ({ id: f.id, categoria: f.categoria, thumb: publicUrl(f.thumb_path), web: publicUrl(f.web_path), w: f.width, h: f.height }))}
           />
         </section>
       ) : (
         <section id="trabajos" className="pf-sec">
           <p className="pf-vacio">Muy pronto, los trabajos.</p>
+        </section>
+      )}
+
+      {servicios.length > 0 && (
+        <section id="servicios" className="pf-sec">
+          <div className="pf-sec-cab">
+            <p className="pf-kicker">Servicios</p>
+            <h2>Cómo puedo ayudarte</h2>
+          </div>
+          <div className="pf-servicios">
+            {servicios.map((s, i) => (
+              <article key={s.id} className="pf-servicio">
+                <span className="pf-servicio-n">{String(i + 1).padStart(2, '0')}</span>
+                <h3>{s.titulo}</h3>
+                {s.descripcion && <p>{s.descripcion}</p>}
+                {s.incluye && (
+                  <ul>
+                    {s.incluye
+                      .split('\n')
+                      .map((x) => x.trim())
+                      .filter(Boolean)
+                      .map((x) => (
+                        <li key={x}>{x}</li>
+                      ))}
+                  </ul>
+                )}
+                <a href={`?servicio=${encodeURIComponent(s.titulo)}#contacto`} className="pf-btn pf-btn-2">
+                  Consultar
+                </a>
+              </article>
+            ))}
+          </div>
+        </section>
+      )}
+
+      {opiniones.length > 0 && (
+        <section className="pf-sec">
+          <div className="pf-sec-cab">
+            <p className="pf-kicker">Opiniones</p>
+            <h2>Lo que dicen mis clientes</h2>
+          </div>
+          <div className="pf-opiniones">
+            {opiniones.map((o) => (
+              <figure key={o.id} className="pf-opinion">
+                <blockquote>«{o.texto}»</blockquote>
+                <figcaption>
+                  <b>{o.nombre}</b>
+                  {o.evento && <span>{o.evento}</span>}
+                </figcaption>
+              </figure>
+            ))}
+          </div>
         </section>
       )}
 
@@ -141,21 +210,29 @@ export default async function PortfolioPublico({ params }: { params: Promise<{ s
       )}
 
       <section id="contacto" className="pf-sec pf-contacto">
-        <p className="pf-kicker">Contacto</p>
-        <h2>Contemos tu historia</h2>
-        <p className="pf-bajada">Escribime para consultar disponibilidad y armar un presupuesto a tu medida.</p>
-        <div className="pf-ctas">
-          {wa && (
-            <a href={wa} className="pf-btn" target="_blank" rel="noopener noreferrer">
-              WhatsApp
-            </a>
-          )}
-          {red && (
-            <a href={red.href} className="pf-btn pf-btn-2" target="_blank" rel="noopener noreferrer">
-              {red.instagram ? `Instagram ${red.texto}` : red.texto}
-            </a>
-          )}
+        <div className="pf-contacto-txt">
+          <p className="pf-kicker">Contacto</p>
+          <h2>Contemos tu historia</h2>
+          <p className="pf-bajada">Contame qué necesitás y para cuándo. Te respondo con disponibilidad y un presupuesto a tu medida.</p>
+          <div className="pf-ctas">
+            {wa && (
+              <a href={wa} className="pf-btn pf-btn-2" target="_blank" rel="noopener noreferrer">
+                WhatsApp
+              </a>
+            )}
+            {red && (
+              <a href={red.href} className="pf-btn pf-btn-2" target="_blank" rel="noopener noreferrer">
+                {red.instagram ? `Instagram ${red.texto}` : red.texto}
+              </a>
+            )}
+          </div>
         </div>
+        <FormConsulta
+          fotografoId={e.id}
+          servicios={servicios.map((s) => s.titulo)}
+          inicial={servicios.some((s) => s.titulo === servicioPedido) ? servicioPedido! : ''}
+          wa={wa}
+        />
       </section>
 
       <footer className="pf-pie">

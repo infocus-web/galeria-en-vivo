@@ -26,9 +26,16 @@ function dominioPortfolio(req: NextRequest, slug: string) {
     url.pathname = `/f/${slug}`;
     return NextResponse.rewrite(url);
   }
-  if (pathname === `/f/${slug}`) {
+  // Álbum de un trabajo: pabloalderete.com/t/<trabajo>
+  if (/^\/t\/[a-z0-9-]+$/.test(pathname)) {
     const url = req.nextUrl.clone();
-    url.pathname = '/';
+    url.pathname = `/f/${slug}${pathname}`;
+    return NextResponse.rewrite(url);
+  }
+  // Las direcciones largas de la plataforma pasan a las cortas del dominio
+  if (pathname === `/f/${slug}` || pathname.startsWith(`/f/${slug}/t/`)) {
+    const url = req.nextUrl.clone();
+    url.pathname = pathname.slice(`/f/${slug}`.length) || '/';
     return NextResponse.redirect(url, 308);
   }
   if (pathname.startsWith('/contrato/')) return NextResponse.next();

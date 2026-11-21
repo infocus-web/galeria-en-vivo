@@ -22,3 +22,28 @@
 .pf-acc button { flex: 1; font: inherit; font-size: 12px; padding: 6px 8px; border-radius: 6px; border: 1px solid var(--line); background: transparent; color: var(--fg); cursor: pointer; }
 .pf-acc button:hover { border-color: var(--accent); }
 .pf-acc .pf-borrar { color: #ff7b7b; border-color: rgba(255,123,123,.35); }
+
+.pf-dominio { color: var(--accent-txt, var(--accent)); font-family: 'JetBrains Mono', monospace; font-size: 14px; }
+.pf-tabs { display: flex; gap: 4px; flex-wrap: wrap; padding: 4px; border: 1px solid var(--line); border-radius: 14px; margin-bottom: 18px; width: fit-content; max-width: 100%; }
+.pf-tabs a {
+  display: inline-flex; align-items: center; gap: 6px; padding: 9px 14px; border-radius: 10px; text-decoration: none; color: var(--muted);
+  font-size: 12px; font-weight: 600; letter-spacing: .06em; text-transform: uppercase; transition: background .2s, color .2s;
+}
+.pf-tabs a:hover { color: var(--fg); }
+.pf-tabs a.on { background: var(--bg-3, rgba(255,255,255,.08)); color: var(--fg); }
+.pf-tabs .app-badge { position: static; }
+
+/* Listas editables (trabajos, servicios, opiniones, consultas) */
+.pf-items { display: grid; gap: 12px; }
+.pf-item { border: 1px solid var(--line); border-radius: 12px; padding: 16px; display: grid; gap: 10px; }
+.pf-item-cab { display: flex; gap: 12px; align-items: flex-start; justify-content: space-between; flex-wrap: wrap; }
+.pf-item-cab b { font-size: 16px; }
+.pf-item-cab small { display: block; color: var(--muted); font-size: 13px; margin-top: 2px; }
+.pf-item p { margin: 0; color: var(--fg-2, var(--fg)); font-size: 14px; white-space: pre-line; }
+.pf-item.nueva { border-color: var(--accent); }
+.pf-mini { display: flex; gap: 6px; flex-wrap: wrap; }
+.pf-mini img { width: 56px; height: 56px; object-fit: cover; border-radius: 6px; }
+.pf-acc .pf-sel-trabajo { flex-basis: 100%; }
+details.pf-editar > summary { cursor: pointer; color: var(--accent-txt, var(--accent)); font-size: 13px; list-style: none; }
+details.pf-editar > summary::-webkit-details-marker { display: none; }
+details.pf-editar[open] > summary { margin-bottom: 12px; }
