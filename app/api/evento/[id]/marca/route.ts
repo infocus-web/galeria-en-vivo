@@ -76,7 +76,21 @@ export async function POST(_: Request, { params }: { params: Promise<{ id: strin
       .eq('id', p.id);
     if (error) throw new Error(error.message);
     const viejas = [p.web_path, p.thumb_path].filter((x) => x !== web && x !== thumb);
-    if (viejas.length) await sb.storage.from(BUCKET).remove(viejas);
+    if (viejas.length) {
+      // Un evento duplicado (ej. la galería de ejemplo en venta) usa los mismos archivos que el original:
+      // solo se borran los que ya no usa ninguna otra foto
+      const [w, t] = await Promise.all([
+        sb.from('gv_photos').select('web_path').in('web_path', viejas).neq('id', p.id),
+        sb.from('gv_photos').select('thumb_path').in('thumb_path', viejas).neq('id', p.id),
+      ]);
+      if (w.error || t.error) throw new Error((w.error || t.error)!.message);
+      const enUso = new Set<string>([
+        ...(w.data ?? []).map((r) => r.web_path as string),
+        ...(t.data ?? []).map((r) => r.thumb_path as string),
+      ]);
+      const borrar = viejas.filter((x) => !enUso.has(x));
+      if (borrar.length) await sb.storage.from(BUCKET).remove(borrar);
+    }
   };
 
   for (let i = 0; i < fotos.length; i += A_LA_VEZ) {
