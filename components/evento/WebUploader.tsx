@@ -9,11 +9,14 @@ const LADO_WEB = 2560;
 const LADO_MINI = 720;
 const CONCURRENCIA = 3;
 
-/** Número de cámara: nombre sin extensión, en mayúsculas (igual que el script de la notebook). */
+/**
+ * Número de cámara: nombre sin extensión, en mayúsculas.
+ * 21/11: a diferencia del script y la carpeta vigilada, acá NO se saca el «(1)», «(2)» del final: al subir a mano
+ * una carpeta renombrada por Windows («Boda (1).jpg», «Boda (2).jpg»…) eran fotos distintas y quedaban como «ya estaba».
+ */
 function numeroDeCamara(fileName: string) {
   return fileName
     .replace(/\.[^.]+$/, '')
-    .replace(/\s*\(\d+\)$/, '')
     .trim()
     .toUpperCase();
 }
