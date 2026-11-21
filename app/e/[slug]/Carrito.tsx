@@ -2,7 +2,7 @@
 
 import { useEffect, useMemo, useRef, useState, useTransition } from 'react';
 import type { ClientPhoto, TipoLupa } from '@/lib/server';
-import { cotizar, pesos, totalCopias, type Copia, type EntregaCopias, type PrecioLista } from '@/lib/precios';
+import { cotizar, digitalesACobrar, pesos, totalCopias, type Copia, type EntregaCopias, type PrecioLista } from '@/lib/precios';
 import { iniciarCompra } from './comprar';
 
 export type VentaInfo = {
@@ -46,7 +46,7 @@ export function useCarrito(eventId: string, precios: PrecioLista[], entregaEv?: 
 
   const sel = useMemo(() => new Set(c.fotos), [c.fotos]);
   const envio = entrega === 'envio' ? entregaEv?.envio ?? null : null;
-  const cot = useMemo(() => cotizar(precios, c.fotos.length, c.copias, c.todas, envio), [precios, c, envio]);
+  const cot = useMemo(() => cotizar(precios, digitalesACobrar(c.fotos, c.copias), c.copias, c.todas, envio), [precios, c, envio]);
   const nCopias = totalCopias(c.copias);
   const faltanCopias = c.copias.length && entregaEv?.minimo ? Math.max(0, entregaEv.minimo - nCopias) : 0;
 
@@ -270,7 +270,7 @@ export function PanelCarrito({
                   <li key={p.id}>
                     <img src={p.thumb} alt="" style={{ background: p.color }} />
                     <div className="vc-foto-info">
-                      <span>{carrito.todas ? 'Incluida' : 'Foto digital'}</span>
+                      <span>{carrito.todas ? 'Incluida' : copia ? 'Foto digital de regalo con la copia' : 'Foto digital'}</span>
                       {tamanos.length > 0 && (
                         <div className="vc-copia">
                           <select

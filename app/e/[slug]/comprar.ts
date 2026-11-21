@@ -1,7 +1,7 @@
 'use server';
 
 import { crearPreferencia, origen, tokenDe } from '@/lib/mp';
-import { comisionDe, cotizar, totalCopias, type Copia } from '@/lib/precios';
+import { comisionDe, cotizar, digitalesACobrar, totalCopias, type Copia } from '@/lib/precios';
 import { db, getEventBySlug, getPrecios } from '@/lib/server';
 import { comisionPct } from '@/lib/ventas';
 import { FILTRO_HD } from '@/lib/hd';
@@ -82,7 +82,9 @@ export async function iniciarCompra(p: PedidoCompra): Promise<{ url: string | nu
     }
   }
 
-  const c = cotizar(precios, fotosOk.length, copias, todas, entrega === 'envio' ? ev.copias_envio ?? null : null);
+  // La digital de una foto pedida impresa va de regalo: no se cobra, pero se entrega
+  const fotosEntrega = [...new Set([...fotosOk, ...copias.map((x) => x.foto)])];
+  const c = cotizar(precios, digitalesACobrar(fotosOk, copias), copias, todas, entrega === 'envio' ? ev.copias_envio ?? null : null);
   if (c.total <= 0 || !c.lineas.length) return { url: null, error: 'No se pudo calcular el precio. Recargá la página.' };
 
   const token = await tokenDe(ev.fotografo_id);
@@ -99,7 +101,7 @@ export async function iniciarCompra(p: PedidoCompra): Promise<{ url: string | nu
       comprador_whatsapp: whatsapp || null,
       items: c.lineas,
       todas: c.todas,
-      fotos: c.todas ? [] : fotosOk,
+      fotos: c.todas ? [] : fotosEntrega,
       copias,
       entrega,
       direccion,

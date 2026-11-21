@@ -69,6 +69,15 @@ export type EntregaCopias = { minimo: number | null; retiro: boolean; lugar: str
 
 export const totalCopias = (copias: Copia[]) => copias.reduce((s, c) => s + Math.max(1, Math.round(c.cant)), 0);
 
+/**
+ * 21/11 (Pablo): si una foto se pide impresa, la digital va de regalo. Se cobran solo las digitales sin copia;
+ * las que tienen copia se entregan igual en digital.
+ */
+export function digitalesACobrar(fotos: string[], copias: Copia[]) {
+  const conCopia = new Set(copias.map((c) => c.foto));
+  return fotos.filter((id) => !conCopia.has(id)).length;
+}
+
 /** `envio`: costo a sumar una vez si las copias van a domicilio (null si las retira). */
 export function cotizar(lista: PrecioLista[], fotos: number, copias: Copia[], pideTodas = false, envio: number | null = null): Cotizacion {
   const precioTodas = lista.find((p) => p.tipo === 'todas')?.precio ?? null;
