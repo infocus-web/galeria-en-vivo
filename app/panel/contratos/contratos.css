@@ -1,0 +1,42 @@
+/* Contratos y portfolio en el panel: campos que .f no estiliza y la lista */
+.ctr-form { gap: 16px; }
+.ctr-form .pn-card { display: grid; gap: 14px; }
+.ctr-form .pn-card h2 { margin-bottom: 0; }
+.f input[type=date], .f input[type=time], .f input[type=tel], .f input[type=email], .f input[type=number], .f textarea {
+  width: 100%; background: var(--bg-3, var(--bg)); color: var(--fg); border: 1px solid var(--line); border-radius: 8px;
+  padding: 11px 12px; font: inherit; font-size: 15px;
+}
+.f textarea { resize: vertical; min-height: 70px; line-height: 1.5; }
+.f input[type=date]:focus, .f input[type=time]:focus, .f input[type=tel]:focus, .f input[type=email]:focus, .f input[type=number]:focus, .f textarea:focus {
+  outline: none; border-color: var(--accent);
+}
+.f .chk { align-items: flex-start; }
+.f .chk input { flex: none; margin-top: 2px; }
+.ctr-cuenta { margin: -4px 0 0; font-size: 14px; color: var(--muted); }
+.ctr-cuenta b { color: var(--fg); font-family: 'JetBrains Mono', monospace; font-weight: 500; }
+
+.ctr-lista { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
+.ctr-lista a {
+  display: grid; grid-template-columns: auto 1fr auto auto; gap: 16px; align-items: center;
+  padding: 14px 16px; border: 1px solid var(--line); border-radius: 12px; text-decoration: none; color: inherit;
+  transition: border-color .2s, background .2s;
+}
+.ctr-lista a:hover { border-color: var(--accent); }
+.ctr-num { font-family: 'JetBrains Mono', monospace; font-size: 12px; color: var(--muted); }
+.ctr-cli { display: grid; min-width: 0; }
+.ctr-cli b { font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ctr-cli small { color: var(--muted); font-size: 13px; }
+.ctr-monto { font-family: 'JetBrains Mono', monospace; font-size: 14px; }
+@media (max-width: 640px) {
+  .ctr-lista a { grid-template-columns: 1fr auto; }
+  .ctr-num { grid-column: 1 / -1; }
+  .ctr-monto { display: none; }
+}
+
+/* Compartir el link del contrato */
+.ctr-link { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+.ctr-link code {
+  flex: 1 1 260px; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+  font-family: 'JetBrains Mono', monospace; font-size: 13px; padding: 10px 12px; border: 1px solid var(--line); border-radius: 8px;
+}
+[data-modo=noche] .f input[type=date], [data-modo=noche] .f input[type=time] { color-scheme: dark; }

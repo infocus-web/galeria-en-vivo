@@ -1,0 +1,66 @@
+/* Contrato: hoja blanca tipo papel, igual en el panel, en el link del cliente y al imprimir/guardar PDF */
+.cto {
+  --t: #1a1a1a; --g: #5c5c5c; --l: #e3ddd2; --o: #a8884f;
+  background: #fff; color: var(--t);
+  max-width: 820px; margin: 0 auto; padding: 64px 72px;
+  font-family: 'Inter', system-ui, sans-serif; line-height: 1.6;
+  box-shadow: 0 20px 60px rgba(0,0,0,.45); border-radius: 2px;
+}
+.cto-cab { display: flex; justify-content: space-between; align-items: flex-end; gap: 16px; border-bottom: 1px solid var(--l); padding-bottom: 22px; margin-bottom: 34px; }
+.cto-marca { font-family: 'Cormorant Garamond', serif; font-size: 30px; letter-spacing: .04em; line-height: 1.1; }
+.cto-marca img { display: block; max-height: 56px; max-width: 220px; object-fit: contain; }
+.cto-marca small { display: block; font-family: 'Inter', sans-serif; font-size: 10.5px; letter-spacing: .32em; text-transform: uppercase; color: var(--o); margin-top: 6px; }
+.cto-meta { text-align: right; font-size: 12px; color: var(--g); }
+.cto-meta b { display: block; color: var(--t); font-size: 13px; letter-spacing: .06em; }
+.cto h1 { font-family: 'Cormorant Garamond', serif; font-weight: 500; font-size: 34px; text-align: center; margin: 0 0 6px; letter-spacing: .02em; color: var(--t); line-height: 1.2; }
+.cto .cto-sub { text-align: center; color: var(--g); font-size: 13px; margin: 0 0 36px; }
+.cto h2 { font-family: 'Cormorant Garamond', serif; font-weight: 600; font-size: 20px; margin: 30px 0 8px; display: flex; gap: 12px; align-items: baseline; color: var(--t); letter-spacing: 0; text-transform: none; }
+.cto h2 span { font-family: 'Inter', sans-serif; font-size: 11px; color: var(--o); letter-spacing: .2em; font-weight: 600; }
+.cto p, .cto li { font-size: 13.5px; margin: 0 0 9px; text-align: justify; }
+.cto ul { padding-left: 20px; margin: 0 0 9px; }
+.cto-pre { white-space: pre-line; }
+.cto-ficha { display: grid; grid-template-columns: 1fr 1fr; border: 1px solid var(--l); margin: 14px 0 10px; }
+.cto-ficha > div { padding: 10px 14px; border-bottom: 1px solid var(--l); font-size: 13px; }
+.cto-ficha > div:nth-child(odd):not(.cto-ancho) { border-right: 1px solid var(--l); }
+.cto-ficha > div.cto-ancho { grid-column: 1 / -1; white-space: pre-line; }
+.cto-ficha > div:last-child { border-bottom: none; }
+.cto-ficha label { display: block; font-size: 10px; letter-spacing: .18em; text-transform: uppercase; color: var(--g); margin-bottom: 2px; }
+.cto-tabla { width: 100%; border-collapse: collapse; margin: 12px 0; font-size: 13.5px; }
+.cto-tabla td { padding: 9px 12px; border-bottom: 1px solid var(--l); }
+.cto-tabla td:last-child { text-align: right; font-weight: 500; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.cto-tabla tr.cto-total td { border-bottom: none; border-top: 2px solid var(--t); font-weight: 600; font-size: 15px; }
+.cto-opcion { border: 1px solid var(--l); padding: 14px 16px; margin: 10px 0; font-size: 13.5px; }
+.cto-opcion div { margin: 6px 0; }
+.cto-caja { display: inline-block; width: 15px; height: 15px; border: 1.5px solid var(--t); margin-right: 8px; vertical-align: -2px; text-align: center; line-height: 12px; font-size: 12px; font-weight: 700; }
+.cto-cierre { margin-top: 22px !important; }
+.cto-firmas { display: grid; grid-template-columns: 1fr 1fr; gap: 48px; margin-top: 56px; }
+.cto-firma { border-top: 1px solid var(--t); padding-top: 8px; font-size: 12px; color: var(--g); }
+.cto-firma b { display: block; color: var(--t); font-size: 13px; }
+.cto-sello { margin-top: 36px; border: 1px solid #b9d8c2; background: #f2faf4; padding: 14px 18px; font-size: 11.5px; color: #3d5a45; }
+.cto-sello b { color: #1f3a27; }
+.cto-sello.cto-pend { border-color: var(--l); background: #fbf9f4; color: var(--g); }
+.cto-pie { margin-top: 34px; padding-top: 14px; border-top: 1px solid var(--l); display: flex; justify-content: space-between; font-size: 10.5px; color: var(--g); letter-spacing: .05em; }
+
+@media (max-width: 700px) {
+  .cto { padding: 36px 22px; }
+  .cto-ficha, .cto-firmas { grid-template-columns: 1fr; }
+  .cto-ficha > div:nth-child(odd):not(.cto-ancho) { border-right: none; }
+  .cto-cab { flex-direction: column; align-items: flex-start; }
+  .cto-meta { text-align: left; }
+}
+
+/* Al imprimir o guardar como PDF solo sale la hoja (sin menú, botones ni fondo oscuro) */
+@media print {
+  @page { size: A4; margin: 16mm 18mm; }
+  :root, [data-theme] { color-scheme: light !important; }
+  html, body, .app, .app-main, .pn, .cto-pagina { background: #fff !important; padding: 0 !important; margin: 0 !important; min-height: 0 !important; display: block !important; }
+  .app-lado, .app-barra, .app-hoja-capa, .modo-btn, .no-imprimir, .acp, nextjs-portal { display: none !important; }
+  .cto { max-width: none; margin: 0; padding: 0; box-shadow: none; }
+  .cto h2 { break-after: avoid; }
+  .cto-final, .cto-tabla, .cto-ficha, .cto-opcion { break-inside: avoid; }
+}
+
+/* Envoltorio de las páginas que muestran un contrato */
+.cto-pagina { padding: 24px 16px 80px; }
+.cto-barra { max-width: 820px; margin: 0 auto 18px; display: flex; gap: 10px; flex-wrap: wrap; align-items: center; justify-content: space-between; }
+@media print { .cto-barra, .no-imprimir { display: none !important; } }

@@ -1,11 +1,39 @@
 import { NextResponse, type NextRequest } from 'next/server';
 import { createServerClient } from '@supabase/ssr';
 import { ADMIN_COOKIE, adminToken } from '@/lib/auth';
+import { slugDeHost } from '@/lib/dominios';
+
+/** Rutas de la plataforma que necesitan revisar la sesión (lo demás pasa directo). */
+const CON_SESION = /^\/(admin|panel)(\/|$)|^\/(ingresar|registro|nueva-clave)$/;
 
 export async function middleware(req: NextRequest) {
   const { pathname } = req.nextUrl;
+
+  // Dominio propio de un portfolio (ej. pabloalderete.com): la portada es el portfolio del estudio.
+  const slug = slugDeHost(req.headers.get('host'));
+  if (slug) return dominioPortfolio(req, slug);
+
+  if (!CON_SESION.test(pathname)) return NextResponse.next();
   if (pathname.startsWith('/admin')) return admin(req);
   return fotografos(req);
+}
+
+/** En un dominio de portfolio solo se ven el portfolio y los contratos; el resto va a la plataforma. */
+function dominioPortfolio(req: NextRequest, slug: string) {
+  const { pathname } = req.nextUrl;
+  if (pathname === '/') {
+    const url = req.nextUrl.clone();
+    url.pathname = `/f/${slug}`;
+    return NextResponse.rewrite(url);
+  }
+  if (pathname === `/f/${slug}`) {
+    const url = req.nextUrl.clone();
+    url.pathname = '/';
+    return NextResponse.redirect(url, 308);
+  }
+  if (pathname.startsWith('/contrato/')) return NextResponse.next();
+  const destino = new URL(`${pathname}${req.nextUrl.search}`, process.env.NEXT_PUBLIC_SITE_URL || 'https://fotosenvivo.com');
+  return NextResponse.redirect(destino, 307);
 }
 
 /** /admin: contraseña de respaldo; con cuenta de admin redirige a la plataforma unificada. */
@@ -71,4 +99,6 @@ async function fotografos(req: NextRequest) {
   return res;
 }
 
-export const config = { matcher: ['/admin/:path*', '/panel/:path*', '/ingresar', '/registro', '/nueva-clave'] };
+// Todo menos archivos internos y estáticos: hace falta para reconocer los dominios de portfolio.
+// Las rutas que no necesitan sesión salen enseguida (ver CON_SESION).
+export const config = { matcher: ['/((?!_next/|api/|favicon|robots|sitemap|.*\\.(?:png|jpg|jpeg|webp|svg|ico|css|js|txt|xml|pdf|html)$).*)'] };
