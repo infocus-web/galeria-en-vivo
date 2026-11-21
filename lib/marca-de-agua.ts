@@ -9,7 +9,9 @@ const FUENTE = path.join(process.cwd(), 'lib/fuentes/Inter-Bold.ttf');
 // 01/11: la muestra se veía demasiado nítida (servía como foto final con una captura de pantalla).
 // Ahora es más chica, un poco suavizada y más comprimida: alcanza para elegir, la nitidez real se ve con la lupa.
 const LADO_MUESTRA = 1200; // lo que ve el invitado al abrir una foto en venta
-const SUAVIZADO_MUESTRA = 0.8; // desenfoque leve (sigma de sharp) solo en la muestra grande
+// 21/11: Pablo pidió la muestra bien difuminada (6). La miniatura lleva el mismo efecto, proporcional a su tamaño.
+const SUAVIZADO_MUESTRA = 6; // desenfoque (sigma de sharp) de la muestra grande
+const SUAVIZADO_MINI = 3.6; // mismo desenfoque relativo en la miniatura (6 × 720 / 1200)
 const LADO_MINI = 720; // miniatura de la grilla
 
 function escapar(texto: string) {
@@ -70,6 +72,6 @@ async function conMarca(foto: Buffer, lado: number, texto: string, calidad: numb
  */
 export async function versionesConMarca(foto: Buffer, textoMarca: string) {
   const texto = textoMarca.trim() || 'Fotos en vivo';
-  const [muestra, mini] = await Promise.all([conMarca(foto, LADO_MUESTRA, texto, 68, SUAVIZADO_MUESTRA), conMarca(foto, LADO_MINI, texto, 72)]);
+  const [muestra, mini] = await Promise.all([conMarca(foto, LADO_MUESTRA, texto, 68, SUAVIZADO_MUESTRA), conMarca(foto, LADO_MINI, texto, 72, SUAVIZADO_MINI)]);
   return { muestra, mini };
 }
