@@ -23,6 +23,25 @@ type Region = { left: number; top: number; ancho: number; alto: number };
 const MAX_FUENTES = 40;
 const fuentes = new Map<string, Promise<Fuente>>();
 
+/** Arma la copia limpia de 1600 px para la lupa. */
+async function armarCopia(limpia: Buffer | Uint8Array) {
+  return sharp(limpia, { failOn: 'none' })
+    .rotate()
+    .resize({ width: LADO_LUPA, height: LADO_LUPA, fit: 'inside', withoutEnlargement: true })
+    .jpeg({ quality: 88, mozjpeg: true })
+    .toBuffer({ resolveWithObject: true });
+}
+
+/**
+ * 21/11: la copia de la lupa se deja lista al subir la foto (o al ponerle la marca), así la primera vez
+ * no hay que bajar el original de Drive (tardaba unos 5 segundos). Si falla, se arma igual al usarla.
+ */
+export async function guardarCopiaLupa(webPath: string, limpia: Buffer | Uint8Array) {
+  const { data } = await armarCopia(limpia);
+  const { error } = await db().storage.from(BUCKET_VENTAS).upload(`lupa/${webPath}`, data, { contentType: 'image/jpeg', upsert: true });
+  if (error) throw new Error(error.message);
+}
+
 /** Copia limpia de la foto para la lupa (en memoria; si no, la guardada; si no, se arma desde la HD). */
 export function fuenteLupa(foto: FotoHD & { id: string; web_path: string }): Promise<Fuente> {
   const existente = fuentes.get(foto.id);
@@ -41,11 +60,7 @@ export function fuenteLupa(foto: FotoHD & { id: string; web_path: string }): Pro
     }
     const hd = await leerHD(foto);
     if (!hd) throw new Error('sin HD');
-    const { data, info } = await sharp(hd, { failOn: 'none' })
-      .rotate()
-      .resize({ width: LADO_LUPA, height: LADO_LUPA, fit: 'inside', withoutEnlargement: true })
-      .jpeg({ quality: 88, mozjpeg: true })
-      .toBuffer({ resolveWithObject: true });
+    const { data, info } = await armarCopia(hd);
     // Como mucho 2 s esperando que se guarde (solo la primera vez de cada foto)
     await Promise.race([
       db().storage.from(BUCKET_VENTAS).upload(ruta, data, { contentType: 'image/jpeg', upsert: true }),

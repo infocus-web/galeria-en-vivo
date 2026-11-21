@@ -705,6 +705,18 @@ export function Lightbox({
       if (nitida.current === l) nitida.current = null;
     };
   }, [lupa, slug, p.id]);
+  // 21/11: apenas se abre una foto se le pide al servidor un pedacito chiquito de ella y de la siguiente,
+  // así arma su copia para la lupa mientras el invitado mira (la primera vez tardaba unos 5 segundos)
+  useEffect(() => {
+    if (lupa !== 'nitida' || !slug) return;
+    const ids = [photos[index]?.id, photos[index + 1]?.id, photos[index - 1]?.id].filter((x): x is string => !!x);
+    const t = setTimeout(() => {
+      for (const id of ids)
+        fetch(`/api/e/${encodeURIComponent(slug)}/lupa/${id}?cx=0.5&cy=0.5&s=0.05`, { credentials: 'same-origin' }).catch(() => {});
+    }, 150);
+    return () => clearTimeout(t);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [lupa, slug, p.id]);
   /** true mientras se usa la lupa con el dedo: ese toque no cuenta como deslizar */
   const conLupaTactil = () => !!nitida.current?.usadaRecien();
 

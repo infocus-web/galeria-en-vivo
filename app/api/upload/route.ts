@@ -5,6 +5,7 @@ import { BUCKET, borrarArchivos, broadcast, db, getEventBySlug, publicUrl } from
 import { borrarHD, guardarHD } from '@/lib/hd';
 import { driveListo } from '@/lib/drive';
 import { versionesConMarca } from '@/lib/marca-de-agua';
+import { guardarCopiaLupa } from '@/lib/lupaServidor';
 import { autorizadoSubida, esAdminOScript, eventoNoExiste, sinPermiso } from '@/lib/subida';
 
 export const runtime = 'nodejs';
@@ -144,6 +145,8 @@ export async function POST(req: Request) {
       guardarHD(ev, id, original).catch((e: Error) => e),
       up(BUCKET, webPath, versiones.muestra.data, 'image/jpeg'),
       up(BUCKET, thumbPath, versiones.mini.data, 'image/jpeg'),
+      // La copia de la lupa nítida queda lista desde ya (si falla, se arma la primera vez que se usa)
+      guardarCopiaLupa(webPath, original).catch((e) => console.error('copia lupa', id, e)),
     ]);
     if (!(h instanceof Error)) hd = h;
     if (h instanceof Error || a.error || b.error) {

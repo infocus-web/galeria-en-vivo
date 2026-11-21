@@ -4,6 +4,7 @@ import { requireAccesoEvento } from '@/lib/acceso';
 import { BUCKET, broadcast, db } from '@/lib/server';
 import { guardarHD } from '@/lib/hd';
 import { versionesConMarca } from '@/lib/marca-de-agua';
+import { guardarCopiaLupa } from '@/lib/lupaServidor';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -69,6 +70,8 @@ export async function POST(_: Request, { params }: { params: Promise<{ id: strin
     const opts = { contentType: 'image/jpeg', cacheControl: '31536000', upsert: true };
     const [a, b] = await Promise.all([sb.storage.from(BUCKET).upload(web, v.muestra.data, opts), sb.storage.from(BUCKET).upload(thumb, v.mini.data, opts)]);
     if (a.error || b.error) throw new Error((a.error || b.error)!.message);
+    // La copia de la lupa nítida queda lista desde ya (si falla, se arma la primera vez que se usa)
+    await guardarCopiaLupa(web, original).catch((e) => console.error('copia lupa', p.id, e));
 
     const { error } = await sb
       .from('gv_photos')
