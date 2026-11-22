@@ -4,6 +4,7 @@ import { publicUrl, siteUrl } from '@/lib/server';
 import { CATEGORIAS, fotosPortfolio, trabajosDe } from '@/lib/portfolio';
 import { dominioDeSlug } from '@/lib/dominios';
 import { baseDe, estudioPorSlug, waLink } from '../../datos';
+import Barra from '../../Barra';
 import Galeria from '../../Galeria';
 import '../../portfolio.css';
 
@@ -53,22 +54,22 @@ export default async function TrabajoPublico({ params }: { params: Promise<{ slu
 
   return (
     <div className="pf" data-theme="oscuro">
-      <header className="pf-nav">
+      <Barra>
         <a href={inicio} className="pf-logo">
-          {e.logo_path ? <img src={publicUrl(e.logo_path)} alt={e.nombre} /> : e.nombre}
+          {e.nombre}
         </a>
         <nav aria-label="Secciones">
           <a href={`${inicio}#trabajos`}>Trabajos</a>
           <a href={`${inicio}#contacto`}>Contacto</a>
         </nav>
-      </header>
+      </Barra>
 
       <section className="pf-hero pf-hero-trabajo">
         {tapa && <img className="pf-hero-img" src={publicUrl(tapa.web_path)} alt="" width={tapa.width} height={tapa.height} fetchPriority="high" />}
         <div className="pf-hero-txt">
-          <p className="pf-kicker">{CATEGORIAS.find((c) => c.id === t.categoria)?.nombre}</p>
+          <p className="pf-hero-sub">{CATEGORIAS.find((c) => c.id === t.categoria)?.nombre}</p>
           <h1>{t.titulo}</h1>
-          {(t.lugar || fecha) && <p className="pf-bajada">{[t.lugar, fecha].filter(Boolean).join(' · ')}</p>}
+          {(t.lugar || fecha) && <p className="pf-hero-sub">{[t.lugar, fecha].filter(Boolean).join('  ·  ')}</p>}
         </div>
       </section>
 

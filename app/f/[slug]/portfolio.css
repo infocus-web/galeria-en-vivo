@@ -166,3 +166,78 @@
 .pf-gracias .pf-btn { justify-self: start; }
 
 .pf-hero-trabajo + .pf-sec { padding-top: clamp(40px, 6vw, 72px); }
+
+/* ───────── Estilo galería (22/11): sobrio, la foto manda ───────── */
+.pf { --pf-acc: #c8b48a; --pf-2: #a1a1aa; font-family: 'Inter', 'Plus Jakarta Sans', system-ui, sans-serif; }
+.pf h1, .pf h2, .pf h3 { font-family: 'Cormorant Garamond', 'Playfair Display', serif; font-weight: 400; }
+.pf-kicker { color: rgba(255,255,255,.5); font-weight: 500; letter-spacing: .4em; font-size: 10.5px; }
+
+/* Barra: solo el nombre, en letras finas y espaciadas */
+.pf-logo { font-family: 'Cormorant Garamond', serif; font-size: 15px; font-weight: 500; letter-spacing: .32em; text-transform: uppercase; }
+.pf-nav { background: linear-gradient(rgba(9,9,11,.6), rgba(9,9,11,0)); border-bottom: 0; -webkit-backdrop-filter: none; backdrop-filter: none; transition: background .3s; }
+.pf-nav nav { font-size: 11px; letter-spacing: .28em; }
+
+/* Portada: foto a pantalla completa, nombre centrado abajo */
+.pf-hero { align-items: end; justify-items: center; }
+.pf-hero::after { background: linear-gradient(180deg, rgba(9,9,11,.25) 0%, rgba(9,9,11,0) 35%, rgba(9,9,11,.15) 60%, rgba(9,9,11,.85) 100%); }
+.pf-hero-txt { text-align: center; max-width: 1100px; padding: 0 20px clamp(44px, 9vh, 96px); }
+.pf-hero h1 { font-size: clamp(30px, 5.2vw, 68px); font-weight: 300; line-height: 1.1; letter-spacing: .2em; text-transform: uppercase; margin-right: -.2em; }
+.pf-hero-sub { margin: 18px 0 0; font-size: 11px; letter-spacing: .38em; text-transform: uppercase; color: rgba(255,255,255,.72); white-space: pre-wrap; }
+.pf-flecha {
+  display: inline-flex; flex-direction: column; align-items: center; gap: 12px; margin-top: 40px;
+  font-size: 10.5px; letter-spacing: .38em; text-transform: uppercase; color: rgba(255,255,255,.85); padding-left: .38em;
+}
+.pf-flecha::after { content: ''; width: 1px; height: 44px; background: linear-gradient(rgba(255,255,255,.8), rgba(255,255,255,0)); animation: pf-baja 2.2s ease-in-out infinite; transform-origin: top; }
+@keyframes pf-baja { 0%, 100% { transform: scaleY(.4); opacity: .5; } 50% { transform: scaleY(1); opacity: 1; } }
+.pf-hero-trabajo .pf-hero-txt h1 { text-transform: none; letter-spacing: .02em; font-size: clamp(38px, 6vw, 80px); margin-right: 0; }
+
+/* Botones: finos, sin color, como enlaces de galería */
+.pf-btn {
+  background: transparent; color: var(--pf-fg) !important; border: 1px solid rgba(255,255,255,.55); border-radius: 0;
+  padding: 14px 28px; font-size: 10.5px; font-weight: 500; letter-spacing: .3em; box-shadow: none;
+  transition: background .25s, color .25s, border-color .25s;
+}
+.pf-btn:hover { transform: none; box-shadow: none; background: #f4f4f5; color: #09090b !important; border-color: #f4f4f5; }
+.pf-btn-2 { border-color: rgba(255,255,255,.22); background: transparent; backdrop-filter: none; }
+.pf-btn-2:hover { background: transparent; color: var(--pf-fg) !important; border-color: rgba(255,255,255,.7); }
+
+/* Secciones */
+.pf-sec h2 { font-size: clamp(34px, 4.6vw, 58px); font-weight: 300; }
+.pf-sec-cab { margin-bottom: 40px; }
+.pf-filtros { border: 0; padding: 0; gap: 26px; border-radius: 0; }
+.pf-filtros button { padding: 6px 0; border-radius: 0; font-weight: 500; font-size: 10.5px; letter-spacing: .3em; border-bottom: 1px solid transparent; }
+.pf-filtros button.on { background: transparent; border-bottom-color: var(--pf-fg); }
+.pf-mosaico { column-gap: 8px; }
+.pf-pieza { margin-bottom: 8px; border-radius: 0; }
+
+.pf-trabajo-img { border-radius: 0; aspect-ratio: 4 / 3; }
+.pf-trabajo-txt small { color: rgba(255,255,255,.5); letter-spacing: .34em; font-size: 10px; }
+.pf-trabajo-txt b { font-family: 'Cormorant Garamond', serif; font-weight: 400; font-size: 30px; }
+
+.pf-servicios { gap: 0; background: none; border: 0; border-top: 1px solid var(--pf-line); }
+.pf-servicio { padding: 36px 28px 36px 0; border-bottom: 1px solid var(--pf-line); }
+.pf-servicio-n { color: rgba(255,255,255,.4); font-family: 'Inter', sans-serif; letter-spacing: .2em; font-size: 11px; }
+.pf-servicio h3 { font-size: 30px; font-weight: 400; }
+.pf-servicio li::before { background: rgba(255,255,255,.35); }
+
+.pf-opinion { border-radius: 0; border: 0; border-left: 1px solid rgba(255,255,255,.25); padding: 6px 0 6px 28px; }
+.pf-opinion blockquote { font-family: 'Cormorant Garamond', serif; font-size: 22px; font-weight: 400; line-height: 1.5; }
+.pf-opinion figcaption b { font-weight: 500; letter-spacing: .2em; text-transform: uppercase; font-size: 11px; }
+
+.pf-form { border-radius: 0; background: transparent; border-color: rgba(255,255,255,.12); }
+.pf-form label { font-weight: 500; letter-spacing: .24em; font-size: 10px; }
+.pf-form :is(input, select, textarea) { border-radius: 0; background: transparent; border: 0; border-bottom: 1px solid rgba(255,255,255,.25); padding: 10px 0; }
+.pf-form :is(input, select, textarea):focus { border-color: #f4f4f5; }
+.pf-form select option { background: #171717; }
+.pf-gracias h3 { font-family: 'Cormorant Garamond', serif; }
+.pf-sig b { font-family: 'Cormorant Garamond', serif; }
+.pf-sig:hover b { color: #fff; text-decoration: underline; text-underline-offset: 6px; text-decoration-thickness: 1px; }
+.pf-pie { letter-spacing: .14em; text-transform: uppercase; font-size: 10.5px; }
+@media (max-width: 640px) {
+  .pf-hero h1 { letter-spacing: .14em; margin-right: -.14em; }
+  .pf-hero-sub { letter-spacing: .26em; line-height: 2; }
+}
+.pf-nav.abajo { background: rgba(9,9,11,.88); -webkit-backdrop-filter: blur(12px); backdrop-filter: blur(12px); border-bottom: 1px solid rgba(255,255,255,.06); }
+.pf-form .pf-btn { border: 1px solid rgba(255,255,255,.55); margin-top: 6px; }
+.pf-form .pf-btn:hover { background: #f4f4f5; color: #09090b !important; }
+@media (max-width: 700px) { .pf-hero-img { object-position: 68% 50%; } }

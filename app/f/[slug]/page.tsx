@@ -5,6 +5,7 @@ import { CATEGORIAS, estudioExtra, fotosPortfolio, opinionesDe, serviciosDe, tra
 import { linkRed } from '@/lib/redes';
 import { dominioDeSlug } from '@/lib/dominios';
 import { baseDe, estudioPorSlug, waLink } from './datos';
+import Barra from './Barra';
 import Galeria from './Galeria';
 import FormConsulta from './FormConsulta';
 import './portfolio.css';
@@ -54,7 +55,6 @@ export default async function PortfolioPublico({
   const portada = fotos.find((f) => f.width > f.height * 1.2) ?? fotos[0];
   const red = e.instagram ? linkRed(e.instagram) : null;
   const wa = e.whatsapp ? waLink(e.whatsapp) : null;
-  const [primero, ...resto] = e.nombre.split(' ');
   // Trabajos con fotos, cada uno con su foto de tapa (la primera horizontal)
   const conFotos = trabajos
     .map((t) => {
@@ -66,9 +66,9 @@ export default async function PortfolioPublico({
 
   return (
     <div className="pf" data-theme="oscuro">
-      <header className="pf-nav">
+      <Barra>
         <a href={inicio} className="pf-logo">
-          {e.logo_path ? <img src={publicUrl(e.logo_path)} alt={e.nombre} /> : e.nombre}
+          {e.nombre}
         </a>
         <nav aria-label="Secciones">
           {(conFotos.length > 0 || fotos.length > 0) && <a href="#trabajos">Trabajos</a>}
@@ -76,28 +76,20 @@ export default async function PortfolioPublico({
           {extra.bio && <a href="#sobre-mi">Sobre mí</a>}
           <a href="#contacto">Contacto</a>
         </nav>
-      </header>
+      </Barra>
 
       <section id="inicio" className="pf-hero">
         {portada && (
           <img className="pf-hero-img" src={publicUrl(portada.web_path)} alt="" width={portada.width} height={portada.height} fetchPriority="high" />
         )}
         <div className="pf-hero-txt">
-          <p className="pf-kicker">Fotografía</p>
-          <h1>
-            {primero} {resto.length > 0 && <em>{resto.join(' ')}</em>}
-          </h1>
-          <p className="pf-bajada">{cats.length ? cats.map((c) => c.nombre).join(' · ') : 'Eventos · Retratos · Retrato escolar · Restauración'}</p>
-          <div className="pf-ctas">
-            {fotos.length > 0 && (
-              <a href="#trabajos" className="pf-btn">
-                Ver trabajos
-              </a>
-            )}
-            <a href="#contacto" className="pf-btn pf-btn-2">
-              Consultar fecha
+          <h1>{e.nombre}</h1>
+          <p className="pf-hero-sub">{cats.length ? cats.map((c) => c.nombre).join('  ·  ') : 'Fotografía'}</p>
+          {fotos.length > 0 && (
+            <a href="#trabajos" className="pf-flecha">
+              Ver trabajos
             </a>
-          </div>
+          )}
         </div>
       </section>
 
