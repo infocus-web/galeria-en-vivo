@@ -7,7 +7,7 @@ import { linkRed } from '@/lib/redes';
 
 export const dynamic = 'force-dynamic';
 
-type Props = { params: Promise<{ slug: string }> };
+type Props = { params: Promise<{ slug: string }>; searchParams?: Promise<{ fotos?: string }> };
 
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const { slug } = await params;
@@ -71,8 +71,11 @@ async function allPhotos(eventId: string) {
   return out;
 }
 
-export default async function EventPage({ params }: Props) {
+export default async function EventPage({ params, searchParams }: Props) {
   const { slug } = await params;
+  // Link con algunas fotos compartidas: ?fotos=id,id,…
+  const fotosParam = (await searchParams)?.fotos;
+  const compartidas = typeof fotosParam === 'string' ? fotosParam.split(',').filter((x) => /^[\w-]{8,64}$/.test(x)).slice(0, 60) : null;
   const ev = await getEventBySlug(slug);
 
   if (!ev || !ev.active) {
@@ -118,6 +121,7 @@ export default async function EventPage({ params }: Props) {
       order={ev.sort_order === 'asc' || ev.sort_order === 'manual' ? ev.sort_order : 'desc'}
       credito={credito}
       venta={venta}
+      compartidas={compartidas}
     />
   );
 }

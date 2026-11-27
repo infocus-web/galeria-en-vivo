@@ -625,6 +625,60 @@ a { color: inherit; }
 .vc-error { font-size: 13px; color: #e5484d; }
 @media (prefers-reduced-motion: reduce) { .vc-panel, .vc-capa { animation: none; } .vc-barra { transition: none; } }
 
+/* ───────── Seleccionar varias fotos y compartirlas (todas las galerías) ───────── */
+.gs-boton {
+  margin-top: 4px; display: inline-flex; align-items: center; gap: 7px;
+  font-size: 13px; padding: 8px 14px; border-radius: 999px;
+  border: 1px solid var(--line); color: var(--fg); background: transparent;
+  transition: background-color .2s, transform .15s var(--ease);
+}
+.gs-boton:active { transform: scale(.97); }
+.gs-boton.on { background: var(--fg); color: var(--bg); border-color: var(--fg); }
+@media (hover: hover) and (pointer: fine) { .gs-boton:not(.on):hover { background: var(--bg-2); } }
+[data-theme='celeste'] .gs-boton { border-color: rgba(91,134,189,.35); color: var(--accent); background: #fff; }
+[data-theme='celeste'] .gs-boton.on { background: var(--accent); color: #fff; border-color: var(--accent); }
+
+.gs-check {
+  position: absolute; right: 8px; top: 8px; z-index: 2; pointer-events: none;
+  width: 26px; height: 26px; border-radius: 50%;
+  display: grid; place-items: center; font-size: 13px; font-weight: 600; font-variant-numeric: tabular-nums;
+  background: rgba(14, 13, 12, .35); color: #fff;
+  box-shadow: 0 0 0 2px rgba(255,255,255,.9) inset;
+  transition: transform .15s var(--ease), background-color .15s;
+}
+.gs-check.on { background: var(--accent); box-shadow: 0 0 0 2px #fff inset, 0 2px 8px rgba(0,0,0,.3); transform: scale(1.06); }
+.g-tilew:has(.gs-check.on) .g-tile { outline: 3px solid var(--accent); outline-offset: -3px; }
+.g-tilew:has(.gs-check.on) .g-tile img { transform: scale(.94); }
+.seleccionando .g-tile img.ok { transition: transform .2s var(--ease), opacity .5s var(--ease); }
+.g-wrap.seleccionando { padding-bottom: 84px; }
+
+.gs-barra {
+  position: fixed; left: 0; right: 0; bottom: 0; z-index: 31;
+  padding: 0 12px max(12px, env(safe-area-inset-bottom));
+  display: flex; justify-content: center; pointer-events: none;
+  transform: translateY(110%); transition: transform .3s var(--ease);
+}
+.gs-barra.show { transform: none; }
+.gs-barra.show .gs-barra-in { pointer-events: auto; }
+.gs-barra-in {
+  width: min(100%, 460px); display: flex; align-items: center; gap: 12px;
+  padding: 8px 8px 8px 20px; border-radius: 999px;
+  background: var(--fg); color: var(--bg); box-shadow: 0 12px 34px rgba(0,0,0,.3);
+  font-size: 14px;
+}
+.gs-barra-n { font-weight: 500; flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.gs-barra-b {
+  display: inline-flex; align-items: center; gap: 7px; flex-shrink: 0;
+  padding: 10px 16px; border-radius: 999px; font-weight: 600; font-variant-numeric: tabular-nums;
+  background: var(--accent); color: #fff; transition: transform .15s var(--ease), opacity .2s;
+}
+.gs-barra-b:active { transform: scale(.97); }
+.gs-barra-b:disabled { opacity: .45; }
+
+.gs-filtro { display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: 6px 12px; font-size: 14px; color: var(--muted); margin-top: 4px; }
+.gs-filtro button { color: var(--accent); text-decoration: underline; text-underline-offset: 3px; font-size: 14px; }
+@media (prefers-reduced-motion: reduce) { .gs-barra, .gs-check { transition: none; } }
+
 /* ───────── Página de la compra (/compra/<token>) ───────── */
 .cp { padding: 0 16px 60px; }
 .cp-cab { padding: max(40px, env(safe-area-inset-top)) 0 20px; display: flex; flex-direction: column; align-items: center; gap: 8px; text-align: center; }

@@ -5,6 +5,7 @@ import type { ClientPhoto, TipoLupa } from '@/lib/server';
 import { compararCaptura, compararManual } from '@/lib/exif';
 import { montarLupa, type LupaMontada } from '@/lib/lupaNitida';
 import { BarraCarrito, BotonVisor, MarcaTile, PanelCarrito, VentaCabecera, useCarrito, type VentaInfo } from './Carrito';
+import { BarraCompartir, BotonSeleccionar, CheckTile, useSeleccion } from './Compartir';
 
 type Props = {
   slug: string;
@@ -23,6 +24,8 @@ type Props = {
   credito?: { nombre: string; logo: string | null; whatsapp: string | null; color?: string | null; red?: { href: string; texto: string } | null } | null;
   /** Evento en venta: precios y si el fotógrafo ya puede cobrar */
   venta?: VentaInfo | null;
+  /** Link compartido con algunas fotos (?fotos=id,id): se muestran solo esas */
+  compartidas?: string[] | null;
 };
 
 /** Link de WhatsApp: números argentinos sin código de país pasan a 549… */
@@ -142,6 +145,18 @@ export default function Gallery(props: Props) {
   const carrito = useCarrito(eventId, venta?.precios ?? [], venta?.entrega);
   const [verCarrito, setVerCarrito] = useState(false);
   const cerrarCarrito = useCallback(() => setVerCarrito(false), []);
+
+  // Seleccionar varias fotos y mandarlas a alguien (en todas las galerías)
+  const seleccion = useSeleccion();
+  // Link compartido: muestra solo las fotos que le mandaron
+  const [filtro, setFiltro] = useState<Set<string> | null>(() =>
+    props.compartidas?.length ? new Set(props.compartidas) : null
+  );
+  const verTodas = useCallback(() => {
+    setFiltro(null);
+    history.replaceState(history.state, '', location.pathname);
+    window.scrollTo({ top: 0 });
+  }, []);
 
   const photosRef = useRef(photos);
   photosRef.current = photos;
@@ -338,12 +353,13 @@ export default function Gallery(props: Props) {
     return () => io.disconnect();
   }, []);
 
+  const shown = useMemo(() => (filtro ? photos.filter((p) => filtro.has(p.id)) : photos), [photos, filtro]);
   const rank = useMemo(() => {
     const m = new Map<string, number>();
-    photos.forEach((p, i) => m.set(p.id, i));
+    shown.forEach((p, i) => m.set(p.id, i));
     return m;
-  }, [photos]);
-  const columns = useMemo(() => layout(photos, cols, asc), [photos, cols, asc]);
+  }, [shown]);
+  const columns = useMemo(() => layout(shown, cols, asc), [shown, cols, asc]);
 
   const total = photos.length + pending.length;
   const closeViewer = useCallback(() => setOpen(null), []);
@@ -357,8 +373,31 @@ export default function Gallery(props: Props) {
   }, [porId]);
   const precioFoto = venta?.precios.find((p) => p.tipo === 'foto')?.precio ?? null;
 
+  // Si el fotógrafo borró una foto elegida para compartir, se saca sola
+  const { quitarNoDisponibles: quitarDeSeleccion, aviso, setAviso, modo: seleccionando, salir: salirSeleccion } = seleccion;
+  useEffect(() => {
+    quitarDeSeleccion((id) => porId.has(id));
+  }, [porId, quitarDeSeleccion]);
+  useEffect(() => {
+    if (!aviso) return;
+    const t = setTimeout(() => setAviso(null), 2600);
+    return () => clearTimeout(t);
+  }, [aviso, setAviso]);
+  // Escape sale de la selección
+  useEffect(() => {
+    if (!seleccionando) return;
+    const onKey = (e: KeyboardEvent) => e.key === 'Escape' && open === null && salirSeleccion();
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [seleccionando, salirSeleccion, open]);
+  // Se adjuntan los archivos si el evento deja descargar o compartir (en venta va el link)
+  const compartirArchivos = !venta && (settings.allowDownload || settings.allowShare);
+
   return (
-    <main className={`g-wrap${venta && !carrito.vacio ? ' con-carrito' : ''}`} data-theme={theme}>
+    <main
+      className={`g-wrap${venta && !carrito.vacio ? ' con-carrito' : ''}${seleccion.modo ? ' seleccionando' : ''}`}
+      data-theme={theme}
+    >
       <header className="g-head">
         {cover ? (
           <>
@@ -377,10 +416,18 @@ export default function Gallery(props: Props) {
           {live ? 'En vivo' : 'Conectando'} · {total} {total === 1 ? 'foto' : 'fotos'}
         </span>
         {venta && <VentaCabecera venta={venta} total={total} carrito={carrito} abrir={() => setVerCarrito(true)} />}
+        {filtro ? (
+          <p className="gs-filtro">
+            Te compartieron {shown.length} {shown.length === 1 ? 'foto' : 'fotos'}
+            <button onClick={verTodas}>Ver todas las fotos</button>
+          </p>
+        ) : (
+          photos.length > 0 && <BotonSeleccionar seleccion={seleccion} />
+        )}
       </header>
 
       <button
-        className={`g-pill${pending.length ? ' show' : ''}`}
+        className={`g-pill${pending.length && !filtro ? ' show' : ''}`}
         onClick={() => {
           window.scrollTo({ top: 0, behavior: 'smooth' });
           flushPending();
@@ -393,6 +440,8 @@ export default function Gallery(props: Props) {
 
       {photos.length === 0 ? (
         <p className="g-empty">Las fotos van a aparecer acá a medida que se vayan sacando.</p>
+      ) : shown.length === 0 ? (
+        <p className="g-empty">Estas fotos ya no están en la galería.</p>
       ) : (
         <section className="g-grid">
           {columns.map((col, ci) => (
@@ -405,9 +454,15 @@ export default function Gallery(props: Props) {
                     p={p}
                     fresh={freshIds.has(p.id)}
                     eager={(rank.get(p.id) ?? 99) < cols * 2}
-                    onOpen={() => setOpen(rank.get(p.id) ?? 0)}
+                    onOpen={() => (seleccion.modo ? seleccion.alternar(p.id) : setOpen(rank.get(p.id) ?? 0))}
                     onStale={() => actualizar([p.id])}
-                    marca={venta ? <MarcaTile elegida={carrito.sel.has(p.id)} onClick={() => carrito.alternar(p.id)} /> : undefined}
+                    marca={
+                      seleccion.modo ? (
+                        <CheckTile elegida={seleccion.set.has(p.id)} numero={seleccion.sel.indexOf(p.id) + 1} />
+                      ) : venta ? (
+                        <MarcaTile elegida={carrito.sel.has(p.id)} onClick={() => carrito.alternar(p.id)} />
+                      ) : undefined
+                    }
                   />
                 ))}
             </div>
@@ -422,9 +477,9 @@ export default function Gallery(props: Props) {
         </footer>
       )}
 
-      {open !== null && photos[open] && (
+      {open !== null && shown[open] && (
         <Lightbox
-          photos={photos}
+          photos={shown}
           index={open}
           setIndex={setOpen}
           onClose={closeViewer}
@@ -438,7 +493,9 @@ export default function Gallery(props: Props) {
         />
       )}
 
-      {venta && <BarraCarrito carrito={carrito} abrir={() => setVerCarrito(true)} />}
+      {venta && !seleccion.modo && <BarraCarrito carrito={carrito} abrir={() => setVerCarrito(true)} />}
+      <BarraCompartir seleccion={seleccion} fotos={porId} slug={slug} evento={name} archivos={compartirArchivos} />
+      {aviso && <div className="toast">{aviso}</div>}
       {venta && verCarrito && (
         <PanelCarrito slug={slug} venta={venta} carrito={carrito} fotos={porId} total={total} cerrar={cerrarCarrito} />
       )}
