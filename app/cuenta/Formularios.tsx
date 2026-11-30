@@ -43,6 +43,9 @@ export function FormIngreso({ linkVencido }: { linkVencido?: boolean }) {
       <p className="ct-alt">
         ¿Todavía no tenés cuenta? <Link href="/registro">Registrate</Link>
       </p>
+      <p className="ct-alt">
+        ¿Te pasaron un usuario para ver tus fotos? <Link href="/cliente">Entrá acá</Link>
+      </p>
     </form>
   );
 }
