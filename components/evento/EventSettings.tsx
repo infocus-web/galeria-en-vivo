@@ -100,7 +100,7 @@ export default function EventSettings({
             Tu cliente entra en <a href={linkCliente} target="_blank" rel="noreferrer">{linkCliente.replace(/^https?:\/\//, '')}</a>
             {ev.client_user ? (
               <>
-                {' '}con el usuario <b>{ev.client_user}</b> y su clave. Desde ahí la puede cambiar.
+                {' '}con el usuario <b>{ev.client_user}</b> y su clave. Desde ahí la puede cambiar. Si tiene varios eventos, poneles a todos el mismo usuario y la misma clave: al entrar elige cuál ver.
               </>
             ) : (
               '. Guardá para activar el acceso.'

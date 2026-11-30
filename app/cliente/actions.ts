@@ -3,26 +3,40 @@
 import { cookies } from 'next/headers';
 import { redirect } from 'next/navigation';
 import { revalidatePath } from 'next/cache';
-import { CLIENT_COOKIE, findClientEvent, getClientEvent, hashClientPass, signClient } from '@/lib/client';
+import { CLIENT_COOKIE, findClientEvents, getClientEvent, getClientEvents, hashClientPass, leerSesionCliente, signClient } from '@/lib/client';
 import { Resend } from 'resend';
 import { PLANES, albumStatus, planPrice } from '@/lib/album';
 import { BUCKET, borrarArchivos, broadcast, db, getPrintOrder, printSizesOf, siteUrl, toClient, type PhotoRow } from '@/lib/server';
 
+const COOKIE_OPTS = {
+  httpOnly: true,
+  secure: process.env.NODE_ENV === 'production',
+  sameSite: 'lax' as const,
+  path: '/',
+  maxAge: 60 * 60 * 24 * 60,
+};
+
 export async function clientLogin(_: unknown, form: FormData) {
   const user = String(form.get('user') || '');
-  const ev = await findClientEvent(user, String(form.get('pass') || ''));
-  if (!ev) {
+  const eventos = await findClientEvents(user, String(form.get('pass') || ''));
+  if (!eventos.length) {
     await new Promise((r) => setTimeout(r, 800));
     // Se devuelve el usuario para que no tenga que escribirlo de nuevo
     return { error: 'Usuario o clave incorrectos.', user };
   }
-  (await cookies()).set(CLIENT_COOKIE, signClient(ev.id), {
-    httpOnly: true,
-    secure: process.env.NODE_ENV === 'production',
-    sameSite: 'lax',
-    path: '/',
-    maxAge: 60 * 60 * 24 * 60,
-  });
+  const ids = eventos.map((e) => e.id);
+  (await cookies()).set(CLIENT_COOKIE, signClient(ids[0], ids), COOKIE_OPTS);
+  // Con varios eventos elige cuál ver; con uno solo entra directo
+  redirect(ids.length > 1 ? '/cliente/eventos' : '/cliente/fotos');
+}
+
+/** El cliente con varios eventos pasa a mirar otro (sin volver a poner la clave). */
+export async function elegirEventoCliente(form: FormData) {
+  const ses = await leerSesionCliente();
+  if (!ses) redirect('/cliente');
+  const id = String(form.get('id') || '');
+  if (!ses.ids.includes(id)) redirect('/cliente/eventos');
+  (await cookies()).set(CLIENT_COOKIE, signClient(id, ses.ids), COOKIE_OPTS);
   redirect('/cliente/fotos');
 }
 
@@ -230,11 +244,17 @@ export async function cambiarClaveCliente(_: EstadoClave, form: FormData): Promi
   const nueva = String(form.get('nueva') || '');
   if (nueva.length < 6) return { error: 'La clave nueva tiene que tener al menos 6 caracteres.' };
   if (nueva !== String(form.get('repetir') || '')) return { error: 'Las dos claves nuevas no coinciden.' };
-  const ok = ev.client_user ? await findClientEvent(ev.client_user, actual) : null;
-  if (!ok || ok.id !== ev.id) {
+  // La clave es la misma para todos sus eventos: se cambia en todos los que tenían la actual
+  const suyos = (await getClientEvents())?.eventos ?? [ev];
+  const conActual = suyos.filter(
+    (e) => (e as typeof e & { client_pass_hash?: string | null }).client_pass_hash === hashClientPass(actual, e.id)
+  );
+  if (!conActual.some((e) => e.id === ev.id)) {
     await new Promise((r) => setTimeout(r, 800));
     return { error: 'La clave actual no es correcta.' };
   }
-  await db().from('gv_events').update({ client_pass_hash: hashClientPass(nueva, ev.id) }).eq('id', ev.id);
+  for (const e of conActual) {
+    await db().from('gv_events').update({ client_pass_hash: hashClientPass(nueva, e.id) }).eq('id', e.id);
+  }
   return { ok: true };
 }

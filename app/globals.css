@@ -738,3 +738,19 @@ a { color: inherit; }
   transition: opacity .25s var(--ease), transform .25s var(--ease);
 }
 .lb-lupa-pista.fuera { opacity: 0; transform: translate(-50%, 6px); }
+
+/* ───────── Cliente con varios eventos: «Tus galerías» ───────── */
+.cev-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 16px; }
+.cev {
+  width: 100%; display: flex; flex-direction: column; gap: 6px; text-align: left;
+  padding: 10px; border-radius: 14px; background: var(--bg-2); border: 1px solid var(--line);
+  transition: transform .15s var(--ease), border-color .2s;
+}
+.cev:active { transform: scale(.98); }
+.cev.on { border-color: var(--accent); }
+@media (hover: hover) and (pointer: fine) { .cev:hover { border-color: var(--accent); } }
+.cev-img { aspect-ratio: 4 / 3; border-radius: 9px; overflow: hidden; background: var(--bg); display: grid; place-items: center; }
+.cev-img img { width: 100%; height: 100%; object-fit: cover; }
+.cev-img span { font-family: var(--serif); font-size: 22px; padding: 12px; text-align: center; color: var(--accent); }
+.cev-nom { font-weight: 600; font-size: 15px; padding: 4px 4px 0; }
+.cev-fecha { font-size: 13px; color: var(--muted); padding: 0 4px 4px; }

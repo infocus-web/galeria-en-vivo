@@ -1,5 +1,5 @@
 import { redirect } from 'next/navigation';
-import { getClientEvent } from '@/lib/client';
+import { getClientEvent, getClientEvents } from '@/lib/client';
 import { fechaAR, getPhotos, getPrintOrders, printSizesOf, publicUrl, siteUrl, sizeSummary, type PhotoRow } from '@/lib/server';
 import { clientLogout } from '../actions';
 import ClientPhotos from './ClientPhotos';
@@ -22,6 +22,14 @@ export default async function ClienteFotos({
   let ev = await getClientEvent();
   if (!ev) redirect('/cliente');
   if (payId) ev = (await getClientEvent()) ?? ev;
+  // Si tiene varios eventos con el mismo usuario, puede volver a la lista
+  const cantEventos = (await getClientEvents())?.eventos.length ?? 1;
+  const misEventos =
+    cantEventos > 1 ? (
+      <a className="btn ghost" href="/cliente/eventos">
+        ← Mis eventos ({cantEventos})
+      </a>
+    ) : null;
   const st = albumStatus(ev);
   const mes = pesos(ev.price_month ?? 5000);
   const anio = pesos(ev.price_year ?? 45000);
@@ -34,6 +42,7 @@ export default async function ClienteFotos({
             <h2 style={{ marginBottom: 6 }}>Tu galería</h2>
             <h1>{ev.name}</h1>
           </div>
+          {misEventos}
           <form action={clientLogout}>
             <button className="btn ghost">Salir</button>
           </form>
@@ -142,6 +151,7 @@ export default async function ClienteFotos({
             Ver galería ↗
           </a>
           <CambiarClave />
+          {misEventos}
           <form action={clientLogout}>
             <button className="btn ghost">Salir</button>
           </form>
