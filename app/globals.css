@@ -754,3 +754,15 @@ a { color: inherit; }
 .cev-img span { font-family: var(--serif); font-size: 22px; padding: 12px; text-align: center; color: var(--accent); }
 .cev-nom { font-weight: 600; font-size: 15px; padding: 4px 4px 0; }
 .cev-fecha { font-size: 13px; color: var(--muted); padding: 0 4px 4px; }
+
+/* Panel del cliente, visor: tamaños de copia como botones (el desplegable quedaba cortado en el celular) */
+.lb-bot .row:has(.lb-cli) { width: 100%; }
+.lb-tam { display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: 6px; }
+.lb-tam-t { font-size: 11px; letter-spacing: .14em; text-transform: uppercase; color: #a7a199; margin-right: 2px; }
+.lb-tam button {
+  padding: 8px 12px; border-radius: 999px; font-size: 13px; font-variant-numeric: tabular-nums;
+  color: #f2efe9; border: 1px solid rgba(255,255,255,.25); background: rgba(255,255,255,.06);
+  transition: background-color .15s, color .15s, transform .15s var(--ease);
+}
+.lb-tam button:active { transform: scale(.96); }
+.lb-tam button.on { background: #f2efe9; color: #0e0d0c; border-color: #f2efe9; font-weight: 600; }

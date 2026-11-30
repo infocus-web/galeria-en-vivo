@@ -179,26 +179,33 @@ export default function ClientPhotos({
                     {p.toPrint ? '✕ Quitar selección' : 'Seleccionar para imprimir'}
                   </button>
                   {p.toPrint && (
-                    <>
-                      <select value={p.size} onChange={(e) => opciones(p, e.target.value, p.qty)} aria-label="Tamaño">
-                        {sizes.map((s) => (
-                          <option key={s} value={s}>
-                            {s} cm
-                          </option>
-                        ))}
-                      </select>
-                      <div className="lb-qty">
-                        <button onClick={() => opciones(p, p.size, Math.max(1, p.qty - 1))} aria-label="Menos">
-                          −
-                        </button>
-                        <span>{p.qty}</span>
-                        <button onClick={() => opciones(p, p.size, Math.min(99, p.qty + 1))} aria-label="Más">
-                          +
-                        </button>
-                      </div>
-                    </>
+                    <div className="lb-qty">
+                      <button onClick={() => opciones(p, p.size, Math.max(1, p.qty - 1))} aria-label="Menos">
+                        −
+                      </button>
+                      <span>{p.qty}</span>
+                      <button onClick={() => opciones(p, p.size, Math.min(99, p.qty + 1))} aria-label="Más">
+                        +
+                      </button>
+                    </div>
                   )}
                 </div>
+                {p.toPrint && (
+                  <div className="lb-tam" role="radiogroup" aria-label="Tamaño de la copia">
+                    <span className="lb-tam-t">Tamaño</span>
+                    {sizes.map((s) => (
+                      <button
+                        key={s}
+                        role="radio"
+                        aria-checked={p.size === s}
+                        className={p.size === s ? 'on' : ''}
+                        onClick={() => opciones(p, s, p.qty)}
+                      >
+                        {s.replace(/x/i, '×')}
+                      </button>
+                    ))}
+                  </div>
+                )}
                 <div className="lb-cli-more">
                   <button className="lb-mini" onClick={() => toggleHidden(p)}>
                     {p.hidden ? 'Mostrar en la galería' : 'Ocultar de la galería'}
