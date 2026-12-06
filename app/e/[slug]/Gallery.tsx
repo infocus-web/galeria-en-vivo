@@ -5,7 +5,7 @@ import type { ClientPhoto, TipoLupa } from '@/lib/server';
 import { compararCaptura, compararManual } from '@/lib/exif';
 import { montarLupa, type LupaMontada } from '@/lib/lupaNitida';
 import { BarraCarrito, BotonVisor, MarcaTile, PanelCarrito, VentaCabecera, useCarrito, type VentaInfo } from './Carrito';
-import { BarraCompartir, BotonSeleccionar, CheckTile, useSeleccion } from './Compartir';
+import { BarraCompartir, BotonSeleccionar, CheckTile, GuardarLink, useSeleccion } from './Compartir';
 
 type Props = {
   slug: string;
@@ -398,6 +398,7 @@ export default function Gallery(props: Props) {
       className={`g-wrap${venta && !carrito.vacio ? ' con-carrito' : ''}${seleccion.modo ? ' seleccionando' : ''}`}
       data-theme={theme}
     >
+      <GuardarLink slug={slug} nombre={name} />
       <header className="g-head">
         {cover ? (
           <>

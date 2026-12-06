@@ -181,3 +181,29 @@ export function BarraCompartir({
     </div>
   );
 }
+
+/**
+ * Barra fina arriba de todo: manda el link de la galería por WhatsApp.
+ * Quien entra escaneando el QR suele abrirla en el navegador del lector de QR
+ * y, al cerrarlo, pierde la página. Mandándose el link (por ejemplo a «Mensajes
+ * para mí» o a quien quiera) lo tiene siempre a mano.
+ */
+export function GuardarLink({ slug, nombre }: { slug: string; nombre: string }) {
+  const enviar = () => {
+    const url = `${location.origin}/e/${encodeURIComponent(slug)}`;
+    const texto = `📸 ${nombre} — fotos en vivo:\n${url}`;
+    // Misma pestaña: los navegadores internos de los lectores de QR suelen bloquear ventanas nuevas
+    window.location.href = `https://wa.me/?text=${encodeURIComponent(texto)}`;
+  };
+  return (
+    <div className="gl-barra">
+      <span className="gl-texto">Guardá el link para volver a entrar</span>
+      <button className="gl-boton" onClick={enviar}>
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden>
+          <path d="M12.04 2a9.9 9.9 0 0 0-8.5 14.98L2 22l5.17-1.5A9.9 9.9 0 1 0 12.04 2zm0 18.1a8.2 8.2 0 0 1-4.18-1.15l-.3-.18-3.07.9.92-3-.2-.31a8.2 8.2 0 1 1 6.83 3.74zm4.5-6.14c-.25-.12-1.46-.72-1.69-.8-.23-.08-.39-.12-.55.12-.16.25-.63.8-.78.96-.14.16-.29.18-.53.06a6.7 6.7 0 0 1-3.34-2.92c-.25-.43.25-.4.72-1.34.08-.16.04-.3-.02-.43-.06-.12-.55-1.33-.76-1.82-.2-.48-.4-.41-.55-.42h-.47a.9.9 0 0 0-.65.3 2.7 2.7 0 0 0-.85 2.02 4.7 4.7 0 0 0 .99 2.5 10.8 10.8 0 0 0 4.14 3.66c1.54.67 2.15.72 2.92.61.47-.07 1.46-.6 1.66-1.17.2-.58.2-1.07.14-1.17-.06-.1-.22-.16-.47-.28z" />
+        </svg>
+        Enviar link por WhatsApp
+      </button>
+    </div>
+  );
+}

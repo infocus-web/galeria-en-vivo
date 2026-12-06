@@ -766,3 +766,22 @@ a { color: inherit; }
 }
 .lb-tam button:active { transform: scale(.96); }
 .lb-tam button.on { background: #f2efe9; color: #0e0d0c; border-color: #f2efe9; font-weight: 600; }
+
+/* Barra «Enviar link por WhatsApp» (arriba de todo en la galería) */
+.gl-barra {
+  display: flex; align-items: center; justify-content: center; flex-wrap: wrap; gap: 8px 12px;
+  padding: max(10px, env(safe-area-inset-top)) 16px 10px;
+  border-bottom: 1px solid var(--line);
+  font-size: 13px; color: var(--muted, var(--fg));
+}
+.gl-texto { opacity: .8; }
+.gl-boton {
+  display: inline-flex; align-items: center; gap: 7px;
+  font-size: 13px; font-weight: 500; padding: 7px 14px; border-radius: 999px;
+  background: #25d366; color: #fff; border: 0;
+  transition: transform .15s var(--ease), filter .2s;
+}
+.gl-boton:active { transform: scale(.97); }
+@media (hover: hover) and (pointer: fine) { .gl-boton:hover { filter: brightness(.95); } }
+.gl-barra + .g-head { padding-top: 28px; }
+[data-theme='celeste'] .gl-barra { border-color: rgba(91,134,189,.2); color: var(--accent); }
