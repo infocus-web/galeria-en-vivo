@@ -165,7 +165,10 @@ def estado(u: Usuario = Depends(usuario)):
     A = ALM.modelo(u.id)
     eventos = ALM.eventos(u.id)
     resumen = A["resumen"] if A else aprender.pocas_fotos(sum(n for _, n in eventos))
+    iso = lambda d: d.isoformat() if d else None  # noqa: E731
     return {"email": u.email, "licencia": texto_licencia(lic), "licencia_ok": almacen.licencia_vigente(lic),
+            # fechas para el control de la licencia en la PC: vale la hora del servidor, no la de la PC
+            "ahora": almacen._ahora().isoformat(), "vence": iso(lic.get("vence")), "creado": iso(lic.get("creado")),
             "modelo": A is not None, "base": A["base"] if A else None, "anterior": ALM.hay_anterior(u.id),
             "eventos": [{"evento": e, "fotos": n} for e, n in eventos], "resumen": resumen}
 

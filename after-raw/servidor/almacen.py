@@ -76,7 +76,7 @@ class Carpeta:
     def licencia(self, uid):
         lic = self._leer(uid, "licencia.pkl", None)
         if lic is None:
-            lic = {"estado": "prueba", "vence": _ahora() + datetime.timedelta(days=DIAS_PRUEBA)}
+            lic = {"estado": "prueba", "vence": _ahora() + datetime.timedelta(days=DIAS_PRUEBA), "creado": _ahora()}
             self._escribir(uid, "licencia.pkl", lic)
         return lic
 
@@ -205,14 +205,14 @@ class Postgres:
 
     def licencia(self, uid):
         with self._con() as con:
-            fila = con.execute("select estado, vence from licencias where user_id = %s", (uid,)).fetchone()
+            fila = con.execute("select estado, vence, creado from licencias where user_id = %s", (uid,)).fetchone()
             if fila is None:
                 fila = con.execute(
                     """insert into licencias (user_id, estado, vence) values (%s, 'prueba', now() + %s)
                        on conflict (user_id) do update set user_id = excluded.user_id
-                       returning estado, vence""",
+                       returning estado, vence, creado""",
                     (uid, datetime.timedelta(days=DIAS_PRUEBA))).fetchone()
-        return {"estado": fila[0], "vence": fila[1]}
+        return {"estado": fila[0], "vence": fila[1], "creado": fila[2]}
 
     def claves_con_datos(self, uid, claves):
         if not claves:
