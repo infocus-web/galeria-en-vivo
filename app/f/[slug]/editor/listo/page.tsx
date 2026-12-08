@@ -54,7 +54,7 @@ export default async function Listo({
     descarga = data?.signedUrl ?? null;
   }
   const vence = lic?.vence ? new Date(lic.vence).toLocaleDateString('es-AR', { day: 'numeric', month: 'long' }) : null;
-  const wa = e.whatsapp ? waLink(e.whatsapp, `¡Hola! Tengo una consulta sobre el ${editor.nombre}.`) : null;
+  const wa = e.whatsapp ? waLink(e.whatsapp, `¡Hola! Tengo una consulta sobre ${editor.nombre}.`) : null;
 
   return (
     <div className="pf" data-theme="oscuro" data-estilo="editorial">
