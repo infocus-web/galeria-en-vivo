@@ -40,7 +40,8 @@
 @media (min-width: 900px) {
   .pf[data-estilo='editorial'] .pf-trabajos { grid-template-columns: 1.6fr 1fr; gap: 24px; }
   .pf[data-estilo='editorial'] .pf-trabajo:first-child { grid-row: span 2; }
-  .pf[data-estilo='editorial'] .pf-trabajo:first-child .pf-trabajo-img { aspect-ratio: auto; height: 100%; min-height: 420px; }
+  .pf[data-estilo='editorial'] .pf-trabajo:first-child .pf-trabajo-img { aspect-ratio: auto; position: relative; min-height: 420px; }
+  .pf[data-estilo='editorial'] .pf-trabajo:first-child .pf-trabajo-img img { position: absolute; inset: 0; }
   .pf[data-estilo='editorial'] .pf-trabajo:first-child { grid-template-rows: 1fr auto; }
 }
 .pf[data-estilo='editorial'] .pf-trabajo-img img { transition: transform .9s cubic-bezier(.2,.7,.2,1), filter .4s; }
@@ -94,7 +95,7 @@
 .pf-banda h2 { font-size: clamp(32px, 4.4vw, 56px); font-weight: 500; text-transform: uppercase; letter-spacing: .12em; line-height: 1.12; }
 .pf-banda .pf-bajada { color: rgba(242,239,233,.85); margin-inline: auto; }
 .pf-banda .pf-ctas { justify-content: center; }
-.pf-banda + .pf-claro { margin-top: 0; }
+.pf-banda + .pf-claro, .pf-claro + .pf-banda { margin-top: 0; }
 @media (min-width: 1024px) and (hover: hover) { .pf-banda-fondo { background-attachment: fixed; } }
 
 /* Entrada suave de cada sección al aparecer */

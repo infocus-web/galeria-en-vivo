@@ -69,6 +69,8 @@ export default async function PortfolioPublico({
   const nombreCat = (id: string) => CATEGORIAS.find((c) => c.id === id)?.nombre ?? 'Fotografía';
   // Foto de fondo para la banda del editor: otra horizontal distinta de la portada
   const fondoEditor = fotos.find((f) => f.id !== portada?.id && f.width > f.height * 1.2);
+  // Editorial: estas secciones van en blanco hueso, las demás en negro
+  const claro = ed ? ' pf-claro' : '';
 
   const trabajosSec = conFotos.length > 0 && (
     <section key="trabajos" id="trabajos" className="pf-sec">
@@ -101,7 +103,7 @@ export default async function PortfolioPublico({
 
   const galeriaSec =
     fotos.length > 0 ? (
-      <section key="galeria" id={conFotos.length ? 'galeria' : 'trabajos'} className="pf-sec">
+      <section key="galeria" id={conFotos.length ? 'galeria' : 'trabajos'} className={`pf-sec${claro}`}>
         <div className="pf-sec-cab">
           <p className="pf-kicker">Portfolio</p>
           <h2>{conFotos.length ? 'Galería' : 'Trabajos'}</h2>
@@ -127,7 +129,7 @@ export default async function PortfolioPublico({
     );
 
   const serviciosSec = servicios.length > 0 && (
-    <section key="servicios" id="servicios" className="pf-sec pf-claro">
+    <section key="servicios" id="servicios" className="pf-sec">
       <div className="pf-sec-cab">
         <p className="pf-kicker">Servicios</p>
         <h2>Cómo puedo ayudarte</h2>
@@ -159,7 +161,7 @@ export default async function PortfolioPublico({
   );
 
   const opinionesSec = opiniones.length > 0 && (
-    <section key="opiniones" className="pf-sec pf-claro">
+    <section key="opiniones" className={`pf-sec${claro}`}>
       <div className="pf-sec-cab">
         <p className="pf-kicker">Opiniones</p>
         <h2>Lo que dicen mis clientes</h2>
@@ -179,7 +181,7 @@ export default async function PortfolioPublico({
   );
 
   const sobreSec = extra.bio && (
-    <section key="sobre" id="sobre-mi" className={`pf-sec pf-sobre pf-claro${ed?.fotoSobreMi ? ' con-foto' : ''}`}>
+    <section key="sobre" id="sobre-mi" className={`pf-sec pf-sobre${claro}`}>
       {ed?.fotoSobreMi ? (
         <figure className="pf-marco">
           <img src={ed.fotoSobreMi} alt={e.nombre} loading="lazy" />
@@ -249,7 +251,7 @@ export default async function PortfolioPublico({
 
   // Editorial: oscuro / claro alternados. Clásico: el orden de siempre.
   const secciones = ed
-    ? [trabajosSec, serviciosSec, galeriaSec, editorSec, sobreSec, opinionesSec, contactoSec]
+    ? [trabajosSec, galeriaSec, editorSec, serviciosSec, sobreSec, opinionesSec, contactoSec]
     : [trabajosSec, galeriaSec, serviciosSec, opinionesSec, sobreSec, contactoSec];
 
   return (
