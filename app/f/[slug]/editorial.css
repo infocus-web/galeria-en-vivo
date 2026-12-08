@@ -198,3 +198,9 @@
 .pf-ed-hoy-monto strong { font-weight: 500; }
 .pf-ed-hoy ul { margin: 0; padding-left: 18px; display: grid; gap: 6px; font-size: 14px; line-height: 1.5; }
 .pf-ed-hoy-nota { margin: 12px 0 0; font-size: 12.5px; line-height: 1.5; opacity: .65; text-wrap: pretty; }
+
+/* Aviso destacado (email enviado, contraseña cambiada) */
+.pf[data-estilo='editorial'] .pf-ed-aviso { margin: 0 auto; padding: 22px 24px; border: 1px solid #7cc4e8; border-radius: 12px; background: rgba(124, 196, 232, 0.08); font-size: 17px; line-height: 1.65; text-align: center; }
+.pf[data-estilo='editorial'] .pf-ed-aviso a { color: #7cc4e8; }
+.pf[data-estilo='editorial'] .pf-ed-olvide { margin: 2px 0 0; font-size: 14px; text-align: right; }
+.pf[data-estilo='editorial'] .pf-ed-olvide a { color: inherit; opacity: 0.75; }

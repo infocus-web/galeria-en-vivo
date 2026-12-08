@@ -57,8 +57,8 @@ function dominioEditor(req: NextRequest, slug: string) {
     return NextResponse.rewrite(url);
   };
   if (pathname === '/') return reescribir(`/f/${slug}/editor`);
-  if (/^\/editor\/(listo|estilos)$/.test(pathname)) return reescribir(`/f/${slug}${pathname}`);
-  if (/^\/(listo|estilos|confirmar)$/.test(pathname)) return reescribir(`/f/${slug}/editor${pathname}`);
+  if (/^\/editor\/(listo|estilos|clave)$/.test(pathname)) return reescribir(`/f/${slug}${pathname}`);
+  if (/^\/(listo|estilos|confirmar|clave)$/.test(pathname)) return reescribir(`/f/${slug}/editor${pathname}`);
   if (pathname === '/editor' || pathname === `/f/${slug}/editor`) {
     const url = req.nextUrl.clone();
     url.pathname = '/';

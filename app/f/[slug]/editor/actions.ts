@@ -4,6 +4,7 @@ import { cookies } from 'next/headers';
 import { redirect } from 'next/navigation';
 import { createClient } from '@supabase/supabase-js';
 import { db } from '@/lib/server';
+import { cuentaPorMail } from '@/lib/editor-email';
 import { estiloDe } from '@/lib/estilos';
 import { COOKIE, planEditor } from '@/lib/editor-venta';
 import { baseDe } from '../datos';
@@ -44,7 +45,16 @@ export async function empezarPrueba(slug: string, _: EstadoPrueba, f: FormData):
   if (error) {
     // Ya tenía cuenta: entra con su contraseña
     uid = await ingresar(email, password);
-    if (!uid) return { error: 'Ese correo ya tiene cuenta y la contraseña no coincide.' };
+    if (!uid) {
+      // Cuenta creada desde el programa que nunca se confirmó: vale la contraseña nueva
+      const previa = await cuentaPorMail(email);
+      if (previa && !previa.email_confirmed_at) {
+        await db().auth.admin.updateUserById(previa.id, { password, email_confirm: true });
+        uid = previa.id;
+      } else {
+        return { error: 'Ese correo ya tiene cuenta y la contraseña no coincide. Si no te acordás, tocá «¿Olvidaste tu contraseña?».' };
+      }
+    }
   }
   await recordar(uid!);
 
@@ -65,7 +75,7 @@ export async function entrarParaDescargar(slug: string, _: EstadoPrueba, f: Form
   const email = t(f, 'email', 120).toLowerCase();
   const password = String(f.get('password') ?? '');
   const uid = email && password ? await ingresar(email, password) : null;
-  if (!uid) return { error: 'El correo o la contraseña no coinciden.' };
+  if (!uid) return { error: 'El correo o la contraseña no coinciden. Si no te acordás, tocá «¿Olvidaste tu contraseña?».' };
   await recordar(uid);
   redirect(`${await baseDe(slug)}/editor/listo`);
 }
