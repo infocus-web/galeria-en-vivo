@@ -16,6 +16,7 @@ local LrProgressScope = import 'LrProgressScope'
 
 local cargarPrefs = require 'Config'
 local Comun = require 'Comun'
+local Cuenta = require 'Cuenta'
 
 local TITULO = 'Estilo cine'
 local COLECCION = 'Estilo cine'
@@ -71,6 +72,7 @@ end
 
 local function cine(context)
 	LrDialogs.attachErrorDialogToFunctionContext(context)
+	if not Cuenta.asegurar() then return end
 	local prefs = cargarPrefs()
 	local catalogo = LrApplication.activeCatalog()
 	local fotos = catalogo:getTargetPhotos()

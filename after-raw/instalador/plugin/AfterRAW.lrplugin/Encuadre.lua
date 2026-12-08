@@ -14,6 +14,7 @@ local LrProgressScope = import 'LrProgressScope'
 
 local cargarPrefs = require 'Config'
 local Comun = require 'Comun'
+local Cuenta = require 'Cuenta'
 
 local Encuadre = {}
 local SCRIPT = Comun.script('encuadre.py')
@@ -187,6 +188,7 @@ end
 
 function Encuadre.encuadrar(context)
 	LrDialogs.attachErrorDialogToFunctionContext(context)
+	if not Cuenta.asegurar() then return end
 	local prefs = cargarPrefs()
 	local catalogo = LrApplication.activeCatalog()
 	local rutas, fotosDe, datos, salteadas = juntarFotos(catalogo:getTargetPhotos(), false)
@@ -258,6 +260,7 @@ end
 
 function Encuadre.blancoYNegro(context)
 	LrDialogs.attachErrorDialogToFunctionContext(context)
+	if not Cuenta.asegurar() then return end
 	local prefs = cargarPrefs()
 	local catalogo = LrApplication.activeCatalog()
 	local rutas, fotosDe, datos = juntarFotos(catalogo:getTargetPhotos(), true)

@@ -16,6 +16,7 @@ local LrView = import 'LrView'
 
 local cargarPrefs = require 'Config'
 local Comun = require 'Comun'
+local Cuenta = require 'Cuenta'
 local Encuadre = require 'Encuadre'
 local E = Encuadre.interno
 local Rescate = require 'Rescate'
@@ -37,6 +38,7 @@ end
 
 local function rescatar(context)
 	LrDialogs.attachErrorDialogToFunctionContext(context)
+	if not Cuenta.asegurar() then return end
 	local prefs = cargarPrefs()
 	local catalogo = LrApplication.activeCatalog()
 	local script = Rescate.script()

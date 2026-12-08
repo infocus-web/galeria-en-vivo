@@ -33,6 +33,7 @@ local function leerCuenta(props, salida)
 	if c then
 		props.conSesion = true
 		props.cuentaTexto = 'Sesión iniciada: ' .. (c[1] or '') .. '\nLicencia ' .. (c[2] or '')
+			.. ((c[6] and c[6] ~= '-') and (' (alta: ' .. c[6] .. ')') or '')
 			.. ((c[3] == 'no') and '. Renovala para seguir usando el plugin.' or '')
 		props.hayAnterior = c[4] == 'si'
 	elseif Comun.linea(salida or '', 'SIN_SESION') or not Comun.conSesion() then

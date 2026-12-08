@@ -89,10 +89,29 @@ function Cuenta.pedir(motivo)
 	return listo
 end
 
--- antes de un comando que usa el servidor: si falta la sesion, abre la ventana para entrar
+-- controla la licencia con la fecha del servidor (remoto.py licencia). Sin internet deja seguir 24 horas
+-- desde el ultimo control, si el reloj de la PC no fue para atras. Devuelve true o false + mensaje.
+function Cuenta.licencia()
+	local _, salida = Comun.python(cargarPrefs(), { Comun.script('remoto.py'), 'licencia', Comun.carpetaAprendido() })
+	if Comun.linea(salida, 'LICENCIA') then return true end
+	return false, Comun.problema(salida, 'No se pudo controlar tu licencia')
+end
+
+-- antes de cualquier comando del menu: sesion iniciada y licencia vigente (si no, avisa y no deja seguir)
 function Cuenta.asegurar()
-	if not Comun.remoto() or Comun.conSesion() then return true end
-	return Cuenta.pedir('Para usar After RAW entrá con tu cuenta (o creala, con 7 días gratis).')
+	if not Comun.remoto() then return true end
+	if not Comun.conSesion() then
+		if not Cuenta.pedir('Para usar After RAW entrá con tu cuenta (o creala, con 7 días gratis).') then return false end
+	end
+	local ok, problema = Cuenta.licencia()
+	if ok then return true end
+	if Cuenta.faltaSesion(problema) then
+		if not Cuenta.pedir('Tu sesión venció. Entrá de nuevo con tu cuenta.') then return false end
+		ok, problema = Cuenta.licencia()
+		if ok then return true end
+	end
+	LrDialogs.message('After RAW', problema, nil, 'critical')
+	return false
 end
 
 return Cuenta

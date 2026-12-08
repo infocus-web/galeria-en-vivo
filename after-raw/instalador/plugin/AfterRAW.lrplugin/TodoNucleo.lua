@@ -121,7 +121,7 @@ local function todo(context, modo)
 	TITULO = soloRechazar and 'Rechazar fotos malas' or 'Todo en un clic'
 	local nada = {}
 	LrDialogs.attachErrorDialogToFunctionContext(context)
-	if not soloRechazar and not Cuenta.asegurar() then return end
+	if not Cuenta.asegurar() then return end
 	local prefs = cargarPrefs()
 	local catalogo = LrApplication.activeCatalog()
 	local fotos = catalogo:getTargetPhotos()

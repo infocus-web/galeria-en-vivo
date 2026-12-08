@@ -12,6 +12,7 @@ Uso desde el plugin:
   python remoto.py crear   <carpeta> <archivo>   crea la cuenta (Supabase manda un email para confirmarla)
   python remoto.py cerrar  <carpeta>
   python remoto.py estado  <carpeta>             escribe resumen.txt y eventos.txt; imprime CUENTA ...
+  python remoto.py licencia <carpeta>            controla la licencia con la fecha del servidor; imprime LICENCIA ...
 Para pasar a tu cuenta lo que ya aprendiste en esta PC (sin volver a leer los RAW):
   python remoto.py subir   <carpeta> <carpeta_con_lo_aprendido_local>
 Los errores salen como una linea "ERROR<tab>mensaje" y codigo 3.
@@ -33,6 +34,16 @@ SIN_SESION = ("Falta iniciar sesión: Archivo > Gestor de plugins > After RAW > 
 
 class Problema(Exception):
     pass
+
+
+class SinConexion(Problema):
+    pass
+
+
+# Licencia sin internet: se puede seguir usando hasta 24 horas despues del ultimo control con el servidor.
+# La fecha que vale es la del servidor; si el reloj de la PC va para atras, se bloquea.
+HORAS_SIN_CONEXION = 24
+TOLERANCIA_RELOJ = 10 * 60  # segundos que el reloj puede ir para atras sin que se considere un cambio
 
 
 def config():
@@ -67,7 +78,7 @@ def _http(metodo, url, cuerpo=None, encabezados=None, timeout=60):
         except ValueError:
             return e.code, None
     except (urllib.error.URLError, TimeoutError, OSError) as e:
-        raise Problema(f"No se pudo conectar con el servidor ({e}). Revisá la conexión a internet.") from e
+        raise SinConexion(f"No se pudo conectar con el servidor ({e}). Revisá la conexión a internet.") from e
 
 
 # ---------------------------------------------------------------- sesion (Supabase Auth)
@@ -151,7 +162,7 @@ def cerrar(carpeta):
                   {"apikey": c["supabase_anon"], "Authorization": "Bearer " + cuenta["access_token"]}, timeout=10)
         except Problema:
             pass
-    for nombre in ("cuenta.json", "resumen.txt", "eventos.txt"):
+    for nombre in ("cuenta.json", "resumen.txt", "eventos.txt", "licencia.json"):
         if os.path.exists(os.path.join(carpeta, nombre)):
             os.remove(os.path.join(carpeta, nombre))
 
@@ -234,7 +245,7 @@ def estado(carpeta, resumen=None, imprimir=True):
     if imprimir:
         si = lambda b: "si" if b else "no"  # noqa: E731
         print(f"CUENTA\t{e['email'] or '-'}\t{e['licencia']}\t{si(e['licencia_ok'])}\t{si(e.get('anterior'))}"
-              f"\t{si(e['modelo'])}")
+              f"\t{si(e['modelo'])}\t{_dia(_fecha(e.get('creado')))}")
     return e
 
 
@@ -343,6 +354,70 @@ def quitar(carpeta):
     print("QUITADO\t" + ("si" if j["quitado"] else "no"))
 
 
+def _ruta_control(carpeta):
+    return os.path.join(carpeta, "licencia.json")
+
+
+def _fecha(texto):
+    from datetime import datetime
+    try:
+        return datetime.fromisoformat(texto.replace("Z", "+00:00")).timestamp() if texto else None
+    except ValueError:
+        return None
+
+
+def _dia(ts):
+    return time.strftime("%d/%m/%Y", time.localtime(ts)) if ts else "-"
+
+
+def licencia(carpeta):
+    """Controla la licencia antes de usar el programa. Vale la fecha del servidor, no la de la PC.
+
+    Con internet: pregunta al servidor y guarda el control (hora del servidor y de la PC).
+    Sin internet: deja seguir hasta HORAS_SIN_CONEXION despues del ultimo control, siempre que el reloj
+    de la PC no haya ido para atras y la licencia no venza en ese rato. Imprime
+    LICENCIA<tab>si|no<tab>alta<tab>vence<tab>controlada<tab>mensaje
+    """
+    if not _leer_cuenta(carpeta):
+        raise Problema(SIN_SESION)
+    ahora_pc = time.time()
+    ruta = _ruta_control(carpeta)
+    previo = None
+    if os.path.exists(ruta):
+        try:
+            with open(ruta, encoding="utf-8") as fh:
+                previo = json.load(fh)
+        except (OSError, ValueError):
+            previo = None
+    try:
+        e = pedir(carpeta, "GET", "/v1/estado", timeout=20)
+    except SinConexion:
+        if not previo:
+            raise Problema("Para usar After RAW hace falta internet: no se pudo controlar tu licencia.")
+        if ahora_pc < previo["pc"] - TOLERANCIA_RELOJ:
+            raise Problema("La fecha de tu computadora está atrasada. Corregila (que tome la hora de internet) "
+                           "y volvé a probar con internet.")
+        pasado = ahora_pc - previo["pc"]
+        if pasado > HORAS_SIN_CONEXION * 3600:
+            raise Problema(f"Hace más de {HORAS_SIN_CONEXION} horas que After RAW no puede controlar tu licencia. "
+                           "Conectate a internet (y fijate que ningún firewall o antivirus lo bloquee).")
+        estimado = previo["servidor"] + pasado
+        if not previo.get("ok") or (previo.get("vence") and previo["vence"] <= estimado):
+            raise Problema("Tu licencia venció. Renovala en afterraw.app para seguir usando el programa.")
+        print(f"LICENCIA\tsi\t{_dia(previo.get('alta'))}\t{_dia(previo.get('vence'))}\t{_dia(previo['servidor'])}"
+              f"\tSin conexión: se puede usar hasta {HORAS_SIN_CONEXION} horas sin controlar la licencia.")
+        return
+    servidor = _fecha(e.get("ahora")) or ahora_pc
+    control = {"ok": bool(e.get("licencia_ok")), "servidor": servidor, "pc": ahora_pc,
+               "vence": _fecha(e.get("vence")), "alta": _fecha(e.get("creado"))}
+    os.makedirs(carpeta, exist_ok=True)
+    with open(ruta, "w", encoding="utf-8") as fh:
+        json.dump(control, fh)
+    if not control["ok"]:
+        raise Problema("Tu licencia venció. Renovala en afterraw.app para seguir usando el programa.")
+    print(f"LICENCIA\tsi\t{_dia(control['alta'])}\t{_dia(control['vence'])}\t{_dia(servidor)}\t{e.get('licencia', '')}")
+
+
 # ---------------------------------------------------------------- linea de comandos
 
 def _leer_credenciales(archivo):
@@ -381,6 +456,8 @@ def main():
             print("SIN_SESION")
         elif accion == "estado":
             estado(carpeta)
+        elif accion == "licencia":
+            licencia(carpeta)
         elif accion == "estilos":
             estilos(carpeta)
         elif accion == "publicar":
