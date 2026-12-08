@@ -201,7 +201,7 @@ export default async function EditorPublico({ params }: { params: Promise<{ slug
                 hoy no se cobra.
               </p>
             </div>
-            <FormPrueba accion={empezarPrueba.bind(null, slug)} boton={`Probar ${editor.venta.diasPrueba} días gratis`} />
+            <FormPrueba accion={empezarPrueba.bind(null, slug)} boton={`Probar ${editor.venta.diasPrueba} días gratis`} olvide={`${base}/editor/clave`} />
             <p className="pf-bajada pf-centro">
               ¿Ya tenés cuenta? <a href={`${base}/editor/listo`}>Descargá el instalador</a>.
             </p>
