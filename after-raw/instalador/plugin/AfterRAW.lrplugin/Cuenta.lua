@@ -4,6 +4,7 @@ sesion, en lugar de mandar a buscar el panel, se abre esta ventana ahi mismo.
 El email y la contraseña viajan a Python (remoto.py) en un archivo temporal que se borra enseguida.
 ]]
 local LrBinding = import 'LrBinding'
+local LrColor = import 'LrColor'
 local LrDialogs = import 'LrDialogs'
 local LrFileUtils = import 'LrFileUtils'
 local LrFunctionContext = import 'LrFunctionContext'
@@ -40,49 +41,113 @@ function Cuenta.faltaSesion(texto)
 	return texto:find('iniciar sesi', 1, true) ~= nil or texto:find('SIN_SESION', 1, true) ~= nil
 end
 
--- ventana para entrar; hay que llamarla desde una tarea (postAsyncTask). Devuelve true si quedo la sesion.
-function Cuenta.pedir(motivo)
+local function limpio(t) return ((t or ''):gsub('^%s+', ''):gsub('%s+$', '')) end
+
+-- aviso grande despues de crear la cuenta: hay que confirmar el email antes de entrar
+local function avisoCorreo(email)
+	LrDialogs.message('Revisá tu correo para activar la cuenta',
+		'Te mandamos un email a:\n\n      ' .. email .. '\n\n'
+		.. '1. Abrí ese email (si no aparece, buscalo en Spam o Promociones).\n'
+		.. '2. Tocá el enlace para confirmar la cuenta.\n'
+		.. '3. Volvé acá e iniciá sesión con tu email y tu contraseña.\n\n'
+		.. 'Hasta que no confirmes el email, la cuenta no se puede usar.', 'info')
+end
+
+-- una ventana para entrar ('entrar') o para crear la cuenta ('crear'). Devuelve 'listo', 'cambiar' o nil (cancelo)
+local function ventana(context, modo, p)
+	local f = LrView.osFactory()
+	local share = LrView.share
+	local crear = modo == 'crear'
+	local filas = {
+		bind_to_object = p, spacing = f:control_spacing(),
+		f:static_text {
+			title = crear and 'Crear una cuenta nueva' or 'Iniciar sesión',
+			font = '<system/bold>',
+		},
+		f:static_text {
+			title = crear and 'Elegí tu email y una contraseña nueva. Los primeros 7 días son gratis.'
+				or 'Entrá con el email y la contraseña de tu cuenta de After RAW.',
+			width_in_chars = 50, height_in_lines = 2,
+		},
+		f:row {
+			f:static_text { title = 'Email:', width = share 'etiqueta', alignment = 'right' },
+			f:edit_field { value = LrView.bind 'email', width_in_chars = 30, immediate = true },
+		},
+		f:row {
+			f:static_text { title = crear and 'Contraseña nueva:' or 'Contraseña:', width = share 'etiqueta', alignment = 'right' },
+			f:password_field { value = LrView.bind 'clave', width_in_chars = 30, immediate = true },
+		},
+	}
+	if crear then
+		filas[#filas + 1] = f:row {
+			f:static_text { title = 'Repetí la contraseña:', width = share 'etiqueta', alignment = 'right' },
+			f:password_field { value = LrView.bind 'clave2', width_in_chars = 30, immediate = true },
+		}
+	end
+	filas[#filas + 1] = f:static_text {
+		title = LrView.bind 'mensaje', width_in_chars = 50, height_in_lines = 3, font = '<system/bold>',
+		text_color = LrColor(0.75, 0.1, 0.1),
+	}
+	local contenido = f:column(filas)
+	while true do
+		p.mensaje = p.mensaje or ''
+		local r = LrDialogs.presentModalDialog {
+			title = TITULO, contents = contenido,
+			actionVerb = crear and 'Crear cuenta' or 'Iniciar sesión',
+			otherVerb = crear and 'Ya tengo cuenta' or 'No tengo cuenta',
+			cancelVerb = 'Cancelar',
+		}
+		if r == 'cancel' then return nil end
+		if r == 'other' then p.mensaje = ''; p.clave, p.clave2 = '', ''; return 'cambiar' end
+		local email, clave = limpio(p.email), p.clave or ''
+		if email == '' or clave == '' then
+			p.mensaje = 'Completá el email y la contraseña.'
+		elseif crear and #clave < 8 then
+			p.mensaje = 'La contraseña tiene que tener al menos 8 caracteres.'
+		elseif crear and clave ~= (p.clave2 or '') then
+			p.mensaje = 'Las dos contraseñas no coinciden. Escribilas de nuevo.'
+			p.clave, p.clave2 = '', ''
+		else
+			local _, problema, aviso = Cuenta.entrar(email, clave, crear and 'crear' or 'iniciar')
+			p.clave, p.clave2 = '', ''
+			if aviso then
+				avisoCorreo(email)
+				p.mensaje = ''
+				return 'confirmar'
+			elseif problema then
+				p.mensaje = string.sub(problema, 1, 300)
+			else
+				LrDialogs.showBezel(crear and 'Cuenta creada. ¡Bienvenido a After RAW!' or 'Sesión iniciada')
+				return 'listo'
+			end
+		end
+	end
+end
+
+-- entrar o crear la cuenta, en pantallas separadas; hay que llamarla desde una tarea (postAsyncTask).
+-- motivo: texto del primer paso. modo: 'entrar' para ir directo a iniciar sesion. Devuelve true si quedo la sesion.
+function Cuenta.pedir(motivo, modo)
+	if not modo then
+		local r = LrDialogs.confirm(motivo or 'Para usar After RAW entrá con tu cuenta.',
+			'¿Ya tenés una cuenta de After RAW?\n\nSi es la primera vez, creá una: los primeros 7 días son gratis.',
+			'Ya tengo cuenta', 'Cancelar', 'Soy nuevo: crear cuenta')
+		if r == 'cancel' then return false end
+		modo = r == 'ok' and 'entrar' or 'crear'
+	end
 	local listo = false
 	LrFunctionContext.callWithContext('cuenta', function(context)
-		local f = LrView.osFactory()
 		local p = LrBinding.makePropertyTable(context)
-		p.email, p.clave = '', ''
-		p.mensaje = motivo or 'Para usar After RAW entrá con tu cuenta.'
-		local share = LrView.share
-		local contenido = f:column {
-			bind_to_object = p, spacing = f:control_spacing(),
-			f:static_text { title = LrView.bind 'mensaje', width_in_chars = 50, height_in_lines = 3 },
-			f:row {
-				f:static_text { title = 'Email:', width = share 'etiqueta', alignment = 'right' },
-				f:edit_field { value = LrView.bind 'email', width_in_chars = 30, immediate = true },
-			},
-			f:row {
-				f:static_text { title = 'Contraseña:', width = share 'etiqueta', alignment = 'right' },
-				f:password_field { value = LrView.bind 'clave', width_in_chars = 30, immediate = true },
-			},
-			f:static_text { title = '¿Primera vez? Escribí tu email y una contraseña nueva y tocá «Crear cuenta». '
-				.. 'Tenés 7 días gratis.', width_in_chars = 50, height_in_lines = 2 },
-		}
+		p.email, p.clave, p.clave2, p.mensaje = '', '', '', ''
+		if modo == 'entrar' and motivo then p.mensaje = motivo end
 		while true do
-			local r = LrDialogs.presentModalDialog { title = TITULO, contents = contenido,
-				actionVerb = 'Iniciar sesión', otherVerb = 'Crear cuenta', cancelVerb = 'Cancelar' }
-			if r == 'cancel' then return end
-			local email = (p.email or ''):gsub('^%s+', ''):gsub('%s+$', '')
-			local clave = p.clave or ''
-			if email == '' or clave == '' then
-				p.mensaje = 'Completá el email y la contraseña.'
+			local r = ventana(context, modo, p)
+			if r == 'listo' then listo = true return end
+			if r == nil then return end
+			if r == 'confirmar' then
+				modo = 'entrar'
+				p.mensaje = 'Cuando hayas confirmado el email, iniciá sesión acá.'
 			else
-				local _, problema, aviso = Cuenta.entrar(email, clave, r == 'ok' and 'iniciar' or 'crear')
-				p.clave = ''
-				if aviso then
-					p.mensaje = aviso
-				elseif problema then
-					p.mensaje = string.sub(problema, 1, 300)
-				else
-					listo = true
-					LrDialogs.showBezel('Sesión iniciada')
-					return
-				end
+				modo = modo == 'crear' and 'entrar' or 'crear'
 			end
 		end
 	end)
@@ -106,7 +171,7 @@ function Cuenta.asegurar()
 	local ok, problema = Cuenta.licencia()
 	if ok then return true end
 	if Cuenta.faltaSesion(problema) then
-		if not Cuenta.pedir('Tu sesión venció. Entrá de nuevo con tu cuenta.') then return false end
+		if not Cuenta.pedir('Tu sesión venció. Entrá de nuevo con tu cuenta.', 'entrar') then return false end
 		ok, problema = Cuenta.licencia()
 		if ok then return true end
 	end

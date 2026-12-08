@@ -61,27 +61,14 @@ local function actualizarCuenta(props)
 	end)
 end
 
--- iniciar sesion o crear la cuenta; email y contraseña viajan a Python en un archivo temporal que se borra enseguida
-local function entrar(props, accionPython)
+-- abre la ventana de cuenta (Cuenta.pedir): primero pregunta si ya tiene cuenta o es nuevo
+local function entrar(props)
 	LrFunctionContext.postAsyncTaskWithContext(CUENTA, function(context)
 		LrDialogs.attachErrorDialogToFunctionContext(context)
-		local email = (props.email or ''):gsub('^%s+', ''):gsub('%s+$', '')
-		local clave = props.clave or ''
-		if email == '' or clave == '' then
-			LrDialogs.message(CUENTA, 'Completá el email y la contraseña.', nil, 'info')
-			return
-		end
-		props.clave = ''
 		props.ocupado = true
-		local salida, problema, aviso = Cuenta.entrar(email, clave, accionPython)
+		Cuenta.pedir('Tu cuenta de After RAW')
 		props.ocupado = false
-		if aviso then
-			LrDialogs.message(CUENTA, aviso, nil, 'info')
-		elseif problema then
-			LrDialogs.message(CUENTA, problema, nil, 'critical')
-		end
-		leerCuenta(props, salida)
-		refrescar(props)
+		actualizarCuenta(props)
 	end)
 end
 
@@ -264,24 +251,11 @@ local function seccionCuenta(f, props)
 				.. 'unos números (brillo, color...), nunca las imágenes.',
 			width_in_chars = 80, height_in_lines = 2,
 		},
-		f:column {
+		f:row {
 			visible = bind 'sinSesion',
-			spacing = f:control_spacing(),
-			f:row {
-				f:static_text { title = 'Email:', width = share 'etiquetaCuenta' },
-				f:edit_field { value = bind 'email', width_in_chars = 30, immediate = true },
-			},
-			f:row {
-				f:static_text { title = 'Contraseña:', width = share 'etiquetaCuenta' },
-				f:password_field { value = bind 'clave', width_in_chars = 30, immediate = true },
-			},
-			f:row {
-				f:static_text { title = '', width = share 'etiquetaCuenta' },
-				f:push_button { title = 'Iniciar sesión', enabled = LrBinding.negativeOfKey 'ocupado',
-					action = function() entrar(props, 'iniciar') end },
-				f:push_button { title = 'Crear cuenta', enabled = LrBinding.negativeOfKey 'ocupado',
-					action = function() entrar(props, 'crear') end },
-			},
+			f:static_text { title = 'Todavía no entraste con tu cuenta.', width_in_chars = 40 },
+			f:push_button { title = 'Entrar o crear cuenta...', enabled = LrBinding.negativeOfKey 'ocupado',
+				action = function() entrar(props) end },
 		},
 		f:row {
 			visible = bind 'conSesion',

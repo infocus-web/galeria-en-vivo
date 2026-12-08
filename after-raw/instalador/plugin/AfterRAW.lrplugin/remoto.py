@@ -115,7 +115,7 @@ def _auth(ruta, cuerpo):
 MENSAJES_AUTH = {
     "invalid_credentials": "Email o contraseña incorrectos.",
     "invalid_grant": "Email o contraseña incorrectos.",
-    "email_not_confirmed": "Falta confirmar el email: abrí el mail que te mandamos (fijate en spam).",
+    "email_not_confirmed": "Todavía no confirmaste tu email. Abrí el email de After RAW que te mandamos (fijate en Spam o Promociones) y tocá «Confirmar mi cuenta».",
     "weak_password": "La contraseña es muy corta: tiene que tener al menos 6 caracteres.",
     "user_already_exists": "Ya hay una cuenta con ese email. Iniciá sesión.",
     "email_exists": "Ya hay una cuenta con ese email. Iniciá sesión.",
@@ -143,13 +143,15 @@ def iniciar(carpeta, email, clave):
     return _guardar_cuenta(carpeta, j, email)
 
 
+WEB = "https://afterraw.app"
+
+
 def crear(carpeta, email, clave):
-    s, j = _auth("signup", {"email": email, "password": clave})
-    if s not in (200, 201):
-        raise Problema(_mensaje_auth(j))
-    if j and j.get("access_token"):
-        _guardar_cuenta(carpeta, j, email)
-        return "lista"
+    """Alta en la web: crea la cuenta y manda el email de confirmación (desde afterraw.app)."""
+    s, j = _http("POST", WEB + "/api/editor/cuenta", {"email": email, "clave": clave}, timeout=40)
+    if s != 200:
+        error = j.get("error") if isinstance(j, dict) else None
+        raise Problema(error or "No se pudo crear la cuenta. Probá de nuevo.")
     return "confirmar"
 
 

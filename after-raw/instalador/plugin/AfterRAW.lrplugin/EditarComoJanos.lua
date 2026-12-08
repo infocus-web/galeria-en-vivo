@@ -127,7 +127,7 @@ local function editar(context)
 		local ajustes, problema = predecirTanda(prefs, tanda, base)
 		if not ajustes then
 			if Cuenta.faltaSesion(problema) then
-				Cuenta.pedir('Tu sesión venció. Entrá de nuevo y volvé a tocar «Editar con After RAW».')
+				Cuenta.pedir('Tu sesión venció. Entrá de nuevo y volvé a tocar «Editar con After RAW».', 'entrar')
 			else
 				LrDialogs.message(NOMBRE, problema, nil, 'critical')
 			end
