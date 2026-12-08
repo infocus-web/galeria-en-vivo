@@ -1,0 +1,28 @@
+return {
+	LrSdkVersion = 10.0,
+	LrSdkMinimumVersion = 6.0,
+	LrToolkitIdentifier = 'ar.lightroom-sin-aftershoot.editar-como-janos',
+	LrPluginName = 'After RAW',
+
+	-- Biblioteca > Extras de plugin
+	LrLibraryMenuItems = {
+		{ title = 'Todo en un clic', file = 'TodoEnUnClic.lua', enabledWhen = 'photosAvailable' },
+		{ title = 'Editar con After RAW', file = 'EditarComoJanos.lua', enabledWhen = 'photosSelected' },
+		{ title = 'Aprender de este evento', file = 'Aprender.lua', enabledWhen = 'photosSelected' },
+		{ title = 'Encuadrar automáticamente', file = 'Encuadrar.lua', enabledWhen = 'photosSelected' },
+		{ title = 'Blanco y negro para repetidas', file = 'BlancoYNegro.lua', enabledWhen = 'photosSelected' },
+		{ title = 'Estilo cine', file = 'EstiloCine.lua', enabledWhen = 'photosSelected' },
+	},
+	-- Archivo > Extras de plugin (sirve tambien desde Revelar)
+	LrExportMenuItems = {
+		{ title = 'Todo en un clic', file = 'TodoEnUnClic.lua', enabledWhen = 'photosAvailable' },
+		{ title = 'Editar con After RAW', file = 'EditarComoJanos.lua', enabledWhen = 'photosSelected' },
+		{ title = 'Aprender de este evento', file = 'Aprender.lua', enabledWhen = 'photosSelected' },
+		{ title = 'Encuadrar automáticamente', file = 'Encuadrar.lua', enabledWhen = 'photosSelected' },
+		{ title = 'Blanco y negro para repetidas', file = 'BlancoYNegro.lua', enabledWhen = 'photosSelected' },
+		{ title = 'Estilo cine', file = 'EstiloCine.lua', enabledWhen = 'photosSelected' },
+	},
+
+	LrPluginInfoProvider = 'Ajustes.lua',
+	VERSION = { major = 1, minor = 10, revision = 0, build = 0 },
+}

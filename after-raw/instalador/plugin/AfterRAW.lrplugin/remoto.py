@@ -1,0 +1,401 @@
+"""Modo servidor del plugin: lo aprendido y los modelos viven en el servidor, no en la PC.
+
+En la PC solo se leen los RAW (caracteristicas.py) y se mandan esos numeros; el servidor devuelve
+los ajustes. Se activa si junto a este archivo hay un servidor.json:
+  {"api": "https://...", "supabase_url": "https://<proyecto>.supabase.co", "supabase_anon": "<clave publica>"}
+(o si la variable EDITAR_COMO_JANOS_SERVIDOR apunta a un archivo asi, para probar).
+
+La sesion del usuario queda en <carpeta>/cuenta.json (la carpeta de lo aprendido del plugin).
+
+Uso desde el plugin:
+  python remoto.py iniciar <carpeta> <archivo>   archivo: email en la 1a linea, contraseña en la 2a (se borra)
+  python remoto.py crear   <carpeta> <archivo>   crea la cuenta (Supabase manda un email para confirmarla)
+  python remoto.py cerrar  <carpeta>
+  python remoto.py estado  <carpeta>             escribe resumen.txt y eventos.txt; imprime CUENTA ...
+Para pasar a tu cuenta lo que ya aprendiste en esta PC (sin volver a leer los RAW):
+  python remoto.py subir   <carpeta> <carpeta_con_lo_aprendido_local>
+Los errores salen como una linea "ERROR<tab>mensaje" y codigo 3.
+"""
+import json
+import math
+import os
+import ssl
+import sys
+import time
+import urllib.error
+import urllib.request
+
+AQUI = os.path.dirname(os.path.abspath(__file__))
+TANDA = 500
+VERSION = "1.3.0"
+SIN_SESION = ("Falta iniciar sesión: Archivo > Gestor de plugins > After RAW > Tu cuenta.")
+
+
+class Problema(Exception):
+    pass
+
+
+def config():
+    ruta = os.environ.get("EDITAR_COMO_JANOS_SERVIDOR") or os.path.join(AQUI, "servidor.json")
+    if not os.path.exists(ruta):
+        return None
+    with open(ruta, encoding="utf-8-sig") as fh:
+        c = json.load(fh)
+    return c if c.get("api") else None
+
+
+def _contexto_ssl():
+    try:  # el Python de python.org en Mac no trae certificados: se usan los de certifi
+        import certifi
+        return ssl.create_default_context(cafile=certifi.where())
+    except ImportError:
+        return ssl.create_default_context()
+
+
+def _http(metodo, url, cuerpo=None, encabezados=None, timeout=60):
+    datos = json.dumps(cuerpo).encode("utf-8") if cuerpo is not None else None
+    h = {"Content-Type": "application/json", "Accept": "application/json",
+         "User-Agent": f"AfterRAW/{VERSION}"}
+    h.update(encabezados or {})
+    pedido = urllib.request.Request(url, data=datos, method=metodo, headers=h)
+    try:
+        with urllib.request.urlopen(pedido, timeout=timeout, context=_contexto_ssl()) as r:
+            return r.status, json.loads(r.read() or b"null")
+    except urllib.error.HTTPError as e:
+        try:
+            return e.code, json.loads(e.read() or b"null")
+        except ValueError:
+            return e.code, None
+    except (urllib.error.URLError, TimeoutError, OSError) as e:
+        raise Problema(f"No se pudo conectar con el servidor ({e}). Revisá la conexión a internet.") from e
+
+
+# ---------------------------------------------------------------- sesion (Supabase Auth)
+
+def _ruta_cuenta(carpeta):
+    return os.path.join(carpeta, "cuenta.json")
+
+
+def _leer_cuenta(carpeta):
+    try:
+        with open(_ruta_cuenta(carpeta), encoding="utf-8") as fh:
+            return json.load(fh)
+    except (OSError, ValueError):
+        return None
+
+
+def _guardar_cuenta(carpeta, j, email=None):
+    cuenta = {"email": email or (j.get("user") or {}).get("email"), "access_token": j["access_token"],
+              "refresh_token": j["refresh_token"], "vence": time.time() + float(j.get("expires_in", 3600))}
+    os.makedirs(carpeta, exist_ok=True)
+    tmp = _ruta_cuenta(carpeta) + ".tmp"
+    with open(tmp, "w", encoding="utf-8") as fh:
+        json.dump(cuenta, fh)
+    os.replace(tmp, _ruta_cuenta(carpeta))
+    return cuenta
+
+
+def _auth(ruta, cuerpo):
+    c = config()
+    return _http("POST", c["supabase_url"].rstrip("/") + "/auth/v1/" + ruta, cuerpo,
+                 {"apikey": c["supabase_anon"]}, timeout=30)
+
+
+MENSAJES_AUTH = {
+    "invalid_credentials": "Email o contraseña incorrectos.",
+    "invalid_grant": "Email o contraseña incorrectos.",
+    "email_not_confirmed": "Falta confirmar el email: abrí el mail que te mandamos (fijate en spam).",
+    "weak_password": "La contraseña es muy corta: tiene que tener al menos 6 caracteres.",
+    "user_already_exists": "Ya hay una cuenta con ese email. Iniciá sesión.",
+    "email_exists": "Ya hay una cuenta con ese email. Iniciá sesión.",
+    "over_email_send_rate_limit": "Demasiados intentos seguidos. Esperá unos minutos.",
+    "over_request_rate_limit": "Demasiados intentos seguidos. Esperá unos minutos.",
+    "validation_failed": "Revisá el email: no parece válido.",
+    "email_address_invalid": "Revisá el email: no parece válido.",
+    "signup_disabled": "Por ahora no se pueden crear cuentas nuevas.",
+}
+
+
+def _mensaje_auth(j):
+    j = j or {}
+    codigo = j.get("error_code") or j.get("error") or ""
+    if codigo in MENSAJES_AUTH:
+        return MENSAJES_AUTH[codigo]
+    texto = j.get("msg") or j.get("error_description") or j.get("message") or "no se pudo"
+    return f"No se pudo iniciar sesión: {texto}."
+
+
+def iniciar(carpeta, email, clave):
+    s, j = _auth("token?grant_type=password", {"email": email, "password": clave})
+    if s != 200:
+        raise Problema(_mensaje_auth(j))
+    return _guardar_cuenta(carpeta, j, email)
+
+
+def crear(carpeta, email, clave):
+    s, j = _auth("signup", {"email": email, "password": clave})
+    if s not in (200, 201):
+        raise Problema(_mensaje_auth(j))
+    if j and j.get("access_token"):
+        _guardar_cuenta(carpeta, j, email)
+        return "lista"
+    return "confirmar"
+
+
+def cerrar(carpeta):
+    cuenta = _leer_cuenta(carpeta)
+    if cuenta:
+        try:  # avisa a Supabase (si no hay internet, igual se cierra aca)
+            c = config()
+            _http("POST", c["supabase_url"].rstrip("/") + "/auth/v1/logout", {},
+                  {"apikey": c["supabase_anon"], "Authorization": "Bearer " + cuenta["access_token"]}, timeout=10)
+        except Problema:
+            pass
+    for nombre in ("cuenta.json", "resumen.txt", "eventos.txt"):
+        if os.path.exists(os.path.join(carpeta, nombre)):
+            os.remove(os.path.join(carpeta, nombre))
+
+
+def _token(carpeta, renovar=False):
+    cuenta = _leer_cuenta(carpeta)
+    if not cuenta:
+        raise Problema(SIN_SESION)
+    if renovar or cuenta["vence"] - time.time() < 120:
+        s, j = _auth("token?grant_type=refresh_token", {"refresh_token": cuenta["refresh_token"]})
+        if s != 200:
+            if s in (400, 401, 403):
+                os.remove(_ruta_cuenta(carpeta))
+                raise Problema("La sesión venció. " + SIN_SESION)
+            raise Problema(f"No se pudo renovar la sesión (respuesta {s}). Probá de nuevo.")
+        cuenta = _guardar_cuenta(carpeta, j, cuenta.get("email"))
+    return cuenta["access_token"]
+
+
+def pedir(carpeta, metodo, ruta, cuerpo=None, timeout=120):
+    c = config()
+    for renovar in (False, True):
+        s, j = _http(metodo, c["api"].rstrip("/") + ruta, cuerpo,
+                     {"Authorization": "Bearer " + _token(carpeta, renovar)}, timeout)
+        if s != 401:
+            break
+    if s == 200:
+        return j
+    detalle = j.get("detail") if isinstance(j, dict) else None
+    if s == 401:
+        if os.path.exists(_ruta_cuenta(carpeta)):
+            os.remove(_ruta_cuenta(carpeta))
+        raise Problema(detalle if isinstance(detalle, str) else SIN_SESION)
+    raise Problema(detalle if isinstance(detalle, str) else f"El servidor respondió con un error ({s}).")
+
+
+# ---------------------------------------------------------------- lo que usa el plugin
+
+def _numeros(d, sacar=("archivo",)):
+    limpio = {}
+    for k, v in d.items():
+        if k in sacar or v is None:
+            continue
+        try:
+            v = float(v)
+        except (TypeError, ValueError):
+            continue
+        limpio[k] = None if math.isnan(v) or math.isinf(v) else v
+    return limpio
+
+
+def predecir(rutas, perfil, carpeta, procesos=None):
+    """Como aplicar.predecir, pero los ajustes los calcula el servidor."""
+    from aplicar import extraer
+    _token(carpeta)  # sin sesion avisa antes de leer los RAW
+    pares = extraer(rutas, procesos) if rutas else []
+    resultado = []
+    for i in range(0, len(pares), TANDA):
+        parte = pares[i:i + TANDA]
+        j = pedir(carpeta, "POST", "/v1/predecir", {
+            "perfil": perfil, "fotos": [{"id": str(k), "datos": _numeros(f)} for k, (_, f) in enumerate(parte)]})
+        por_id = {f["id"]: f["ajustes"] for f in j["fotos"]}
+        resultado += [(r, por_id[str(k)]) for k, (r, _) in enumerate(parte) if str(k) in por_id]
+    return resultado
+
+
+def estado(carpeta, resumen=None, imprimir=True):
+    """Pregunta al servidor como esta la cuenta y deja resumen.txt y eventos.txt para el plugin."""
+    if not _leer_cuenta(carpeta):
+        if imprimir:
+            print("SIN_SESION")
+        return None
+    e = pedir(carpeta, "GET", "/v1/estado")
+    os.makedirs(carpeta, exist_ok=True)
+    with open(os.path.join(carpeta, "resumen.txt"), "w", encoding="utf-8", newline="\n") as fh:
+        fh.write((resumen or e["resumen"]) + "\n")
+    with open(os.path.join(carpeta, "eventos.txt"), "w", encoding="utf-8", newline="\n") as fh:
+        for ev in e["eventos"]:
+            fh.write(f"{ev['evento']}\t{ev['fotos']}\n")
+    if imprimir:
+        si = lambda b: "si" if b else "no"  # noqa: E731
+        print(f"CUENTA\t{e['email'] or '-'}\t{e['licencia']}\t{si(e['licencia_ok'])}\t{si(e.get('anterior'))}"
+              f"\t{si(e['modelo'])}")
+    return e
+
+
+def _ejemplo(fila, datos):
+    import pandas as pd
+    import aprender
+    vacio = lambda v: v is None or (isinstance(v, float) and math.isnan(v)) or pd.isna(v)  # noqa: E731
+    return {"clave": fila["clave"], "evento": fila["evento"],
+            "archivo": datos.get("archivo") if datos else None,
+            "captura": None if vacio(fila["captura"]) else float(fila["captura"]),
+            "WhiteBalance": (str(fila["WhiteBalance"]) or None) if not vacio(fila["WhiteBalance"]) else None,
+            "ajustes": {a: None if vacio(fila[a]) else float(fila[a]) for a in aprender.AJUSTES},
+            "datos": _numeros(datos) if datos else None}
+
+
+def agregar(carpeta, lista):
+    """aprender.py agregar, guardando en el servidor. Imprime la misma linea RESULTADO."""
+    import aprender
+    from aplicar import extraer
+    _token(carpeta)
+    L = aprender.leer_lista(lista)
+    if L.empty:
+        print("RESULTADO\t0\t0\t0\t0")
+        return
+    L, sin_editar = aprender.filtrar_lista(L)
+    claves = list(L["clave"])
+    conocidas = set()
+    for i in range(0, len(claves), 1000):
+        conocidas |= set(pedir(carpeta, "POST", "/v1/ejemplos/conocidas", {"claves": claves[i:i + 1000]})["conocidas"])
+    nuevas = L[~L["clave"].isin(conocidas)]
+    datos = dict(extraer(list(nuevas["ruta"]))) if len(nuevas) else {}
+    fotos, sin_leer = [], 0
+    for _, fila in L.iterrows():
+        if fila["clave"] in conocidas:
+            fotos.append(_ejemplo(fila, None))
+        elif fila["ruta"] in datos:
+            fotos.append(_ejemplo(fila, datos[fila["ruta"]]))
+        else:
+            sin_leer += 1
+    r = {"nuevas": 0, "actualizadas": 0, "sin_datos": 0, "sin_editar": 0}
+    for i in range(0, len(fotos), 500):
+        j = pedir(carpeta, "POST", "/v1/ejemplos", {"fotos": fotos[i:i + 500]})
+        for k in r:
+            r[k] += j[k]
+    print(f"RESULTADO\t{r['nuevas']}\t{r['actualizadas']}\t{sin_leer + r['sin_datos']}\t{sin_editar + r['sin_editar']}")
+
+
+def _modelo(carpeta, j):
+    estado(carpeta, j["resumen"], imprimir=False)
+    print("MODELO\t" + ("si" if j["modelo"] else "no"))
+
+
+def entrenar(carpeta, evento, base):
+    _modelo(carpeta, pedir(carpeta, "POST", "/v1/entrenar", {"evento": evento, "base": base}, timeout=900))
+
+
+def volver(carpeta):
+    _modelo(carpeta, pedir(carpeta, "POST", "/v1/volver", {}))
+
+
+def olvidar(carpeta, evento):
+    _modelo(carpeta, pedir(carpeta, "POST", "/v1/olvidar", {"evento": evento}, timeout=900))
+
+
+def subir(carpeta, local):
+    """Sube a la cuenta lo aprendido en modo local (eventos/*.csv) y entrena."""
+    import aprender
+    df = aprender.leer_eventos(local)
+    if not len(df):
+        raise Problema(f"No hay nada aprendido en {local}.")
+    rasgos = [c for c in df.columns if c not in aprender.META + aprender.AJUSTES]
+    fotos = [_ejemplo(fila, {"archivo": fila["archivo"], **{c: fila[c] for c in rasgos}}) for _, fila in df.iterrows()]
+    for i in range(0, len(fotos), 500):
+        pedir(carpeta, "POST", "/v1/ejemplos", {"fotos": fotos[i:i + 500]})
+    print(f"subidas {len(fotos)} fotos de {df['evento'].nunique()} eventos")
+    anterior = aprender.cargar_modelo(local)
+    entrenar(carpeta, None, anterior["base"] if anterior else "janos4")
+
+
+def _una_linea(t):
+    return " ".join(str(t or "").split())
+
+
+def estilos(carpeta):
+    """Estilos que comparten otros usuarios: una linea ESTILO por cada uno."""
+    for e in pedir(carpeta, "GET", "/v1/estilos")["estilos"]:
+        print("ESTILO\t" + "\t".join(_una_linea(e.get(k)) for k in ("id", "nombre", "autor", "fotos", "descripcion"))
+              + ("\tmio" if e.get("mio") else "\t"))
+
+
+def publicar(carpeta, archivo):
+    """Comparte el estilo aprendido. archivo: nombre, autor y descripcion, una por linea (se borra)."""
+    try:
+        with open(archivo, encoding="utf-8-sig") as fh:
+            lineas = fh.read().split("\n") + ["", "", ""]
+    finally:
+        if os.path.exists(archivo):
+            os.remove(archivo)
+    nombre, autor, descripcion = (_una_linea(x) for x in lineas[:3])
+    j = pedir(carpeta, "POST", "/v1/estilos/publicar", {"nombre": nombre, "autor": autor, "descripcion": descripcion or None})
+    print(f"PUBLICADO\t{j['id']}\t{j['fotos']}")
+
+
+def quitar(carpeta):
+    j = pedir(carpeta, "POST", "/v1/estilos/quitar", {})
+    print("QUITADO\t" + ("si" if j["quitado"] else "no"))
+
+
+# ---------------------------------------------------------------- linea de comandos
+
+def _leer_credenciales(archivo):
+    try:
+        with open(archivo, encoding="utf-8-sig") as fh:
+            lineas = fh.read().split("\n")
+    finally:
+        if os.path.exists(archivo):
+            os.remove(archivo)
+    email = lineas[0].strip()
+    clave = lineas[1].rstrip("\r") if len(lineas) > 1 else ""
+    if not email or not clave:
+        raise Problema("Completá el email y la contraseña.")
+    return email, clave
+
+
+def main():
+    if len(sys.argv) < 3:
+        print(__doc__)
+        sys.exit(2)
+    accion, carpeta = sys.argv[1], sys.argv[2]
+    try:
+        if not config():
+            raise Problema("Falta servidor.json junto al plugin.")
+        if accion == "iniciar":
+            iniciar(carpeta, *_leer_credenciales(sys.argv[3]))
+            estado(carpeta)
+        elif accion == "crear":
+            email, clave = _leer_credenciales(sys.argv[3])
+            r = crear(carpeta, email, clave)
+            print(f"CREADA\t{r}\t{email}")
+            if r == "lista":
+                estado(carpeta)
+        elif accion == "cerrar":
+            cerrar(carpeta)
+            print("SIN_SESION")
+        elif accion == "estado":
+            estado(carpeta)
+        elif accion == "estilos":
+            estilos(carpeta)
+        elif accion == "publicar":
+            publicar(carpeta, sys.argv[3])
+        elif accion == "quitar":
+            quitar(carpeta)
+        elif accion == "subir":
+            subir(carpeta, sys.argv[3])
+        else:
+            raise Problema(f"Acción desconocida: {accion}")
+    except Problema as e:
+        print(f"ERROR\t{e}")
+        sys.exit(3)
+
+
+if __name__ == "__main__":
+    sys.path.insert(0, AQUI)
+    main()

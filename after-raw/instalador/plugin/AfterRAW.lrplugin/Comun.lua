@@ -1,0 +1,157 @@
+-- Lo que comparten editar, aprender y el Gestor de plugins: donde estan los .py, donde se guarda
+-- lo aprendido y como se llama a Python.
+local LrFileUtils = import 'LrFileUtils'
+local LrPathUtils = import 'LrPathUtils'
+local LrTasks = import 'LrTasks'
+
+local Comun = {}
+
+Comun.NOMBRE = 'After RAW'
+Comun.FORMATOS = { RAW = true, DNG = true }
+-- Editar tambien acepta JPG (exposicion y tono; el WB de un JPG ya viene aplicado y se deja como esta).
+-- Aprender sigue solo con RAW: en un JPG la Temperatura no esta en Kelvin.
+Comun.FORMATOS_EDITAR = { RAW = true, DNG = true, JPG = true }
+
+-- instalado con el instalador: los .py y el modelo viajan dentro del plugin; en el proyecto: al lado
+function Comun.script(nombre)
+	local ruta = LrPathUtils.child(_PLUGIN.path, nombre)
+	if not LrFileUtils.exists(ruta) then
+		ruta = LrPathUtils.child(LrPathUtils.parent(_PLUGIN.path), nombre)
+	end
+	return ruta
+end
+
+-- Lo aprendido queda fuera del plugin, para que reinstalar o actualizar no lo borre:
+-- Windows %APPDATA%\AfterRAW\aprendido, Mac ~/Library/Application Support/AfterRAW/aprendido
+-- (si solo existe la carpeta vieja EditarComoJanos, se sigue usando esa para no perder lo aprendido)
+function Comun.carpetaAprendido()
+	local ok, base = pcall(LrPathUtils.getStandardFilePath, 'appData')
+	if not ok or not base or base == '' then base = LrPathUtils.getStandardFilePath('home') end
+	local nueva = LrPathUtils.child(LrPathUtils.child(base, 'AfterRAW'), 'aprendido')
+	local vieja = LrPathUtils.child(LrPathUtils.child(base, 'EditarComoJanos'), 'aprendido')
+	if not LrFileUtils.exists(nueva) and LrFileUtils.exists(vieja) then return vieja end
+	return nueva
+end
+
+function Comun.leerArchivo(ruta, maximo)
+	local fh = io.open(ruta, 'r')
+	if not fh then return '' end
+	local texto = fh:read('*a') or ''
+	fh:close()
+	if maximo and #texto > maximo then texto = '...' .. string.sub(texto, -maximo) end
+	return texto
+end
+
+-- archivo temporal unico (sin extension) para listas y salidas de Python
+function Comun.temporal(prefijo)
+	return LrPathUtils.child(LrPathUtils.getStandardFilePath('temp'),
+		string.format('%s_%d_%d', prefijo, os.time(), math.random(100000)))
+end
+
+-- Corre Python con los argumentos dados. Devuelve el codigo de salida y lo que escribio (stdout + stderr).
+-- Tiene que llamarse desde una tarea (LrTasks).
+function Comun.python(prefs, argumentos)
+	local partes = { '"' .. prefs.python .. '"' }
+	for _, a in ipairs(argumentos) do partes[#partes + 1] = '"' .. a .. '"' end
+	local log = Comun.temporal('after_raw_log') .. '.txt'
+	local cmd = table.concat(partes, ' ') .. ' > "' .. log .. '" 2>&1'
+	if WIN_ENV then cmd = '"' .. cmd .. '"' end -- cmd.exe saca las comillas de afuera
+	local codigo = LrTasks.execute(cmd)
+	local texto = Comun.leerArchivo(log)
+	LrFileUtils.delete(log)
+	return codigo, texto
+end
+
+-- busca en la salida de Python una linea "CLAVE<tab>valor<tab>..." y devuelve los valores
+function Comun.linea(texto, clave)
+	for linea in string.gmatch(texto .. '\n', '([^\r\n]*)\r?\n') do
+		if string.sub(linea, 1, #clave + 1) == clave .. '\t' then
+			local campos = {}
+			for campo in string.gmatch(string.sub(linea, #clave + 2), '[^\t]+') do campos[#campos + 1] = campo end
+			return campos
+		end
+	end
+	return nil
+end
+
+-- todas las lineas que empiezan con clave, con los campos vacios incluidos (Comun.linea los saltea)
+function Comun.lineas(texto, clave)
+	local todas = {}
+	for linea in string.gmatch((texto or '') .. '\n', '([^\r\n]*)\r?\n') do
+		if string.sub(linea, 1, #clave + 1) == clave .. '\t' then
+			local campos = {}
+			for campo in string.gmatch(string.sub(linea, #clave + 2) .. '\t', '([^\t]*)\t') do campos[#campos + 1] = campo end
+			todas[#todas + 1] = campos
+		end
+	end
+	return todas
+end
+
+-- lo que se le pasa a predecir.py en --perfil: un estilo compartido viaja como "estilo:<id>"
+function Comun.perfilArg(prefs)
+	if prefs.perfil == 'comunidad' then
+		if prefs.estiloId and prefs.estiloId ~= '' and Comun.remoto() then return 'estilo:' .. prefs.estiloId end
+		return prefs.perfilBase or 'janos4'
+	end
+	return prefs.perfil
+end
+
+-- perfil de fabrica (janos4 / graicard) contra el que se compara lo aprendido
+function Comun.esDeFabrica(perfil)
+	return perfil == 'janos4' or perfil == 'graicard'
+end
+
+-- modo servidor: con servidor.json junto al plugin, lo aprendido y los modelos viven en el servidor
+-- (remoto.py); en la PC queda la sesion (cuenta.json) y una copia de resumen.txt y eventos.txt
+function Comun.remoto()
+	return LrFileUtils.exists(Comun.script('servidor.json')) and true or false
+end
+
+function Comun.conSesion()
+	return LrFileUtils.exists(LrPathUtils.child(Comun.carpetaAprendido(), 'cuenta.json')) and true or false
+end
+
+-- mensaje para el usuario a partir de la salida de Python: la linea "ERROR<tab>..." si la hay
+function Comun.problema(salida, titulo)
+	local e = Comun.linea(salida or '', 'ERROR')
+	if e and e[1] then return e[1] end
+	return (titulo or 'Falló Python') .. ':\n\n' .. string.sub(salida or '', -1500)
+end
+
+function Comun.resumen()
+	if Comun.remoto() and not Comun.conSesion() then
+		return 'Iniciá sesión en "Tu cuenta" (arriba) para usar el plugin y lo que aprendió de tus ediciones.'
+	end
+	local texto = Comun.leerArchivo(LrPathUtils.child(Comun.carpetaAprendido(), 'resumen.txt'))
+	texto = texto:gsub('%s+$', '')
+	if texto == '' then
+		return 'Todavía no aprendió de ningún evento. Seleccioná las fotos de un evento que ya editaste '
+			.. 'y usá Archivo > Extras de plugin > Aprender de este evento.'
+	end
+	return texto
+end
+
+-- nombres de los eventos aprendidos (un .csv por evento en la carpeta eventos; en modo servidor,
+-- una linea "evento<tab>fotos" por evento en eventos.txt)
+function Comun.eventos()
+	local lista = {}
+	if Comun.remoto() then
+		local texto = Comun.conSesion() and Comun.leerArchivo(LrPathUtils.child(Comun.carpetaAprendido(), 'eventos.txt')) or ''
+		for linea in string.gmatch(texto, '([^\r\n]+)') do
+			lista[#lista + 1] = string.match(linea, '^([^\t]+)')
+		end
+		return lista
+	end
+	local carpeta = LrPathUtils.child(Comun.carpetaAprendido(), 'eventos')
+	if LrFileUtils.exists(carpeta) then
+		for archivo in LrFileUtils.files(carpeta) do
+			if LrPathUtils.extension(archivo) == 'csv' then
+				lista[#lista + 1] = LrPathUtils.removeExtension(LrPathUtils.leafName(archivo))
+			end
+		end
+	end
+	table.sort(lista)
+	return lista
+end
+
+return Comun

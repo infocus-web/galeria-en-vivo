@@ -3,6 +3,7 @@
 # Mete adentro del plugin un Python 3.12 completo con todos los paquetes: el usuario no baja nada.
 # Uso: bash construir-exe.sh [version]
 set -euo pipefail
+export LANG=C.UTF-8 LC_ALL=C.UTF-8  # sin esto makensis se cae con los nombres con eñe
 cd "$(dirname "$0")"
 VERSION="${1:-1.0.0}"
 T="${TMPDIR:-/tmp}/after-raw-exe"; rm -rf "$T"; mkdir -p "$T/whl"
