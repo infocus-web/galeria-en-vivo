@@ -115,10 +115,10 @@
 /* ───────── Página del editor ───────── */
 .pf-ed-hero { min-height: 86svh; }
 /* Foto más tenue y una sombra suave detrás del texto, para que se lea bien */
-.pf[data-estilo='editorial'] .pf-ed-hero .pf-hero-img { filter: brightness(.82) saturate(.92); object-position: 60% 50%; }
+.pf[data-estilo='editorial'] .pf-ed-hero .pf-hero-img { filter: brightness(.9) saturate(.95); object-position: 60% 28%; }
 /* Texto a la izquierda, sobre la parte más oscura; la pareja y el sol quedan a la vista */
 .pf[data-estilo='editorial'] .pf-ed-hero { justify-items: start; align-items: center; }
-.pf[data-estilo='editorial'] .pf-ed-hero .pf-hero-txt { text-align: left; max-width: 640px; padding: 0 clamp(20px, 6vw, 96px); }
+.pf[data-estilo='editorial'] .pf-ed-hero .pf-hero-txt { text-align: left; max-width: 760px; padding: 0 clamp(20px, 6vw, 96px); }
 .pf[data-estilo='editorial'] .pf-ed-hero h1 { margin-right: 0; }
 .pf[data-estilo='editorial'] .pf-ed-hero .pf-ctas { justify-content: flex-start; }
 .pf[data-estilo='editorial'] .pf-ed-hero::after {
