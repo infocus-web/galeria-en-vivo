@@ -112,7 +112,7 @@ export default async function EditorPublico({ params }: { params: Promise<{ slug
       <section id="como-funciona" className="pf-sec">
         <div className="pf-sec-cab">
           <p className="pf-kicker">Cómo funciona</p>
-          <h2>De la tarjeta a la entrega</h2>
+          <h2>Desde la captura hasta la entrega</h2>
         </div>
         <div className="pf-ed-pasos">
           {PASOS.map((p, i) => (

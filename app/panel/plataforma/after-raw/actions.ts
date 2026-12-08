@@ -1,0 +1,89 @@
+'use server';
+
+import { randomInt } from 'node:crypto';
+import { revalidatePath } from 'next/cache';
+import { esAdmin } from '@/lib/acceso';
+import { db } from '@/lib/server';
+
+export type EstadoRegalo = { error?: string; ok?: string; clave?: string; email?: string } | null;
+
+const RUTA = '/panel/plataforma/after-raw';
+
+/** Contraseña fácil de dictar: sin letras que se confunden (l, 1, O, 0). */
+function claveNueva() {
+  const letras = 'abcdefghjkmnpqrstuvwxyz23456789';
+  let s = '';
+  for (let i = 0; i < 10; i++) s += letras[randomInt(letras.length)];
+  return s;
+}
+
+/** Busca la cuenta por correo (las cuentas son pocas: alcanza con recorrer las páginas). */
+async function cuentaPorMail(email: string) {
+  const sb = db();
+  for (let page = 1; page <= 20; page++) {
+    const { data, error } = await sb.auth.admin.listUsers({ page, perPage: 1000 });
+    if (error) throw error;
+    const u = data.users.find((x) => x.email?.toLowerCase() === email);
+    if (u) return u.id;
+    if (data.users.length < 1000) return null;
+  }
+  return null;
+}
+
+/**
+ * Regala After RAW: le da licencia a un correo por unos meses o para siempre, sin Mercado Pago.
+ * Si la persona no tiene cuenta, se la crea con una contraseña que se muestra una sola vez.
+ */
+export async function regalar(_: EstadoRegalo, f: FormData): Promise<EstadoRegalo> {
+  if (!(await esAdmin())) return { error: 'Solo para administradores.' };
+  const email = String(f.get('email') ?? '').trim().toLowerCase().slice(0, 120);
+  const meses = String(f.get('meses') ?? '');
+  const nota = String(f.get('nota') ?? '').trim().slice(0, 200);
+  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return { error: 'Revisá el correo: parece incompleto.' };
+  const n = meses === 'siempre' ? null : Number(meses);
+  if (n !== null && !(Number.isInteger(n) && n >= 1 && n <= 36)) return { error: 'Elegí por cuánto tiempo.' };
+
+  const sb = db();
+  let uid: string | null;
+  try {
+    uid = await cuentaPorMail(email);
+  } catch {
+    return { error: 'No pude buscar la cuenta. Probá de nuevo.' };
+  }
+  let clave: string | undefined;
+  if (!uid) {
+    clave = claveNueva();
+    const { data, error } = await sb.auth.admin.createUser({ email, password: clave, email_confirm: true, user_metadata: { nombre: email.split('@')[0] } });
+    if (error || !data.user) return { error: 'No pude crear la cuenta. Probá de nuevo.' };
+    uid = data.user.id;
+  }
+
+  // Suma los meses a lo que ya tenga (si todavía le quedaba licencia), nunca acorta
+  const { data: actual } = await sb.from('licencias').select('estado,vence').eq('user_id', uid).maybeSingle();
+  let vence: string | null = null;
+  if (n !== null) {
+    if (actual && actual.estado !== 'vencida' && actual.vence === null) return { error: 'Esa cuenta ya tiene After RAW para siempre.' };
+    const desde = actual?.vence && actual.estado !== 'vencida' ? Math.max(Date.now(), new Date(actual.vence).getTime()) : Date.now();
+    const d = new Date(desde);
+    d.setMonth(d.getMonth() + n);
+    vence = d.toISOString();
+  }
+  const texto = `Regalo${n === null ? ' para siempre' : ` ${n} ${n === 1 ? 'mes' : 'meses'}`}${nota ? `: ${nota}` : ''}`;
+  const { error } = await sb.from('licencias').upsert({ user_id: uid, estado: 'activa', vence, nota: texto });
+  if (error) return { error: 'No se pudo guardar. Probá de nuevo.' };
+  revalidatePath(RUTA);
+  const hasta = vence ? `hasta el ${new Date(vence).toLocaleDateString('es-AR', { day: 'numeric', month: 'long', year: 'numeric' })}` : 'para siempre';
+  return { ok: `Listo: ${email} tiene After RAW ${hasta}.`, clave, email };
+}
+
+/** Saca un regalo: la licencia vence ahora. */
+export async function quitarRegalo(f: FormData) {
+  if (!(await esAdmin())) return;
+  const uid = String(f.get('id') ?? '');
+  if (!/^[0-9a-f-]{36}$/.test(uid)) return;
+  await db()
+    .from('licencias')
+    .update({ estado: 'vencida', vence: new Date().toISOString(), nota: 'Regalo quitado' })
+    .eq('user_id', uid);
+  revalidatePath(RUTA);
+}
