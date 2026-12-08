@@ -209,7 +209,7 @@ export default async function PortfolioPublico({
     <section key="editor" id="editor" className="pf-banda">
       <div className="pf-banda-fondo" aria-hidden style={{ backgroundImage: `url(${ed.editor.fondo ?? (fondoEditor ? publicUrl(fondoEditor.web_path) : '')})` }} />
       <div className="pf-banda-txt">
-        <p className="pf-kicker">Para fotógrafos</p>
+        <p className="pf-kicker">Editor para Lightroom</p>
         <h2>{ed.editor.nombre}</h2>
         <p className="pf-bajada">{ed.editor.bajada}</p>
         <div className="pf-ctas">

@@ -50,7 +50,7 @@ export default async function EditorPublico({ params }: { params: Promise<{ slug
   const fotos = await fotosPortfolio(e.id);
   const portada = fotos.find((f) => f.width > f.height * 1.2) ?? fotos[0];
   const inicio = base || '/';
-  const wa = e.whatsapp ? waLink(e.whatsapp, `¡Hola! Quiero saber más del ${editor.nombre}.`) : null;
+  const wa = e.whatsapp ? waLink(e.whatsapp, `¡Hola! Quiero saber más de ${editor.nombre}.`) : null;
   const pedir = wa ? { href: wa, target: '_blank', rel: 'noopener noreferrer' } : { href: `${inicio}#contacto` };
 
   return (
@@ -74,7 +74,7 @@ export default async function EditorPublico({ params }: { params: Promise<{ slug
           portada && <img className="pf-hero-img" src={publicUrl(portada.web_path)} alt="" width={portada.width} height={portada.height} fetchPriority="high" />
         )}
         <div className="pf-hero-txt">
-          <p className="pf-kicker">Para fotógrafos</p>
+          <p className="pf-kicker">Editor para Lightroom</p>
           <h1>{editor.nombre}</h1>
           <p className="pf-bajada">{editor.bajada}</p>
           <div className="pf-ctas">
