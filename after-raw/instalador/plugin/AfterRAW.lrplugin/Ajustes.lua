@@ -122,7 +122,7 @@ end
 -- ---------------------------------------------------------------- estilos compartidos
 
 local ESTILOS = 'Estilos de la comunidad'
-local WEB_ESTILOS = 'pabloalderete.com/editor/estilos'
+local WEB_ESTILOS = 'afterraw.app/estilos'
 
 local function textoEstilo(prefs)
 	if prefs.perfil ~= 'comunidad' then return '' end

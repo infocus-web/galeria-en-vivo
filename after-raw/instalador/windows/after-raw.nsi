@@ -49,7 +49,7 @@ VIAddVersionKey /LANG=0 "ProductVersion" "${VERSION}"
 !define MUI_FINISHPAGE_TITLE "¡Listo! After RAW está instalado"
 !define MUI_FINISHPAGE_TEXT "Abrí Lightroom Classic y elegí tus fotos.$\r$\n$\r$\nDespués andá a:$\r$\nArchivo > Extras de plugin > Editar con After RAW$\r$\n$\r$\nLa primera vez te va a pedir que entres con el mail y la clave de tu cuenta de After RAW."
 !define MUI_FINISHPAGE_LINK "Ver cómo se usa"
-!define MUI_FINISHPAGE_LINK_LOCATION "https://pabloalderete.com/editor"
+!define MUI_FINISHPAGE_LINK_LOCATION "https://afterraw.app"
 !insertmacro MUI_PAGE_FINISH
 
 !define MUI_WELCOMEPAGE_TITLE "Desinstalar After RAW"
@@ -122,7 +122,7 @@ Section "After RAW" SecPrincipal
   WriteRegStr HKCU "${CLAVE}" "DisplayVersion" "${VERSION}"
   WriteRegStr HKCU "${CLAVE}" "Publisher" "After RAW"
   WriteRegStr HKCU "${CLAVE}" "DisplayIcon" "$INSTDIR\after-raw.ico"
-  WriteRegStr HKCU "${CLAVE}" "URLInfoAbout" "https://pabloalderete.com/editor"
+  WriteRegStr HKCU "${CLAVE}" "URLInfoAbout" "https://afterraw.app"
   WriteRegStr HKCU "${CLAVE}" "InstallLocation" "$INSTDIR"
   WriteRegStr HKCU "${CLAVE}" "UninstallString" '"$INSTDIR\Desinstalar After RAW.exe"'
   WriteRegStr HKCU "${CLAVE}" "QuietUninstallString" '"$INSTDIR\Desinstalar After RAW.exe" /S'
