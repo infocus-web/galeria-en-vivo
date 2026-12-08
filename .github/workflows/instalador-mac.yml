@@ -11,7 +11,7 @@ permissions:
   contents: write
 jobs:
   mac:
-    runs-on: macos-latest
+    runs-on: macos-15-intel  # las Mac M de GitHub vienen sin lugar; pkgbuild anda igual en Intel
     steps:
       - uses: actions/checkout@v4
       - name: Armar el .pkg
