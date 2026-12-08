@@ -30,6 +30,12 @@ export async function generateMetadata({ params }: { params: Promise<{ slug: str
   };
 }
 
+/** Link de YouTube → embed sin cookies; cualquier otra cosa se toma como archivo de video. */
+function youtubeId(url: string) {
+  const m = url.match(/(?:youtu\.be\/|youtube\.com\/(?:watch\?v=|embed\/|shorts\/))([\w-]{11})/);
+  return m ? m[1] : null;
+}
+
 const PASOS = [
   { t: 'Cargás la sesión', d: 'Abrís en Lightroom las fotos del evento o de la sesión, como siempre.' },
   { t: 'Elige las mejores', d: 'El editor separa las fotos que valen la pena de las repetidas, movidas o con ojos cerrados.' },
@@ -56,6 +62,7 @@ export default async function EditorPublico({ params }: { params: Promise<{ slug
         <nav aria-label="Secciones">
           <a href={`${inicio}#trabajos`}>Trabajos</a>
           <a href="#como-funciona">Cómo funciona</a>
+          {editor.videos && editor.videos.length > 0 && <a href="#videos">Videos</a>}
           <a href="#precio">Precio</a>
         </nav>
       </Barra>
@@ -96,6 +103,38 @@ export default async function EditorPublico({ params }: { params: Promise<{ slug
           ))}
         </div>
       </section>
+
+      {editor.videos && editor.videos.length > 0 && (
+        <section id="videos" className="pf-sec">
+          <div className="pf-sec-cab">
+            <p className="pf-kicker">Paso a paso</p>
+            <h2>Miralo en Lightroom</h2>
+          </div>
+          <div className="pf-ed-videos">
+            {editor.videos.map((v) => {
+              const id = youtubeId(v.url);
+              return (
+                <figure key={v.url} className="pf-ed-video">
+                  <div className="pf-ed-video-marco">
+                    {id ? (
+                      <iframe
+                        src={`https://www.youtube-nocookie.com/embed/${id}?rel=0`}
+                        title={v.titulo}
+                        loading="lazy"
+                        allow="accelerometer; encrypted-media; gyroscope; picture-in-picture; fullscreen"
+                        allowFullScreen
+                      />
+                    ) : (
+                      <video src={v.url} controls preload="metadata" playsInline />
+                    )}
+                  </div>
+                  <figcaption>{v.titulo}</figcaption>
+                </figure>
+              );
+            })}
+          </div>
+        </section>
+      )}
 
       {editor.ejemplos.length > 0 && (
         <section className="pf-sec pf-claro">

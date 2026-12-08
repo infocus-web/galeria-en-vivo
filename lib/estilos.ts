@@ -19,6 +19,8 @@ export type EstiloEditorial = {
     ejemplos: Antes[];
     /** Precio en texto ("$ 25.000" o "USD 29"). Sin precio, se consulta por WhatsApp. */
     precio?: string;
+    /** Videos (link de YouTube o ruta de un .mp4 en /public). Sin videos, esa sección no aparece. */
+    videos?: { titulo: string; url: string }[];
     /** Si es suscripción, cada cuánto se paga ("por mes"). Sin período, es un solo pago. */
     periodo?: string;
   };
