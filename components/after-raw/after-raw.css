@@ -3,3 +3,5 @@
 .ar-hecho { margin-top: 16px; padding: 14px 16px; border-radius: 10px; background: color-mix(in srgb, currentColor 6%, transparent); line-height: 1.6; }
 .ar-hecho p { margin: 0 0 6px; }
 .ar-clave { font-family: ui-monospace, monospace; letter-spacing: 0.04em; user-select: all; }
+
+.cm-acciones { display: flex; gap: 8px; flex-wrap: wrap; justify-content: flex-end; }

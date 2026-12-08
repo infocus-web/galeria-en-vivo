@@ -6,8 +6,9 @@ import { adminPorCuenta, esAdmin } from '@/lib/acceso';
 import { redirect } from 'next/navigation';
 import { supabaseSesion } from '@/lib/supabase/server';
 import { db } from '@/lib/server';
+import { SITIO, emailAfterRaw, enviarAfterRaw } from '@/lib/editor-email';
 
-export type EstadoRegalo = { error?: string; ok?: string; clave?: string; email?: string } | null;
+export type EstadoRegalo = { error?: string; ok?: string; clave?: string; email?: string; enviado?: boolean } | null;
 
 
 /** Contraseña fácil de dictar: sin letras que se confunden (l, 1, O, 0). */
@@ -29,6 +30,33 @@ async function cuentaPorMail(email: string) {
     if (data.users.length < 1000) return null;
   }
   return null;
+}
+
+
+const fechaLarga = (iso: string) =>
+  new Date(iso).toLocaleDateString('es-AR', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'America/Argentina/Buenos_Aires' });
+
+/** Email de regalo: avisa hasta cuándo, con un enlace para elegir contraseña y los pasos para instalar. */
+async function mandarEmailRegalo(email: string, vence: string | null) {
+  const { data } = await db().auth.admin.generateLink({ type: 'recovery', email });
+  const token = data?.properties?.hashed_token;
+  if (!token) throw new Error('sin enlace de recuperación');
+  const link = `${SITIO}/clave?t=${encodeURIComponent(token)}`;
+  const hasta = vence ? `hasta el ${fechaLarga(vence)}` : 'para siempre';
+  const texto = `Te regalaron After RAW ${hasta}, sin pagar nada. Primero elegí tu contraseña con el botón. Después descargá el programa en ${SITIO}/listo, instalalo y, en Lightroom, iniciá sesión con este correo (${email}) y esa contraseña.`;
+  await enviarAfterRaw(
+    email,
+    'Te regalaron After RAW',
+    emailAfterRaw({
+      kicker: 'Un regalo para vos',
+      titulo: `Tenés After RAW ${hasta}`,
+      texto,
+      boton: 'Elegir mi contraseña',
+      link,
+      pie: `Si el enlace venció, pedí otro en ${SITIO}/clave con este mismo correo.`,
+    }),
+    `${texto}\n\nElegí tu contraseña acá: ${link}\nDescargá el programa: ${SITIO}/listo`,
+  );
 }
 
 /**
@@ -73,8 +101,33 @@ export async function regalar(_: EstadoRegalo, f: FormData): Promise<EstadoRegal
   const { error } = await sb.from('licencias').upsert({ user_id: uid, estado: 'activa', vence, nota: texto });
   if (error) return { error: 'No se pudo guardar. Probá de nuevo.' };
   revalidatePath('/', 'layout');
-  const hasta = vence ? `hasta el ${new Date(vence).toLocaleDateString('es-AR', { day: 'numeric', month: 'long', year: 'numeric' })}` : 'para siempre';
-  return { ok: `Listo: ${email} tiene After RAW ${hasta}.`, clave, email };
+  const hasta = vence ? `hasta el ${fechaLarga(vence)}` : 'para siempre';
+  let enviado = true;
+  try {
+    await mandarEmailRegalo(email, vence);
+  } catch (e) {
+    console.error('email regalo after raw', e);
+    enviado = false;
+  }
+  return { ok: `Listo: ${email} tiene After RAW ${hasta}.`, clave, email, enviado };
+}
+
+/** Vuelve a mandar el email del regalo (con un enlace nuevo para elegir contraseña). */
+export async function reenviarRegalo(f: FormData) {
+  if (!(await esAdmin())) return;
+  const uid = String(f.get('id') ?? '');
+  if (!/^[0-9a-f-]{36}$/.test(uid)) return;
+  const [{ data: u }, { data: lic }] = await Promise.all([
+    db().auth.admin.getUserById(uid),
+    db().from('licencias').select('vence').eq('user_id', uid).maybeSingle(),
+  ]);
+  const email = u?.user?.email;
+  if (!email || !lic) return;
+  try {
+    await mandarEmailRegalo(email.toLowerCase(), lic.vence);
+  } catch (e) {
+    console.error('reenviar regalo after raw', e);
+  }
 }
 
 /** Saca un regalo: la licencia vence ahora. */

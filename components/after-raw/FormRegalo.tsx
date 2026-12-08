@@ -50,9 +50,14 @@ export function FormRegalo() {
       {estado?.ok && !pending && (
         <div className="ar-hecho" role="status">
           <p className="es-ok">{estado.ok}</p>
-          {estado.clave ? (
+          {estado.enviado ? (
             <p>
-              No tenía cuenta, así que se la creé. Pasale estos datos (la contraseña se muestra solo esta vez):
+              Le mandé un email desde hola@afterraw.app con el regalo, un botón para elegir su contraseña y los pasos para descargar el programa y
+              entrar en Lightroom. Si no lo ve, que revise Spam o Promociones.
+            </p>
+          ) : estado.clave ? (
+            <p>
+              No pude mandarle el email, así que pasale estos datos (la contraseña se muestra solo esta vez):
               <br />
               Correo: <b>{estado.email}</b>
               <br />
@@ -61,7 +66,10 @@ export function FormRegalo() {
               Descarga el programa en <b>afterraw.app/listo</b> y entra con esos mismos datos en Lightroom.
             </p>
           ) : (
-            <p>Ya tenía cuenta: entra con su contraseña de siempre. Si no instaló el programa, lo baja en afterraw.app/listo.</p>
+            <p>
+              No pude mandarle el email. Ya tenía cuenta: si no sabe su contraseña, que la elija en afterraw.app/clave. El programa lo baja en
+              afterraw.app/listo.
+            </p>
           )}
         </div>
       )}

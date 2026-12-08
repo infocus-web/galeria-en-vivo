@@ -1,6 +1,6 @@
 import 'server-only';
 import { db } from '@/lib/server';
-import { quitarRegalo } from './acciones';
+import { quitarRegalo, reenviarRegalo } from './acciones';
 import { FormRegalo } from './FormRegalo';
 import './after-raw.css';
 
@@ -70,10 +70,16 @@ export default async function Licencias() {
                   </span>
                 </div>
                 {f.regalo && f.vigente && (
-                  <form action={quitarRegalo}>
-                    <input type="hidden" name="id" value={f.user_id} />
-                    <button className="btn ghost">Quitar regalo</button>
-                  </form>
+                  <div className="cm-acciones">
+                    <form action={reenviarRegalo}>
+                      <input type="hidden" name="id" value={f.user_id} />
+                      <button className="btn ghost">Reenviar email</button>
+                    </form>
+                    <form action={quitarRegalo}>
+                      <input type="hidden" name="id" value={f.user_id} />
+                      <button className="btn ghost">Quitar regalo</button>
+                    </form>
+                  </div>
                 )}
               </li>
             ))}
