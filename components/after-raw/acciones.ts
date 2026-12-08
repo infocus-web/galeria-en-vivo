@@ -2,12 +2,13 @@
 
 import { randomInt } from 'node:crypto';
 import { revalidatePath } from 'next/cache';
-import { esAdmin } from '@/lib/acceso';
+import { adminPorCuenta, esAdmin } from '@/lib/acceso';
+import { redirect } from 'next/navigation';
+import { supabaseSesion } from '@/lib/supabase/server';
 import { db } from '@/lib/server';
 
 export type EstadoRegalo = { error?: string; ok?: string; clave?: string; email?: string } | null;
 
-const RUTA = '/panel/plataforma/after-raw';
 
 /** Contraseña fácil de dictar: sin letras que se confunden (l, 1, O, 0). */
 function claveNueva() {
@@ -71,7 +72,7 @@ export async function regalar(_: EstadoRegalo, f: FormData): Promise<EstadoRegal
   const texto = `Regalo${n === null ? ' para siempre' : ` ${n} ${n === 1 ? 'mes' : 'meses'}`}${nota ? `: ${nota}` : ''}`;
   const { error } = await sb.from('licencias').upsert({ user_id: uid, estado: 'activa', vence, nota: texto });
   if (error) return { error: 'No se pudo guardar. Probá de nuevo.' };
-  revalidatePath(RUTA);
+  revalidatePath('/', 'layout');
   const hasta = vence ? `hasta el ${new Date(vence).toLocaleDateString('es-AR', { day: 'numeric', month: 'long', year: 'numeric' })}` : 'para siempre';
   return { ok: `Listo: ${email} tiene After RAW ${hasta}.`, clave, email };
 }
@@ -85,5 +86,27 @@ export async function quitarRegalo(f: FormData) {
     .from('licencias')
     .update({ estado: 'vencida', vence: new Date().toISOString(), nota: 'Regalo quitado' })
     .eq('user_id', uid);
-  revalidatePath(RUTA);
+  revalidatePath('/', 'layout');
+}
+
+export type EstadoEntrar = { error?: string } | null;
+
+/** Ingreso al admin de After RAW (afterraw.app/admin): solo cuentas de administrador. */
+export async function entrarAdmin(_: EstadoEntrar, f: FormData): Promise<EstadoEntrar> {
+  const email = String(f.get('email') ?? '').trim().toLowerCase();
+  const password = String(f.get('password') ?? '');
+  if (!email || !password) return { error: 'Completá el correo y la contraseña.' };
+  const sb = await supabaseSesion();
+  const { error } = await sb.auth.signInWithPassword({ email, password });
+  if (error) return { error: 'El correo o la contraseña no coinciden.' };
+  if (!(await adminPorCuenta())) {
+    await sb.auth.signOut();
+    return { error: 'Esa cuenta no es de administrador.' };
+  }
+  redirect('/admin');
+}
+
+export async function salirAdmin() {
+  await (await supabaseSesion()).auth.signOut();
+  redirect('/admin');
 }
