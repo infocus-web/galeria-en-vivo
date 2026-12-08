@@ -27,7 +27,7 @@ function dominioPortfolio(req: NextRequest, slug: string) {
     return NextResponse.rewrite(url);
   }
   // Álbum de un trabajo (pabloalderete.com/t/<trabajo>) y página del editor (pabloalderete.com/editor)
-  if (/^\/t\/[a-z0-9-]+$/.test(pathname) || /^\/editor(\/listo)?$/.test(pathname)) {
+  if (/^\/t\/[a-z0-9-]+$/.test(pathname) || /^\/editor(\/listo|\/estilos)?$/.test(pathname)) {
     const url = req.nextUrl.clone();
     url.pathname = `/f/${slug}${pathname}`;
     return NextResponse.rewrite(url);

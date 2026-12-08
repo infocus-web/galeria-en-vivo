@@ -42,6 +42,7 @@ const PASOS = [
   { t: 'Cargás la sesión', d: 'Abrís en Lightroom las fotos del evento o de la sesión, como siempre.' },
   { t: 'Elige las mejores', d: 'El editor separa las fotos que valen la pena de las repetidas, movidas o con ojos cerrados.' },
   { t: 'Edita toda la sesión', d: 'Aplica color y luz consistentes foto por foto, y vos ajustás lo que quieras antes de exportar.' },
+  { t: 'Aprende de vos', d: 'Con cada sesión que corregís aprende tu forma de editar. Podés compartir tu estilo con otros fotógrafos o usar el de ellos.' },
 ];
 
 export default async function EditorPublico({ params }: { params: Promise<{ slug: string }> }) {
@@ -65,6 +66,7 @@ export default async function EditorPublico({ params }: { params: Promise<{ slug
           <a href={`${inicio}#trabajos`}>Trabajos</a>
           <a href="#como-funciona">Cómo funciona</a>
           {editor.videos && editor.videos.length > 0 && <a href="#videos">Videos</a>}
+          {editor.venta && <a href={`${base}/editor/estilos`}>Estilos</a>}
           <a href="#precio">Precio</a>
         </nav>
       </Barra>

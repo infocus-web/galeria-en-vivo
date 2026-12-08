@@ -162,3 +162,12 @@
 .pf-ed-form .pf-btn { justify-self: stretch; justify-content: center; }
 .pf-ed-listo { min-height: 80svh; padding-top: 140px !important; padding-bottom: clamp(72px, 12vw, 140px); }
 .pf-ed-paso .pf-btn { justify-self: start; margin-top: 6px; }
+
+/* Estilos de la comunidad (/editor/estilos) */
+.pf[data-estilo='editorial'] .pf-estilos-lista { display: grid; gap: 1px; background: var(--pf-line); border: 1px solid var(--pf-line); grid-template-columns: repeat(auto-fill, minmax(min(100%, 280px), 1fr)); margin-bottom: 64px; }
+.pf[data-estilo='editorial'] .pf-estilo { background: #0e0d0c; padding: 32px 28px; display: grid; gap: 8px; align-content: start; }
+.pf[data-estilo='editorial'] .pf-estilo h3 { font-family: 'Cormorant Garamond', serif; font-weight: 500; font-size: 30px; margin: 0; text-transform: uppercase; letter-spacing: .04em; }
+.pf[data-estilo='editorial'] .pf-estilo p { margin: 0; color: rgba(242,239,233,.78); }
+.pf[data-estilo='editorial'] .pf-estilo .pf-estilo-autor { color: var(--pf-acc); font-size: 14px; letter-spacing: .08em; }
+.pf[data-estilo='editorial'] .pf-estilo .pf-estilo-datos { font-size: 13px; color: rgba(242,239,233,.55); margin-top: 8px; }
+.pf[data-estilo='editorial'] .pf-estilos-como { margin-bottom: 48px; }
