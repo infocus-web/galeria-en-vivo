@@ -73,7 +73,14 @@ export default async function EditorPublico({ params }: { params: Promise<{ slug
 
       <section className="pf-hero pf-ed-hero">
         {editor.fondo ? (
-          <img className="pf-hero-img" src={editor.fondo} alt="" fetchPriority="high" />
+          <img
+            className="pf-hero-img"
+            src={editor.fondo}
+            srcSet={editor.fondoChico ? `${editor.fondoChico} 1280w, ${editor.fondo} 2560w` : undefined}
+            sizes="100vw"
+            alt=""
+            fetchPriority="high"
+          />
         ) : (
           portada && <img className="pf-hero-img" src={publicUrl(portada.web_path)} alt="" width={portada.width} height={portada.height} fetchPriority="high" />
         )}

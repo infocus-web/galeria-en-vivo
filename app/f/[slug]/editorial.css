@@ -115,11 +115,24 @@
 /* ───────── Página del editor ───────── */
 .pf-ed-hero { min-height: 86svh; }
 /* Foto más tenue y una sombra suave detrás del texto, para que se lea bien */
-.pf[data-estilo='editorial'] .pf-ed-hero .pf-hero-img { filter: brightness(.62) saturate(.85); }
+.pf[data-estilo='editorial'] .pf-ed-hero .pf-hero-img { filter: brightness(.82) saturate(.92); object-position: 60% 50%; }
+/* Texto a la izquierda, sobre la parte más oscura; la pareja y el sol quedan a la vista */
+.pf[data-estilo='editorial'] .pf-ed-hero { justify-items: start; align-items: center; }
+.pf[data-estilo='editorial'] .pf-ed-hero .pf-hero-txt { text-align: left; max-width: 640px; padding: 0 clamp(20px, 6vw, 96px); }
+.pf[data-estilo='editorial'] .pf-ed-hero h1 { margin-right: 0; }
+.pf[data-estilo='editorial'] .pf-ed-hero .pf-ctas { justify-content: flex-start; }
 .pf[data-estilo='editorial'] .pf-ed-hero::after {
   background:
-    radial-gradient(ellipse 60% 48% at 50% 62%, rgba(14,13,12,.72) 0%, rgba(14,13,12,.35) 60%, rgba(14,13,12,0) 100%),
-    linear-gradient(180deg, rgba(14,13,12,.4) 0%, rgba(14,13,12,.2) 40%, rgba(14,13,12,.9) 100%);
+    linear-gradient(90deg, rgba(14,13,12,.86) 0%, rgba(14,13,12,.6) 32%, rgba(14,13,12,.12) 62%, rgba(14,13,12,0) 100%),
+    linear-gradient(180deg, rgba(14,13,12,.3) 0%, rgba(14,13,12,0) 30%, rgba(14,13,12,0) 75%, rgba(14,13,12,.85) 100%);
+}
+@media (max-width: 700px) {
+  .pf[data-estilo='editorial'] .pf-ed-hero { align-items: end; }
+  .pf[data-estilo='editorial'] .pf-ed-hero .pf-hero-img { object-position: 62% 50%; }
+  .pf[data-estilo='editorial'] .pf-ed-hero .pf-hero-txt { padding-bottom: clamp(44px, 9vh, 96px); }
+  .pf[data-estilo='editorial'] .pf-ed-hero::after {
+    background: linear-gradient(180deg, rgba(14,13,12,.25) 0%, rgba(14,13,12,0) 30%, rgba(14,13,12,.55) 55%, rgba(14,13,12,.92) 100%);
+  }
 }
 .pf[data-estilo='editorial'] .pf-ed-hero .pf-bajada { color: rgba(242,239,233,.92); text-shadow: 0 1px 12px rgba(0,0,0,.6); }
 .pf-ed-pasos { display: grid; gap: 0; grid-template-columns: repeat(auto-fit, minmax(min(100%, 260px), 1fr)); border-top: 1px solid var(--pf-line); }

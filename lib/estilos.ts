@@ -15,6 +15,8 @@ export type EstiloEditorial = {
     bajada: string;
     /** Foto de fondo de la portada del editor y de su banda en la portada (ruta en /public). */
     fondo?: string;
+    /** Misma foto más chica (1280 px), para celulares. */
+    fondoChico?: string;
     /** Pares antes/después (rutas en /public). Sin pares, esa sección no aparece. */
     ejemplos: Antes[];
     /** Precio en texto ("$ 25.000" o "USD 29"). Sin precio, se consulta por WhatsApp. */
@@ -34,7 +36,8 @@ export const ESTILOS: Record<string, EstiloEditorial> = {
     editor: {
       nombre: 'After RAW',
       bajada: 'Selecciona y edita sesiones completas en Lightroom en minutos, con un look parejo en todas las fotos.',
-      fondo: '/portfolio/pablo-alderete/dbcf692f-2abb-40b2-a3fa-50b1c3b5e6d8.jpg',
+      fondo: '/portfolio/pablo-alderete/after-raw-hero-2560.jpg',
+      fondoChico: '/portfolio/pablo-alderete/after-raw-hero-1280.jpg',
       ejemplos: [],
       precio: '$ 25.000',
       periodo: 'por mes',
