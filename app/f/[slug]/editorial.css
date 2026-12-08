@@ -116,6 +116,13 @@
 .pf-ed-hero { min-height: 86svh; }
 /* Foto más tenue y una sombra suave detrás del texto, para que se lea bien */
 .pf[data-estilo='editorial'] .pf-ed-hero .pf-hero-img { filter: brightness(.9) saturate(.95); object-position: 60% 28%; }
+/* Fotos de fondo que se turnan (FondosHero): fundido de 1,4 s y un acercamiento lento de 1 a 1,05 */
+.pf-ed-fondos { position: absolute; inset: 0; overflow: hidden; background: #0e0d0c; }
+.pf-ed-fondo { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; opacity: 0; transition: opacity 1.4s ease-in-out; will-change: opacity, transform; }
+.pf-ed-fondo.activa { opacity: 1; }
+.pf-ed-fondo.activa, .pf-ed-fondo.saliendo { animation: pf-ed-acerca 8.5s linear both; }
+@keyframes pf-ed-acerca { from { transform: scale(1); } to { transform: scale(1.05); } }
+@media (prefers-reduced-motion: reduce) { .pf-ed-fondo { transition: none; animation: none !important; } }
 /* Texto a la izquierda, sobre la parte más oscura; la pareja y el sol quedan a la vista */
 .pf[data-estilo='editorial'] .pf-ed-hero { justify-items: start; align-items: center; }
 .pf[data-estilo='editorial'] .pf-ed-hero .pf-hero-txt { text-align: left; max-width: 760px; padding: 0 clamp(20px, 6vw, 96px); }

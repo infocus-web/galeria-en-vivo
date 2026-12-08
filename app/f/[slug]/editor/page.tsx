@@ -8,6 +8,7 @@ import { baseDe, estudioPorSlug, waLink } from '../datos';
 import Barra from '../Barra';
 import AntesDespues from '../AntesDespues';
 import FormPrueba from './FormPrueba';
+import FondosHero from './FondosHero';
 import { empezarPrueba } from './actions';
 import '../portfolio.css';
 import '../editorial.css';
@@ -72,7 +73,9 @@ export default async function EditorPublico({ params }: { params: Promise<{ slug
       </Barra>
 
       <section className="pf-hero pf-ed-hero">
-        {editor.fondo ? (
+        {editor.fondos?.length ? (
+          <FondosHero fotos={editor.fondos} />
+        ) : editor.fondo ? (
           <img
             className="pf-hero-img"
             src={editor.fondo}
