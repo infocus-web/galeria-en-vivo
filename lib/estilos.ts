@@ -32,7 +32,7 @@ export const ESTILOS: Record<string, EstiloEditorial> = {
   'infocus-producciones': {
     firma: 'Pablo Alderete',
     editor: {
-      nombre: 'Editor para Lightroom',
+      nombre: 'After RAW',
       bajada: 'Selecciona y edita sesiones completas en Lightroom en minutos, con un look parejo en todas las fotos.',
       fondo: '/portfolio/pablo-alderete/dbcf692f-2abb-40b2-a3fa-50b1c3b5e6d8.jpg',
       ejemplos: [],
