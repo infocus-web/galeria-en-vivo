@@ -1,0 +1,134 @@
+import type { Metadata } from 'next';
+import { notFound } from 'next/navigation';
+import { publicUrl, siteUrl } from '@/lib/server';
+import { fotosPortfolio } from '@/lib/portfolio';
+import { dominioDeSlug } from '@/lib/dominios';
+import { estiloDe } from '@/lib/estilos';
+import { baseDe, estudioPorSlug, waLink } from '../datos';
+import Barra from '../Barra';
+import AntesDespues from '../AntesDespues';
+import '../portfolio.css';
+import '../editorial.css';
+
+async function cargar(slug: string) {
+  const e = await estudioPorSlug(slug);
+  const editor = estiloDe(slug)?.editor;
+  if (!e || !editor) return null;
+  return { e, editor };
+}
+
+export async function generateMetadata({ params }: { params: Promise<{ slug: string }> }): Promise<Metadata> {
+  const { slug } = await params;
+  const d = await cargar(slug);
+  if (!d) return { title: 'Editor' };
+  const dominio = dominioDeSlug(slug);
+  return {
+    title: `${d.editor.nombre} · ${d.e.nombre}`,
+    description: d.editor.bajada,
+    robots: { index: true, follow: true },
+    alternates: { canonical: dominio ? `https://${dominio}/editor` : `${siteUrl()}/f/${slug}/editor` },
+  };
+}
+
+const PASOS = [
+  { t: 'Cargás la sesión', d: 'Abrís en Lightroom las fotos del evento o de la sesión, como siempre.' },
+  { t: 'Elige las mejores', d: 'El editor separa las fotos que valen la pena de las repetidas, movidas o con ojos cerrados.' },
+  { t: 'Las edita con mi estilo', d: 'Aplica el color y la luz que uso en mis trabajos, foto por foto, y vos ajustás lo que quieras antes de exportar.' },
+];
+
+export default async function EditorPublico({ params }: { params: Promise<{ slug: string }> }) {
+  const { slug } = await params;
+  const [d, base] = await Promise.all([cargar(slug), baseDe(slug)]);
+  if (!d) notFound();
+  const { e, editor } = d;
+  const fotos = await fotosPortfolio(e.id);
+  const portada = fotos.find((f) => f.width > f.height * 1.2) ?? fotos[0];
+  const inicio = base || '/';
+  const wa = e.whatsapp ? waLink(e.whatsapp, `¡Hola! Quiero saber más del ${editor.nombre}.`) : null;
+  const pedir = wa ? { href: wa, target: '_blank', rel: 'noopener noreferrer' } : { href: `${inicio}#contacto` };
+
+  return (
+    <div className="pf" data-theme="oscuro" data-estilo="editorial">
+      <Barra>
+        <a href={inicio} className="pf-logo">
+          {e.nombre}
+        </a>
+        <nav aria-label="Secciones">
+          <a href={`${inicio}#trabajos`}>Trabajos</a>
+          <a href="#como-funciona">Cómo funciona</a>
+          <a href="#precio">Precio</a>
+        </nav>
+      </Barra>
+
+      <section className="pf-hero pf-ed-hero">
+        {portada && <img className="pf-hero-img" src={publicUrl(portada.web_path)} alt="" width={portada.width} height={portada.height} fetchPriority="high" />}
+        <div className="pf-hero-txt">
+          <p className="pf-kicker">Para fotógrafos</p>
+          <h1>{editor.nombre}</h1>
+          <p className="pf-bajada">{editor.bajada}</p>
+          <div className="pf-ctas">
+            <a {...pedir} className="pf-btn">
+              Lo quiero
+            </a>
+            <a href="#como-funciona" className="pf-btn pf-btn-2">
+              Cómo funciona
+            </a>
+          </div>
+        </div>
+      </section>
+
+      <section id="como-funciona" className="pf-sec">
+        <div className="pf-sec-cab">
+          <p className="pf-kicker">Cómo funciona</p>
+          <h2>De la tarjeta a la entrega</h2>
+        </div>
+        <div className="pf-ed-pasos">
+          {PASOS.map((p, i) => (
+            <article key={p.t} className="pf-ed-paso">
+              <span>{String(i + 1).padStart(2, '0')}</span>
+              <h3>{p.t}</h3>
+              <p>{p.d}</p>
+            </article>
+          ))}
+        </div>
+      </section>
+
+      {editor.ejemplos.length > 0 && (
+        <section className="pf-sec pf-claro">
+          <div className="pf-sec-cab">
+            <p className="pf-kicker">Resultados</p>
+            <h2>Antes y después</h2>
+          </div>
+          <div className="pf-ed-ejemplos">
+            {editor.ejemplos.map((x) => (
+              <AntesDespues key={x.despues} {...x} />
+            ))}
+          </div>
+        </section>
+      )}
+
+      <section id="precio" className="pf-sec pf-ed-precio">
+        <div className="pf-sec-cab">
+          <p className="pf-kicker">Precio</p>
+          <h2>{editor.precio ? 'Un solo pago' : 'Consultá el precio'}</h2>
+        </div>
+        {editor.precio && <p className="pf-monto">{editor.precio}</p>}
+        <p className="pf-bajada" style={{ maxWidth: 520, marginInline: 'auto' }}>
+          Escribime y te cuento cómo instalarlo, qué incluye y cómo lo pagás.
+        </p>
+        <div className="pf-ctas">
+          <a {...pedir} className="pf-btn">
+            {wa ? 'Escribime por WhatsApp' : 'Escribime'}
+          </a>
+        </div>
+      </section>
+
+      <footer className="pf-pie">
+        <span>
+          © {new Date().getFullYear()} {e.nombre}
+        </span>
+        <a href={inicio}>← Volver al inicio</a>
+      </footer>
+    </div>
+  );
+}

@@ -2,11 +2,13 @@
 
 import { useCallback, useEffect, useRef, useState } from 'react';
 
-type Foto = { id: string; categoria: string; thumb: string; web: string; w: number; h: number };
+type Foto = { id: string; categoria: string; thumb: string; web: string; w: number; h: number; alt?: string };
 type Cat = { id: string; nombre: string };
 
-export default function Galeria({ fotos, categorias }: { fotos: Foto[]; categorias: Cat[] }) {
+/** limite: cuántas fotos se ven antes de «Ver todas» (sin límite, se ven todas). */
+export default function Galeria({ fotos, categorias, limite }: { fotos: Foto[]; categorias: Cat[]; limite?: number }) {
   const [filtro, setFiltro] = useState<string>('todas');
+  const [todas, setTodas] = useState(false);
   const [abierta, setAbierta] = useState<number | null>(null);
   const toque = useRef<number | null>(null);
   const visibles = filtro === 'todas' ? fotos : fotos.filter((f) => f.categoria === filtro);
@@ -39,6 +41,7 @@ export default function Galeria({ fotos, categorias }: { fotos: Foto[]; categori
   }, [abierta, visibles]);
 
   const actual = abierta !== null ? visibles[abierta] : null;
+  const cortar = !!limite && !todas && visibles.length > limite;
 
   return (
     <>
@@ -53,12 +56,19 @@ export default function Galeria({ fotos, categorias }: { fotos: Foto[]; categori
       )}
 
       <div className="pf-mosaico">
-        {visibles.map((f, i) => (
+        {(cortar ? visibles.slice(0, limite) : visibles).map((f, i) => (
           <button key={f.id} className="pf-pieza" onClick={() => setAbierta(i)} aria-label="Ver foto en grande">
-            <img src={f.thumb} alt="" width={f.w} height={f.h} loading={i < 6 ? 'eager' : 'lazy'} decoding="async" />
+            <img src={f.thumb} alt={f.alt ?? ''} width={f.w} height={f.h} loading={i < 6 ? 'eager' : 'lazy'} decoding="async" />
           </button>
         ))}
       </div>
+      {cortar && (
+        <div className="pf-mas">
+          <button type="button" className="pf-btn pf-btn-2" onClick={() => setTodas(true)}>
+            Ver todas ({visibles.length})
+          </button>
+        </div>
+      )}
 
       {actual && (
         <div
@@ -75,7 +85,7 @@ export default function Galeria({ fotos, categorias }: { fotos: Foto[]; categori
             toque.current = null;
           }}
         >
-          <img key={actual.id} src={actual.web} alt="" width={actual.w} height={actual.h} onClick={(e) => e.stopPropagation()} />
+          <img key={actual.id} src={actual.web} alt={actual.alt ?? ''} width={actual.w} height={actual.h} onClick={(e) => e.stopPropagation()} />
           <button className="pf-visor-x" onClick={() => setAbierta(null)} aria-label="Cerrar">
             ✕
           </button>

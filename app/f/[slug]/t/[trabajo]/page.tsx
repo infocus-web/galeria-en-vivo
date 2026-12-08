@@ -6,7 +6,9 @@ import { dominioDeSlug } from '@/lib/dominios';
 import { baseDe, estudioPorSlug, waLink } from '../../datos';
 import Barra from '../../Barra';
 import Galeria from '../../Galeria';
+import { estiloDe } from '@/lib/estilos';
 import '../../portfolio.css';
+import '../../editorial.css';
 
 async function cargar(slug: string, trabajo: string) {
   const e = await estudioPorSlug(slug);
@@ -53,7 +55,7 @@ export default async function TrabajoPublico({ params }: { params: Promise<{ slu
   const fecha = t.fecha ? new Date(`${t.fecha}T12:00:00`).toLocaleDateString('es-AR', { day: 'numeric', month: 'long', year: 'numeric' }) : null;
 
   return (
-    <div className="pf" data-theme="oscuro">
+    <div className="pf" data-theme="oscuro" data-estilo={estiloDe(slug) ? 'editorial' : undefined}>
       <Barra>
         <a href={inicio} className="pf-logo">
           {e.nombre}
@@ -77,7 +79,7 @@ export default async function TrabajoPublico({ params }: { params: Promise<{ slu
         {t.descripcion && <p className="pf-bio pf-historia">{t.descripcion}</p>}
         <Galeria
           categorias={[]}
-          fotos={fotos.map((f) => ({ id: f.id, categoria: f.categoria, thumb: publicUrl(f.thumb_path), web: publicUrl(f.web_path), w: f.width, h: f.height }))}
+          fotos={fotos.map((f) => ({ id: f.id, categoria: f.categoria, thumb: publicUrl(f.thumb_path), web: publicUrl(f.web_path), w: f.width, h: f.height, alt: `${t.titulo}, foto de ${e.nombre}` }))}
         />
       </section>
 
