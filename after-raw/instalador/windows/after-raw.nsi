@@ -39,7 +39,7 @@ VIAddVersionKey /LANG=0 "ProductVersion" "${VERSION}"
 !define MUI_ABORTWARNING_TEXT "¿Seguro que querés cancelar la instalación de After RAW?"
 
 !define MUI_WELCOMEPAGE_TITLE "Bienvenido a After RAW"
-!define MUI_WELCOMEPAGE_TEXT "After RAW edita tus sesiones completas en Lightroom Classic con un clic: corrige la temperatura, el tinte y la exposición de cada foto y aprende de tus propias ediciones.$\r$\n$\r$\nAntes de seguir, cerrá Lightroom.$\r$\n$\r$\nHacé clic en Siguiente para continuar."
+!define MUI_WELCOMEPAGE_TEXT "After RAW edita tus sesiones completas en Lightroom Classic con un clic: corrige la temperatura, el tinte y la exposición de cada foto y aprende de tus propias ediciones.$\r$\n$\r$\nAntes de seguir, cerrá Lightroom.$\r$\n$\r$\nTocá Instalar para continuar."
 !insertmacro MUI_PAGE_WELCOME
 !define MUI_PAGE_HEADER_TEXT "Instalando After RAW"
 !define MUI_PAGE_HEADER_SUBTEXT "Esto tarda uno o dos minutos."
