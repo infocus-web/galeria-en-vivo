@@ -61,7 +61,11 @@ export default async function EditorPublico({ params }: { params: Promise<{ slug
       </Barra>
 
       <section className="pf-hero pf-ed-hero">
-        {portada && <img className="pf-hero-img" src={publicUrl(portada.web_path)} alt="" width={portada.width} height={portada.height} fetchPriority="high" />}
+        {editor.fondo ? (
+          <img className="pf-hero-img" src={editor.fondo} alt="" fetchPriority="high" />
+        ) : (
+          portada && <img className="pf-hero-img" src={publicUrl(portada.web_path)} alt="" width={portada.width} height={portada.height} fetchPriority="high" />
+        )}
         <div className="pf-hero-txt">
           <p className="pf-kicker">Para fotógrafos</p>
           <h1>{editor.nombre}</h1>
