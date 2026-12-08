@@ -2,6 +2,7 @@
 
 import { useActionState, useEffect, useRef, useState } from 'react';
 import { cambiarClaveCliente } from '../actions';
+import CampoClave from '../../cuenta/CampoClave';
 
 /** Botón «Cambiar clave» con un panelito que se abre debajo. */
 export default function CambiarClave() {
@@ -40,15 +41,15 @@ export default function CambiarClave() {
             <form action={accion} className="f">
               <label>
                 Clave actual
-                <input type="password" name="actual" autoComplete="current-password" required autoFocus />
+                <CampoClave name="actual" autoComplete="current-password" autoFocus />
               </label>
               <label>
                 Clave nueva (mínimo 6)
-                <input type="password" name="nueva" autoComplete="new-password" minLength={6} required />
+                <CampoClave name="nueva" autoComplete="new-password" minLength={6} />
               </label>
               <label>
                 Repetí la clave nueva
-                <input type="password" name="repetir" autoComplete="new-password" minLength={6} required />
+                <CampoClave name="repetir" autoComplete="new-password" minLength={6} />
               </label>
               {estado?.error && (
                 <p className="err" role="alert">

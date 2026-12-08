@@ -1,0 +1,13 @@
+/* Ojito de CampoClave: anda igual en la plataforma, el panel y los portfolios */
+.ct-clave { position: relative; display: block; }
+.ct-clave input { width: 100%; padding-right: 48px !important; }
+.ct-clave button {
+  position: absolute; top: 50%; right: 6px; transform: translateY(-50%);
+  display: grid; place-items: center; width: 36px; height: 36px; padding: 0;
+  border: 0; border-radius: 8px; background: transparent; color: inherit; opacity: .6; cursor: pointer;
+  transition: opacity .15s, background-color .15s, transform .15s cubic-bezier(.2, .8, .2, 1);
+}
+.ct-clave button[aria-pressed='true'] { opacity: .9; }
+.ct-clave button:active { transform: translateY(-50%) scale(.94); }
+.ct-clave button:focus-visible { outline: 2px solid currentColor; outline-offset: 1px; opacity: 1; }
+@media (hover: hover) and (pointer: fine) { .ct-clave button:hover { opacity: 1; background: rgba(127, 127, 127, .12); } }

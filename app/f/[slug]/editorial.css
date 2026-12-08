@@ -1,0 +1,193 @@
+/* ───────── Estilo «editorial» (solo estudios en lib/estilos.ts) ─────────
+   Secciones negro / blanco hueso alternadas, titulares serif en mayúsculas, etiquetas legibles. */
+.pf[data-estilo='editorial'] {
+  --pf-bg: #0e0d0c; --pf-fg: #f2efe9; --pf-2: #a8a29a; --pf-acc: #c8a27a; --pf-line: rgba(242,239,233,.14);
+  --pf-claro: #f3efe8; --pf-claro-fg: #1a1714; --pf-claro-2: #5f5850; --pf-claro-line: rgba(26,23,20,.14);
+  background: var(--pf-bg); color: var(--pf-fg);
+}
+
+/* Tipografía: titulares en mayúsculas espaciadas; etiquetas de 12px como mínimo */
+.pf[data-estilo='editorial'] .pf-sec h2 {
+  font-size: clamp(30px, 3.6vw, 46px); font-weight: 500; text-transform: uppercase; letter-spacing: .12em; line-height: 1.15;
+}
+.pf[data-estilo='editorial'] .pf-sec-cab { text-align: center; margin-bottom: clamp(36px, 5vw, 56px); }
+.pf[data-estilo='editorial'] .pf-sec-cab::after {
+  content: ''; display: block; width: 48px; height: 1px; background: var(--pf-acc); margin: 22px auto 0;
+}
+.pf[data-estilo='editorial'] .pf-kicker { font-size: 12px; letter-spacing: .3em; color: var(--pf-acc); font-weight: 500; }
+.pf[data-estilo='editorial'] .pf-nav nav { font-size: 12px; letter-spacing: .22em; }
+.pf[data-estilo='editorial'] .pf-logo { font-size: 16px; }
+.pf[data-estilo='editorial'] .pf-btn { font-size: 12px; letter-spacing: .22em; padding: 15px 30px; }
+.pf[data-estilo='editorial'] .pf-filtros { justify-content: center; display: flex; }
+.pf[data-estilo='editorial'] .pf-filtros button { font-size: 12px; letter-spacing: .2em; }
+.pf[data-estilo='editorial'] .pf-trabajo-txt small,
+.pf[data-estilo='editorial'] .pf-form label { font-size: 12px; letter-spacing: .2em; }
+.pf[data-estilo='editorial'] .pf-pie { font-size: 12px; }
+
+/* Portada: nombre grande centrado, rótulo arriba y dos botones */
+.pf[data-estilo='editorial'] .pf-hero::after {
+  background: linear-gradient(180deg, rgba(14,13,12,.35) 0%, rgba(14,13,12,.05) 35%, rgba(14,13,12,.35) 65%, rgba(14,13,12,.9) 100%);
+}
+.pf[data-estilo='editorial'] .pf-hero-txt { padding-bottom: clamp(56px, 12vh, 120px); }
+.pf[data-estilo='editorial'] .pf-hero h1 { font-weight: 500; font-size: clamp(34px, 6vw, 84px); letter-spacing: .14em; margin-right: -.14em; }
+.pf[data-estilo='editorial'] .pf-hero-sub { font-size: 13px; letter-spacing: .3em; color: rgba(242,239,233,.85); }
+.pf[data-estilo='editorial'] .pf-hero .pf-kicker { color: rgba(242,239,233,.75); margin-bottom: 18px; }
+.pf[data-estilo='editorial'] .pf-hero .pf-ctas { justify-content: center; margin-top: 36px; }
+.pf[data-estilo='editorial'] .pf-hero .pf-btn:first-child { background: var(--pf-fg); color: var(--pf-bg) !important; border-color: var(--pf-fg); }
+.pf[data-estilo='editorial'] .pf-hero .pf-btn:first-child:hover { background: transparent; color: var(--pf-fg) !important; }
+
+/* Trabajos: el primero grande, los demás al costado */
+@media (min-width: 900px) {
+  .pf[data-estilo='editorial'] .pf-trabajos { grid-template-columns: 1.6fr 1fr; gap: 24px; }
+  .pf[data-estilo='editorial'] .pf-trabajo:first-child { grid-row: span 2; }
+  .pf[data-estilo='editorial'] .pf-trabajo:first-child .pf-trabajo-img { aspect-ratio: auto; position: relative; min-height: 420px; }
+  .pf[data-estilo='editorial'] .pf-trabajo:first-child .pf-trabajo-img img { position: absolute; inset: 0; }
+  .pf[data-estilo='editorial'] .pf-trabajo:first-child { grid-template-rows: 1fr auto; }
+}
+.pf[data-estilo='editorial'] .pf-trabajo-img img { transition: transform .9s cubic-bezier(.2,.7,.2,1), filter .4s; }
+.pf[data-estilo='editorial'] .pf-trabajo:hover .pf-trabajo-img img { transform: scale(1.03); }
+
+/* Galería: «Ver todas» centrado */
+.pf-mas { display: flex; justify-content: center; margin-top: 36px; }
+
+/* Secciones claras, a todo el ancho */
+.pf[data-estilo='editorial'] .pf-claro {
+  --pf-fg: var(--pf-claro-fg); --pf-2: var(--pf-claro-2); --pf-line: var(--pf-claro-line); --pf-bg: var(--pf-claro);
+  color: var(--pf-claro-fg); background: var(--pf-claro);
+  box-shadow: 0 0 0 100vmax var(--pf-claro); clip-path: inset(0 -100vmax);
+  padding-bottom: clamp(72px, 12vw, 140px); margin-top: clamp(72px, 12vw, 140px);
+}
+.pf[data-estilo='editorial'] .pf-claro + .pf-claro { margin-top: 0; }
+.pf[data-estilo='editorial'] .pf-claro + .pf-sec:not(.pf-claro) { padding-top: clamp(72px, 12vw, 140px); }
+.pf[data-estilo='editorial'] .pf-claro .pf-kicker { color: #9a7650; }
+.pf[data-estilo='editorial'] .pf-claro .pf-btn-2 { border-color: rgba(26,23,20,.3); }
+.pf[data-estilo='editorial'] .pf-claro .pf-btn-2:hover { border-color: var(--pf-claro-fg); }
+.pf[data-estilo='editorial'] .pf-claro .pf-servicio-n { color: #9a7650; }
+.pf[data-estilo='editorial'] .pf-claro .pf-servicio li { color: var(--pf-claro-fg); }
+.pf[data-estilo='editorial'] .pf-claro .pf-servicio li::before { background: #9a7650; }
+.pf[data-estilo='editorial'] .pf-claro .pf-bio,
+.pf[data-estilo='editorial'] .pf-claro .pf-opinion blockquote { color: var(--pf-claro-fg); }
+.pf[data-estilo='editorial'] .pf-claro .pf-opinion { border-left-color: rgba(26,23,20,.25); }
+.pf[data-estilo='editorial'] .pf-servicio { padding-right: 32px; }
+
+/* Sobre mí: foto con marco de esquinas y firma */
+.pf[data-estilo='editorial'] .pf-sobre { align-items: center; }
+.pf[data-estilo='editorial'] .pf-sobre .pf-kicker { margin-bottom: 10px; }
+.pf[data-estilo='editorial'] .pf-sobre h2 { margin-bottom: 26px; }
+.pf-marco { position: relative; margin: 0; padding: 22px; max-width: 460px; justify-self: center; }
+.pf-marco img { display: block; width: 100%; aspect-ratio: 4 / 5; object-fit: cover; }
+.pf-marco::before, .pf-marco::after { content: ''; position: absolute; width: 64px; height: 64px; border: 2px solid currentColor; }
+.pf-marco::before { top: 0; left: 0; border-right: 0; border-bottom: 0; }
+.pf-marco::after { bottom: 0; right: 0; border-left: 0; border-top: 0; }
+.pf-firma {
+  font-family: 'Cormorant Garamond', serif; font-style: italic; font-size: 34px; margin: 26px 0 0; color: #9a7650; transform: rotate(-3deg);
+  transform-origin: left center; display: inline-block;
+}
+
+/* Banda del editor: foto fija de fondo, texto centrado */
+.pf-banda {
+  position: relative; isolation: isolate; overflow: hidden; margin-top: clamp(72px, 12vw, 140px);
+  min-height: clamp(420px, 70vh, 640px); display: grid; place-items: center; text-align: center; padding: 72px 20px;
+}
+.pf-banda-fondo { position: absolute; inset: 0; z-index: -2; background: #171717 center / cover no-repeat; }
+.pf-banda::after { content: ''; position: absolute; inset: 0; background: rgba(14,13,12,.66); z-index: -1; }
+.pf-banda-txt { max-width: 640px; }
+.pf-banda h2 { font-size: clamp(32px, 4.4vw, 56px); font-weight: 500; text-transform: uppercase; letter-spacing: .12em; line-height: 1.12; }
+.pf-banda .pf-bajada { color: rgba(242,239,233,.85); margin-inline: auto; }
+.pf-banda .pf-ctas { justify-content: center; }
+.pf-banda + .pf-claro, .pf-claro + .pf-banda { margin-top: 0; }
+@media (min-width: 1024px) and (hover: hover) { .pf-banda-fondo { background-attachment: fixed; } }
+
+/* Entrada suave de cada sección al aparecer */
+@supports (animation-timeline: view()) {
+  .pf[data-estilo='editorial'] .pf-sec-cab,
+  .pf[data-estilo='editorial'] .pf-trabajo,
+  .pf[data-estilo='editorial'] .pf-servicio,
+  .pf[data-estilo='editorial'] .pf-opinion {
+    animation: pf-sube linear both; animation-timeline: view(); animation-range: entry 0% entry 40%;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .pf[data-estilo='editorial'] * { animation: none !important; }
+  .pf-banda-fondo { background-attachment: scroll !important; }
+}
+
+/* ───────── Página del editor ───────── */
+.pf-ed-hero { min-height: 86svh; }
+/* Foto más tenue y una sombra suave detrás del texto, para que se lea bien */
+.pf[data-estilo='editorial'] .pf-ed-hero .pf-hero-img { filter: brightness(.9) saturate(.95); object-position: 60% 28%; }
+/* Fotos de fondo que se turnan (FondosHero): fundido de 1,4 s y un acercamiento lento de 1 a 1,05 */
+.pf-ed-fondos { position: absolute; inset: 0; overflow: hidden; background: #0e0d0c; }
+.pf-ed-fondo { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; opacity: 0; transition: opacity 1.4s ease-in-out; will-change: opacity, transform; }
+.pf-ed-fondo.activa { opacity: 1; }
+.pf-ed-fondo.activa, .pf-ed-fondo.saliendo { animation: pf-ed-acerca 8.5s linear both; }
+@keyframes pf-ed-acerca { from { transform: scale(1); } to { transform: scale(1.05); } }
+@media (prefers-reduced-motion: reduce) { .pf-ed-fondo { transition: none; animation: none !important; } }
+/* Texto a la izquierda, sobre la parte más oscura; la pareja y el sol quedan a la vista */
+.pf[data-estilo='editorial'] .pf-ed-hero { justify-items: start; align-items: center; }
+.pf[data-estilo='editorial'] .pf-ed-hero .pf-hero-txt { text-align: left; max-width: 760px; padding: 0 clamp(20px, 6vw, 96px); }
+.pf[data-estilo='editorial'] .pf-ed-hero h1 { margin-right: 0; }
+.pf[data-estilo='editorial'] .pf-ed-hero .pf-ctas { justify-content: flex-start; }
+.pf[data-estilo='editorial'] .pf-ed-hero::after {
+  background:
+    linear-gradient(90deg, rgba(14,13,12,.86) 0%, rgba(14,13,12,.6) 32%, rgba(14,13,12,.12) 62%, rgba(14,13,12,0) 100%),
+    linear-gradient(180deg, rgba(14,13,12,.3) 0%, rgba(14,13,12,0) 30%, rgba(14,13,12,0) 75%, rgba(14,13,12,.85) 100%);
+}
+@media (max-width: 700px) {
+  .pf[data-estilo='editorial'] .pf-ed-hero { align-items: end; }
+  .pf[data-estilo='editorial'] .pf-ed-hero .pf-hero-img { object-position: 62% 50%; }
+  .pf[data-estilo='editorial'] .pf-ed-hero .pf-hero-txt { padding-bottom: clamp(44px, 9vh, 96px); }
+  .pf[data-estilo='editorial'] .pf-ed-hero::after {
+    background: linear-gradient(180deg, rgba(14,13,12,.25) 0%, rgba(14,13,12,0) 30%, rgba(14,13,12,.55) 55%, rgba(14,13,12,.92) 100%);
+  }
+}
+.pf[data-estilo='editorial'] .pf-ed-hero .pf-bajada { color: rgba(242,239,233,.92); text-shadow: 0 1px 12px rgba(0,0,0,.6); }
+.pf-ed-pasos { display: grid; gap: 0; grid-template-columns: repeat(auto-fit, minmax(min(100%, 260px), 1fr)); border-top: 1px solid var(--pf-line); }
+.pf-ed-paso { padding: 36px 32px 36px 0; border-bottom: 1px solid var(--pf-line); display: grid; gap: 12px; align-content: start; }
+.pf-ed-paso span { font-size: 12px; letter-spacing: .2em; color: var(--pf-acc); }
+.pf-ed-paso h3 { font-family: 'Cormorant Garamond', serif; font-weight: 500; font-size: 28px; margin: 0; }
+.pf-ed-paso p { margin: 0; color: var(--pf-2); font-size: 15px; line-height: 1.7; }
+.pf-ed-ejemplos { display: grid; gap: 28px; grid-template-columns: repeat(auto-fit, minmax(min(100%, 420px), 1fr)); }
+.pf-ed-precio { text-align: center; padding-bottom: clamp(72px, 12vw, 140px); }
+.pf-ed-precio .pf-monto { font-family: 'Cormorant Garamond', serif; font-size: clamp(48px, 7vw, 80px); font-weight: 500; margin: 0; }
+.pf-ed-precio .pf-ctas { justify-content: center; }
+.pf-periodo { font-family: 'Inter', sans-serif; font-size: 14px; letter-spacing: .2em; text-transform: uppercase; color: var(--pf-2); }
+
+/* Videos del editor */
+.pf-ed-videos { display: grid; gap: 32px; grid-template-columns: repeat(auto-fit, minmax(min(100%, 480px), 1fr)); }
+.pf-ed-video { margin: 0; display: grid; gap: 14px; }
+.pf-ed-video-marco { aspect-ratio: 16 / 9; background: #000; border: 1px solid var(--pf-line); }
+.pf-ed-video-marco :is(iframe, video) { width: 100%; height: 100%; border: 0; display: block; }
+.pf-ed-video figcaption { font-size: 12px; letter-spacing: .2em; text-transform: uppercase; color: var(--pf-2); }
+
+/* Antes / después */
+.pf-ad { position: relative; overflow: hidden; aspect-ratio: 3 / 2; user-select: none; touch-action: pan-y; background: #171717; }
+.pf-ad img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; pointer-events: none; }
+.pf-ad-antes { clip-path: inset(0 calc(100% - var(--x, 50%)) 0 0); }
+.pf-ad-linea { position: absolute; top: 0; bottom: 0; left: var(--x, 50%); width: 2px; background: #fff; transform: translateX(-1px); pointer-events: none; }
+.pf-ad-linea::after {
+  content: '‹ ›'; position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%); width: 46px; height: 46px; border-radius: 50%;
+  background: #fff; color: #111; display: grid; place-items: center; font-size: 16px; letter-spacing: .1em;
+}
+.pf-ad-et { position: absolute; top: 14px; font-size: 11px; letter-spacing: .24em; text-transform: uppercase; background: rgba(0,0,0,.55); color: #fff; padding: 6px 10px; }
+.pf-ad-et.a { left: 14px; } .pf-ad-et.d { right: 14px; }
+.pf-ad input { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; cursor: ew-resize; margin: 0; }
+.pf-ad-titulo { margin: 12px 0 0; color: var(--pf-2); font-size: 14px; }
+
+/* Venta del editor */
+.pf-centro { text-align: center; max-width: 560px; margin-inline: auto !important; }
+.pf-centro a { text-decoration: underline; text-underline-offset: 4px; }
+.pf-ed-form { max-width: 460px; margin: 32px auto; text-align: left; }
+.pf-ed-form label small { text-transform: none; letter-spacing: 0; font-size: 12px; opacity: .7; }
+.pf-ed-form .pf-btn { justify-self: stretch; justify-content: center; }
+.pf-ed-listo { min-height: 80svh; padding-top: 140px !important; padding-bottom: clamp(72px, 12vw, 140px); }
+.pf-ed-paso .pf-btn { justify-self: start; margin-top: 6px; }
+
+/* Estilos de la comunidad (/editor/estilos) */
+.pf[data-estilo='editorial'] .pf-estilos-lista { display: grid; gap: 1px; background: var(--pf-line); border: 1px solid var(--pf-line); grid-template-columns: repeat(auto-fill, minmax(min(100%, 280px), 1fr)); margin-bottom: 64px; }
+.pf[data-estilo='editorial'] .pf-estilo { background: #0e0d0c; padding: 32px 28px; display: grid; gap: 8px; align-content: start; }
+.pf[data-estilo='editorial'] .pf-estilo h3 { font-family: 'Cormorant Garamond', serif; font-weight: 500; font-size: 30px; margin: 0; text-transform: uppercase; letter-spacing: .04em; }
+.pf[data-estilo='editorial'] .pf-estilo p { margin: 0; color: rgba(242,239,233,.78); }
+.pf[data-estilo='editorial'] .pf-estilo .pf-estilo-autor { color: var(--pf-acc); font-size: 14px; letter-spacing: .08em; }
+.pf[data-estilo='editorial'] .pf-estilo .pf-estilo-datos { font-size: 13px; color: rgba(242,239,233,.55); margin-top: 8px; }
+.pf[data-estilo='editorial'] .pf-estilos-como { margin-bottom: 48px; }

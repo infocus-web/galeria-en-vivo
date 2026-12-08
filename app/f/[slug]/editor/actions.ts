@@ -1,0 +1,71 @@
+'use server';
+
+import { cookies } from 'next/headers';
+import { redirect } from 'next/navigation';
+import { createClient } from '@supabase/supabase-js';
+import { db } from '@/lib/server';
+import { estiloDe } from '@/lib/estilos';
+import { COOKIE, planEditor } from '@/lib/editor-venta';
+import { baseDe } from '../datos';
+import { crearState, origen } from '@/lib/mp';
+
+export type EstadoPrueba = { error?: string } | null;
+
+const t = (f: FormData, k: string, max = 200) => String(f.get(k) ?? '').trim().slice(0, max);
+
+/** Comprueba correo y contraseña con Supabase Auth; devuelve el id de la cuenta o null. */
+async function ingresar(email: string, password: string) {
+  const sb = createClient(process.env.NEXT_PUBLIC_SUPABASE_URL!, process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!, {
+    auth: { persistSession: false },
+  });
+  const { data, error } = await sb.auth.signInWithPassword({ email, password });
+  return error ? null : (data.user?.id ?? null);
+}
+
+/** Recuerda la cuenta por 30 minutos (cookie firmada), para la vuelta de Mercado Pago y la descarga. */
+async function recordar(uid: string) {
+  (await cookies()).set(COOKIE, crearState(uid), { httpOnly: true, secure: true, sameSite: 'lax', maxAge: 30 * 60, path: '/' });
+}
+
+/** Crea la cuenta (o entra con una existente) y manda a Mercado Pago a activar la prueba gratis. */
+export async function empezarPrueba(slug: string, _: EstadoPrueba, f: FormData): Promise<EstadoPrueba> {
+  if (t(f, 'web')) return null; // trampa para robots
+  const editor = estiloDe(slug)?.editor;
+  if (!editor?.venta) return { error: 'La venta no está disponible.' };
+  const nombre = t(f, 'nombre', 100);
+  const email = t(f, 'email', 120).toLowerCase();
+  const password = String(f.get('password') ?? '');
+  if (!nombre) return { error: 'Escribí tu nombre.' };
+  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return { error: 'Revisá el correo: parece incompleto.' };
+  if (password.length < 8) return { error: 'La contraseña tiene que tener al menos 8 caracteres.' };
+
+  const { data: creada, error } = await db().auth.admin.createUser({ email, password, email_confirm: true, user_metadata: { nombre } });
+  let uid = creada?.user?.id ?? null;
+  if (error) {
+    // Ya tenía cuenta: entra con su contraseña
+    uid = await ingresar(email, password);
+    if (!uid) return { error: 'Ese correo ya tiene cuenta y la contraseña no coincide.' };
+  }
+  await recordar(uid!);
+
+  const base = (await origen()) + (await baseDe(slug));
+  let url: string;
+  try {
+    const plan = await planEditor({ nombre: editor.nombre, precio: editor.venta.precio, diasPrueba: editor.venta.diasPrueba, volver: `${base}/editor/listo` });
+    url = plan.url;
+  } catch (e) {
+    console.error('plan editor', e);
+    return { error: 'No pudimos conectar con Mercado Pago. Probá de nuevo en un rato.' };
+  }
+  redirect(url);
+}
+
+/** Para volver a descargar: entra con la cuenta y vuelve a la página de descarga. */
+export async function entrarParaDescargar(slug: string, _: EstadoPrueba, f: FormData): Promise<EstadoPrueba> {
+  const email = t(f, 'email', 120).toLowerCase();
+  const password = String(f.get('password') ?? '');
+  const uid = email && password ? await ingresar(email, password) : null;
+  if (!uid) return { error: 'El correo o la contraseña no coinciden.' };
+  await recordar(uid);
+  redirect(`${await baseDe(slug)}/editor/listo`);
+}
