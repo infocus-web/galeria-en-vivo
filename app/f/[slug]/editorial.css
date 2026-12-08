@@ -114,6 +114,14 @@
 
 /* ───────── Página del editor ───────── */
 .pf-ed-hero { min-height: 86svh; }
+/* Foto más tenue y una sombra suave detrás del texto, para que se lea bien */
+.pf[data-estilo='editorial'] .pf-ed-hero .pf-hero-img { filter: brightness(.62) saturate(.85); }
+.pf[data-estilo='editorial'] .pf-ed-hero::after {
+  background:
+    radial-gradient(ellipse 60% 48% at 50% 62%, rgba(14,13,12,.72) 0%, rgba(14,13,12,.35) 60%, rgba(14,13,12,0) 100%),
+    linear-gradient(180deg, rgba(14,13,12,.4) 0%, rgba(14,13,12,.2) 40%, rgba(14,13,12,.9) 100%);
+}
+.pf[data-estilo='editorial'] .pf-ed-hero .pf-bajada { color: rgba(242,239,233,.92); text-shadow: 0 1px 12px rgba(0,0,0,.6); }
 .pf-ed-pasos { display: grid; gap: 0; grid-template-columns: repeat(auto-fit, minmax(min(100%, 260px), 1fr)); border-top: 1px solid var(--pf-line); }
 .pf-ed-paso { padding: 36px 32px 36px 0; border-bottom: 1px solid var(--pf-line); display: grid; gap: 12px; align-content: start; }
 .pf-ed-paso span { font-size: 12px; letter-spacing: .2em; color: var(--pf-acc); }
