@@ -33,7 +33,7 @@ export async function generateMetadata({ params }: { params: Promise<{ slug: str
 const PASOS = [
   { t: 'Cargás la sesión', d: 'Abrís en Lightroom las fotos del evento o de la sesión, como siempre.' },
   { t: 'Elige las mejores', d: 'El editor separa las fotos que valen la pena de las repetidas, movidas o con ojos cerrados.' },
-  { t: 'Las edita con mi estilo', d: 'Aplica el color y la luz que uso en mis trabajos, foto por foto, y vos ajustás lo que quieras antes de exportar.' },
+  { t: 'Edita toda la sesión', d: 'Aplica color y luz consistentes foto por foto, y vos ajustás lo que quieras antes de exportar.' },
 ];
 
 export default async function EditorPublico({ params }: { params: Promise<{ slug: string }> }) {

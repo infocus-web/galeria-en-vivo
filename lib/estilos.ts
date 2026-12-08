@@ -25,7 +25,7 @@ export const ESTILOS: Record<string, EstiloEditorial> = {
     firma: 'Pablo Alderete',
     editor: {
       nombre: 'Editor para Lightroom',
-      bajada: 'El mismo estilo que ves en mis fotos, aplicado a las tuyas en minutos.',
+      bajada: 'Selecciona y edita sesiones completas en Lightroom en minutos, con un look parejo en todas las fotos.',
       ejemplos: [],
     },
   },
