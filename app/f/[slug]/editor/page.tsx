@@ -47,6 +47,12 @@ const PASOS = [
   { t: 'Aprende de vos', d: 'Con cada sesión que corregís aprende tu forma de editar. Podés compartir tu estilo con otros fotógrafos o usar el de ellos.' },
 ];
 
+/** Fecha del primer cobro (hoy + días de prueba), en palabras: "15 de diciembre". */
+function primerCobro(dias: number) {
+  const d = new Date(Date.now() + dias * 86400000);
+  return d.toLocaleDateString('es-AR', { day: 'numeric', month: 'long', timeZone: 'America/Argentina/Buenos_Aires' });
+}
+
 export default async function EditorPublico({ params }: { params: Promise<{ slug: string }> }) {
   const { slug } = await params;
   const [d, base] = await Promise.all([cargar(slug), baseDe(slug)]);
@@ -178,9 +184,23 @@ export default async function EditorPublico({ params }: { params: Promise<{ slug
         )}
         {editor.venta ? (
           <>
-            <p className="pf-bajada pf-centro">
-              {editor.venta.diasPrueba} días gratis. Después se cobra por Mercado Pago cada mes y lo cancelás cuando quieras.
-            </p>
+            <div className="pf-ed-hoy">
+              <p className="pf-ed-hoy-monto">
+                Hoy pagás <strong>$ 0</strong>
+              </p>
+              <ul>
+                <li>Los primeros {editor.venta.diasPrueba} días son gratis.</li>
+                <li>
+                  El primer cobro de {editor.precio} se hace el <strong>{primerCobro(editor.venta.diasPrueba)}</strong>, y después
+                  uno por mes.
+                </li>
+                <li>Si cancelás antes de esa fecha, no pagás nada.</li>
+              </ul>
+              <p className="pf-ed-hoy-nota">
+                Mercado Pago te va a pedir una tarjeta para el cobro de después de la prueba. Ahí vas a ver el precio por mes y la fecha:
+                hoy no se cobra.
+              </p>
+            </div>
             <FormPrueba accion={empezarPrueba.bind(null, slug)} boton={`Probar ${editor.venta.diasPrueba} días gratis`} />
             <p className="pf-bajada pf-centro">
               ¿Ya tenés cuenta? <a href={`${base}/editor/listo`}>Descargá el instalador</a>.

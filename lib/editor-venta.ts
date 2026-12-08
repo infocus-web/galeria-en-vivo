@@ -39,7 +39,11 @@ async function mp(path: string, init?: RequestInit) {
  */
 export async function planEditor(p: Plan): Promise<{ id: string; url: string }> {
   const sb = db();
-  const clave = `plan:${p.precio}:${p.diasPrueba}:${p.volver}`;
+  const motivo =
+    p.diasPrueba > 0
+      ? `${p.nombre}: ${p.diasPrueba} días gratis, después $ ${p.precio.toLocaleString('es-AR')} por mes`
+      : p.nombre;
+  const clave = `plan:${p.precio}:${p.diasPrueba}:${p.volver}:${motivo}`;
   const { data } = await sb.from('editor_ajustes').select('valor').eq('clave', clave).maybeSingle();
   if (data?.valor) {
     const guardado = JSON.parse(data.valor) as { id: string; url: string };
@@ -48,7 +52,7 @@ export async function planEditor(p: Plan): Promise<{ id: string; url: string }> 
   const plan = await mp('/preapproval_plan', {
     method: 'POST',
     body: JSON.stringify({
-      reason: p.nombre,
+      reason: motivo,
       auto_recurring: {
         frequency: 1,
         frequency_type: 'months',
