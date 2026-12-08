@@ -115,7 +115,9 @@ export async function sincronizar(preapprovalId: string, userId?: string) {
     const finPrueba = prueba?.frequency_type === 'days' ? new Date(s.date_created).getTime() + prueba.frequency * DIA : 0;
     const enPrueba = finPrueba > Date.now();
     const hasta = enPrueba ? finPrueba : (s.next_payment_date ? new Date(s.next_payment_date).getTime() : Date.now()) + GRACIA * DIA;
-    const { data: actual } = await sb.from('licencias').select('vence').eq('user_id', uid).maybeSingle();
+    const { data: actual } = await sb.from('licencias').select('estado,vence').eq('user_id', uid).maybeSingle();
+    // Licencia para siempre (regalo): no se toca
+    if (actual && actual.estado === 'activa' && actual.vence === null) return s;
     // Nunca acorta una licencia (por ejemplo una activada a mano)
     const vence = Math.max(hasta, actual?.vence ? new Date(actual.vence).getTime() : 0);
     await sb.from('licencias').upsert({ user_id: uid, estado: enPrueba ? 'prueba' : 'activa', vence: new Date(vence).toISOString() });

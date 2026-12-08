@@ -22,6 +22,7 @@ const I = {
   todos: 'M3 4h7v7H3zM14 4h7v7h-7zM3 15h7v6H3zM14 15h7v6h-7z',
   drive: 'M8.5 3h7l6 10.5-3.5 6h-12l-3.5-6zM8.5 3l6 10.5H21.5M2.5 13.5L8.5 3M6 19.5l3.5-6',
   comisiones: 'M19 5L5 19M7.5 9a1.5 1.5 0 1 0 0-3 1.5 1.5 0 0 0 0 3zM16.5 18a1.5 1.5 0 1 0 0-3 1.5 1.5 0 0 0 0 3z',
+  afterraw: 'M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18zM12 3l3 6M21 12l-6 1M16 20l-3-6M4 17l5-4M5 6l5 4',
   mas: 'M4 7h16M4 12h16M4 17h16',
   salir: 'M15 4h4v16h-4M10 8l-4 4 4 4M6 12h11',
 };
@@ -74,6 +75,7 @@ export default function MenuPlataforma({
         { href: '/panel/plataforma', texto: 'Fotógrafos', icono: I.fotografos, badge: pendientes, exacto: true },
         { href: '/panel/plataforma/eventos', texto: 'Todos los eventos', icono: I.todos },
         { href: '/panel/plataforma/comisiones', texto: 'Comisiones', icono: I.comisiones },
+        { href: '/panel/plataforma/after-raw', texto: 'After RAW', icono: I.afterraw },
         { href: '/panel/plataforma/drive', texto: 'Google Drive', icono: I.drive },
       ]
     : [];
