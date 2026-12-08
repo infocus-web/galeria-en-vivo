@@ -1,7 +1,7 @@
 import { NextResponse, type NextRequest } from 'next/server';
 import { createServerClient } from '@supabase/ssr';
 import { ADMIN_COOKIE, adminToken } from '@/lib/auth';
-import { slugDeHost } from '@/lib/dominios';
+import { dominioDeSlug, esDominioEditor, slugDeHost } from '@/lib/dominios';
 
 /** Rutas de la plataforma que necesitan revisar la sesión (lo demás pasa directo). */
 const CON_SESION = /^\/(admin|panel)(\/|$)|^\/(ingresar|registro|nueva-clave)$/;
@@ -10,7 +10,9 @@ export async function middleware(req: NextRequest) {
   const { pathname } = req.nextUrl;
 
   // Dominio propio de un portfolio (ej. pabloalderete.com): la portada es el portfolio del estudio.
-  const slug = slugDeHost(req.headers.get('host'));
+  const host = req.headers.get('host');
+  const slug = slugDeHost(host);
+  if (slug && esDominioEditor(host)) return dominioEditor(req, slug);
   if (slug) return dominioPortfolio(req, slug);
 
   if (!CON_SESION.test(pathname)) return NextResponse.next();
@@ -40,6 +42,33 @@ function dominioPortfolio(req: NextRequest, slug: string) {
   }
   if (pathname.startsWith('/contrato/')) return NextResponse.next();
   const destino = new URL(`${pathname}${req.nextUrl.search}`, process.env.NEXT_PUBLIC_SITE_URL || 'https://fotosenvivo.com');
+  return NextResponse.redirect(destino, 307);
+}
+
+/**
+ * Dominio propio del editor (ej. afterraw.app): la portada es la página del editor; /editor/listo y
+ * /editor/estilos se ven ahí mismo. Lo demás va al portfolio del estudio (o a la plataforma).
+ */
+function dominioEditor(req: NextRequest, slug: string) {
+  const { pathname } = req.nextUrl;
+  const reescribir = (destino: string) => {
+    const url = req.nextUrl.clone();
+    url.pathname = destino;
+    return NextResponse.rewrite(url);
+  };
+  if (pathname === '/') return reescribir(`/f/${slug}/editor`);
+  if (/^\/editor\/(listo|estilos)$/.test(pathname)) return reescribir(`/f/${slug}${pathname}`);
+  if (/^\/(listo|estilos)$/.test(pathname)) return reescribir(`/f/${slug}/editor${pathname}`);
+  if (pathname === '/editor' || pathname === `/f/${slug}/editor`) {
+    const url = req.nextUrl.clone();
+    url.pathname = '/';
+    return NextResponse.redirect(url, 308);
+  }
+  if (pathname.startsWith('/contrato/')) return NextResponse.next();
+  const portfolio = dominioDeSlug(slug);
+  const destino = portfolio
+    ? new URL(`${pathname}${req.nextUrl.search}`, `https://${portfolio}`)
+    : new URL(`${pathname}${req.nextUrl.search}`, process.env.NEXT_PUBLIC_SITE_URL || 'https://fotosenvivo.com');
   return NextResponse.redirect(destino, 307);
 }
 

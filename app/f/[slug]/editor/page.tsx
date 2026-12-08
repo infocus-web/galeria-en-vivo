@@ -2,9 +2,9 @@ import type { Metadata } from 'next';
 import { notFound } from 'next/navigation';
 import { publicUrl, siteUrl } from '@/lib/server';
 import { fotosPortfolio } from '@/lib/portfolio';
-import { dominioDeSlug } from '@/lib/dominios';
+import { dominioDeSlug, dominioEditorDeSlug } from '@/lib/dominios';
 import { estiloDe } from '@/lib/estilos';
-import { baseDe, estudioPorSlug, waLink } from '../datos';
+import { baseDe, estudioPorSlug, inicioDe, waLink } from '../datos';
 import Barra from '../Barra';
 import AntesDespues from '../AntesDespues';
 import FormPrueba from './FormPrueba';
@@ -24,12 +24,13 @@ export async function generateMetadata({ params }: { params: Promise<{ slug: str
   const { slug } = await params;
   const d = await cargar(slug);
   if (!d) return { title: 'Editor' };
+  const propio = dominioEditorDeSlug(slug);
   const dominio = dominioDeSlug(slug);
   return {
     title: `${d.editor.nombre} · ${d.e.nombre}`,
     description: d.editor.bajada,
     robots: { index: true, follow: true },
-    alternates: { canonical: dominio ? `https://${dominio}/editor` : `${siteUrl()}/f/${slug}/editor` },
+    alternates: { canonical: propio ? `https://${propio}/` : dominio ? `https://${dominio}/editor` : `${siteUrl()}/f/${slug}/editor` },
   };
 }
 
@@ -53,7 +54,7 @@ export default async function EditorPublico({ params }: { params: Promise<{ slug
   const { e, editor } = d;
   const fotos = await fotosPortfolio(e.id);
   const portada = fotos.find((f) => f.width > f.height * 1.2) ?? fotos[0];
-  const inicio = base || '/';
+  const inicio = await inicioDe(slug);
   const wa = e.whatsapp ? waLink(e.whatsapp, `¡Hola! Quiero saber más de ${editor.nombre}.`) : null;
   const pedir = wa ? { href: wa, target: '_blank', rel: 'noopener noreferrer' } : { href: `${inicio}#contacto` };
 

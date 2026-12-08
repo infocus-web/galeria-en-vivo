@@ -5,7 +5,7 @@ import { db } from '@/lib/server';
 import { leerState } from '@/lib/mp';
 import { estiloDe } from '@/lib/estilos';
 import { COOKIE, licenciaVigente, sincronizar } from '@/lib/editor-venta';
-import { baseDe, estudioPorSlug, waLink } from '../../datos';
+import { baseDe, estudioPorSlug, inicioDe, waLink } from '../../datos';
 import Barra from '../../Barra';
 import FormPrueba from '../FormPrueba';
 import { entrarParaDescargar } from '../actions';
@@ -28,7 +28,7 @@ export default async function Listo({
   const editor = estiloDe(slug)?.editor;
   if (!e || !editor?.venta) notFound();
   const base = await baseDe(slug);
-  const inicio = base || '/';
+  const inicio = await inicioDe(slug);
   const cookie = (await cookies()).get(COOKIE)?.value;
   const uid = cookie ? leerState(cookie) : null;
 

@@ -2,7 +2,7 @@ import type { Metadata } from 'next';
 import { notFound } from 'next/navigation';
 import { db } from '@/lib/server';
 import { estiloDe } from '@/lib/estilos';
-import { baseDe, estudioPorSlug } from '../../datos';
+import { baseDe, estudioPorSlug, inicioDe } from '../../datos';
 import Barra from '../../Barra';
 import '../../portfolio.css';
 import '../../editorial.css';
@@ -41,7 +41,7 @@ export default async function Estilos({ params }: { params: Promise<{ slug: stri
   return (
     <div className="pf" data-theme="oscuro" data-estilo="editorial">
       <Barra>
-        <a href={base || '/'} className="pf-logo">
+        <a href={await inicioDe(slug)} className="pf-logo">
           {e.nombre}
         </a>
         <nav aria-label="Secciones">
