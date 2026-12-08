@@ -1,0 +1,11 @@
+# mismas versiones que el plugin: los modelos (pickle de scikit-learn) se leen con la misma version
+numpy==2.5.3
+scipy==1.18.1
+scikit-learn==1.9.1
+joblib==1.6.0
+threadpoolctl==3.7.0
+pandas==3.1.2
+fastapi==0.165.0
+uvicorn==0.55.0
+httpx==0.29.0
+psycopg[binary]==3.3.9

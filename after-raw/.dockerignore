@@ -1,0 +1,10 @@
+*
+!aplicar.py
+!aprender.py
+!predecir.py
+!modelos/modelo.pkl
+!servidor/app.py
+!servidor/almacen.py
+!servidor/requirements.txt
+!servidor/Dockerfile
+!railway.json
