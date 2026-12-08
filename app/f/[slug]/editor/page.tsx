@@ -7,6 +7,8 @@ import { estiloDe } from '@/lib/estilos';
 import { baseDe, estudioPorSlug, waLink } from '../datos';
 import Barra from '../Barra';
 import AntesDespues from '../AntesDespues';
+import FormPrueba from './FormPrueba';
+import { empezarPrueba } from './actions';
 import '../portfolio.css';
 import '../editorial.css';
 
@@ -78,8 +80,8 @@ export default async function EditorPublico({ params }: { params: Promise<{ slug
           <h1>{editor.nombre}</h1>
           <p className="pf-bajada">{editor.bajada}</p>
           <div className="pf-ctas">
-            <a {...pedir} className="pf-btn">
-              Lo quiero
+            <a {...(editor.venta ? { href: '#precio' } : pedir)} className="pf-btn">
+              {editor.venta ? `Probar ${editor.venta.diasPrueba} días gratis` : 'Lo quiero'}
             </a>
             <a href="#como-funciona" className="pf-btn pf-btn-2">
               Cómo funciona
@@ -161,14 +163,26 @@ export default async function EditorPublico({ params }: { params: Promise<{ slug
             {editor.periodo && <small className="pf-periodo"> {editor.periodo}</small>}
           </p>
         )}
-        <p className="pf-bajada" style={{ maxWidth: 520, marginInline: 'auto' }}>
-          Escribime y te cuento cómo instalarlo, qué incluye y cómo lo pagás.
-        </p>
-        <div className="pf-ctas">
-          <a {...pedir} className="pf-btn">
-            {wa ? 'Escribime por WhatsApp' : 'Escribime'}
-          </a>
-        </div>
+        {editor.venta ? (
+          <>
+            <p className="pf-bajada pf-centro">
+              {editor.venta.diasPrueba} días gratis. Después se cobra por Mercado Pago cada mes y lo cancelás cuando quieras.
+            </p>
+            <FormPrueba accion={empezarPrueba.bind(null, slug)} boton={`Probar ${editor.venta.diasPrueba} días gratis`} />
+            <p className="pf-bajada pf-centro">
+              ¿Ya tenés cuenta? <a href={`${base}/editor/listo`}>Descargá el instalador</a>.
+            </p>
+          </>
+        ) : (
+          <>
+            <p className="pf-bajada pf-centro">Escribime y te cuento cómo instalarlo, qué incluye y cómo lo pagás.</p>
+            <div className="pf-ctas">
+              <a {...pedir} className="pf-btn">
+                {wa ? 'Escribime por WhatsApp' : 'Escribime'}
+              </a>
+            </div>
+          </>
+        )}
       </section>
 
       <footer className="pf-pie">

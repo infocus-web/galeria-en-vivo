@@ -27,13 +27,13 @@ function dominioPortfolio(req: NextRequest, slug: string) {
     return NextResponse.rewrite(url);
   }
   // Álbum de un trabajo (pabloalderete.com/t/<trabajo>) y página del editor (pabloalderete.com/editor)
-  if (/^\/t\/[a-z0-9-]+$/.test(pathname) || pathname === '/editor') {
+  if (/^\/t\/[a-z0-9-]+$/.test(pathname) || /^\/editor(\/listo)?$/.test(pathname)) {
     const url = req.nextUrl.clone();
     url.pathname = `/f/${slug}${pathname}`;
     return NextResponse.rewrite(url);
   }
   // Las direcciones largas de la plataforma pasan a las cortas del dominio
-  if (pathname === `/f/${slug}` || pathname.startsWith(`/f/${slug}/t/`) || pathname === `/f/${slug}/editor`) {
+  if (pathname === `/f/${slug}` || pathname.startsWith(`/f/${slug}/t/`) || pathname.startsWith(`/f/${slug}/editor`)) {
     const url = req.nextUrl.clone();
     url.pathname = pathname.slice(`/f/${slug}`.length) || '/';
     return NextResponse.redirect(url, 308);

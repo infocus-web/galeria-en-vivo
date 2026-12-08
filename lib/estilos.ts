@@ -21,6 +21,8 @@ export type EstiloEditorial = {
     precio?: string;
     /** Videos (link de YouTube o ruta de un .mp4 en /public). Sin videos, esa sección no aparece. */
     videos?: { titulo: string; url: string }[];
+    /** Venta con Mercado Pago (suscripción mensual con prueba gratis). Sin esto, el botón lleva a WhatsApp. */
+    venta?: { precio: number; diasPrueba: number };
     /** Si es suscripción, cada cuánto se paga ("por mes"). Sin período, es un solo pago. */
     periodo?: string;
   };
@@ -36,6 +38,7 @@ export const ESTILOS: Record<string, EstiloEditorial> = {
       ejemplos: [],
       precio: '$ 25.000',
       periodo: 'por mes',
+      venta: { precio: 25000, diasPrueba: 7 },
     },
   },
 };
