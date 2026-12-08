@@ -15,12 +15,18 @@ export type EstiloEditorial = {
     bajada: string;
     /** Foto de fondo de la portada del editor y de su banda en la portada (ruta en /public). */
     fondo?: string;
+    /** Misma foto más chica (1280 px), para celulares. */
+    fondoChico?: string;
+    /** Fotos que se van turnando de fondo en la portada del editor (la primera es la que carga primero). */
+    fondos?: { src: string; chico?: string; pos?: string; brillo?: number }[];
     /** Pares antes/después (rutas en /public). Sin pares, esa sección no aparece. */
     ejemplos: Antes[];
     /** Precio en texto ("$ 25.000" o "USD 29"). Sin precio, se consulta por WhatsApp. */
     precio?: string;
     /** Videos (link de YouTube o ruta de un .mp4 en /public). Sin videos, esa sección no aparece. */
     videos?: { titulo: string; url: string }[];
+    /** Venta con Mercado Pago (suscripción mensual con prueba gratis). Sin esto, el botón lleva a WhatsApp. */
+    venta?: { precio: number; diasPrueba: number };
     /** Si es suscripción, cada cuánto se paga ("por mes"). Sin período, es un solo pago. */
     periodo?: string;
   };
@@ -32,10 +38,20 @@ export const ESTILOS: Record<string, EstiloEditorial> = {
     editor: {
       nombre: 'After RAW',
       bajada: 'Selecciona y edita sesiones completas en Lightroom en minutos, con un look parejo en todas las fotos.',
-      fondo: '/portfolio/pablo-alderete/dbcf692f-2abb-40b2-a3fa-50b1c3b5e6d8.jpg',
+      fondo: '/portfolio/pablo-alderete/after-raw-hero-2560.jpg',
+      fondoChico: '/portfolio/pablo-alderete/after-raw-hero-1280.jpg',
+      fondos: [
+        { src: '/portfolio/pablo-alderete/after-raw-hero-2560.jpg', chico: '/portfolio/pablo-alderete/after-raw-hero-1280.jpg', pos: '60% 30%', brillo: 0.9 },
+        { src: '/portfolio/pablo-alderete/after-raw-hero-2-2560.jpg', chico: '/portfolio/pablo-alderete/after-raw-hero-2-1280.jpg', pos: '55% 38%', brillo: 0.72 },
+        { src: '/portfolio/pablo-alderete/after-raw-hero-3-2560.jpg', chico: '/portfolio/pablo-alderete/after-raw-hero-3-1280.jpg', pos: '60% 42%', brillo: 0.85 },
+        { src: '/portfolio/pablo-alderete/after-raw-hero-4-2560.jpg', chico: '/portfolio/pablo-alderete/after-raw-hero-4-1280.jpg', pos: '50% 55%', brillo: 0.88 },
+        { src: '/portfolio/pablo-alderete/after-raw-hero-5-2560.jpg', chico: '/portfolio/pablo-alderete/after-raw-hero-5-1280.jpg', pos: '50% 40%', brillo: 0.62 },
+        { src: '/portfolio/pablo-alderete/after-raw-hero-6-2560.jpg', chico: '/portfolio/pablo-alderete/after-raw-hero-6-1280.jpg', pos: '35% 35%', brillo: 0.78 },
+      ],
       ejemplos: [],
       precio: '$ 25.000',
       periodo: 'por mes',
+      venta: { precio: 25000, diasPrueba: 7 },
     },
   },
 };

@@ -2,11 +2,14 @@ import type { Metadata } from 'next';
 import { notFound } from 'next/navigation';
 import { publicUrl, siteUrl } from '@/lib/server';
 import { fotosPortfolio } from '@/lib/portfolio';
-import { dominioDeSlug } from '@/lib/dominios';
+import { dominioDeSlug, dominioEditorDeSlug } from '@/lib/dominios';
 import { estiloDe } from '@/lib/estilos';
-import { baseDe, estudioPorSlug, waLink } from '../datos';
+import { baseDe, estudioPorSlug, inicioDe, waLink } from '../datos';
 import Barra from '../Barra';
 import AntesDespues from '../AntesDespues';
+import FormPrueba from './FormPrueba';
+import FondosHero from './FondosHero';
+import { empezarPrueba } from './actions';
 import '../portfolio.css';
 import '../editorial.css';
 
@@ -21,12 +24,13 @@ export async function generateMetadata({ params }: { params: Promise<{ slug: str
   const { slug } = await params;
   const d = await cargar(slug);
   if (!d) return { title: 'Editor' };
+  const propio = dominioEditorDeSlug(slug);
   const dominio = dominioDeSlug(slug);
   return {
     title: `${d.editor.nombre} · ${d.e.nombre}`,
     description: d.editor.bajada,
     robots: { index: true, follow: true },
-    alternates: { canonical: dominio ? `https://${dominio}/editor` : `${siteUrl()}/f/${slug}/editor` },
+    alternates: { canonical: propio ? `https://${propio}/` : dominio ? `https://${dominio}/editor` : `${siteUrl()}/f/${slug}/editor` },
   };
 }
 
@@ -40,6 +44,7 @@ const PASOS = [
   { t: 'Cargás la sesión', d: 'Abrís en Lightroom las fotos del evento o de la sesión, como siempre.' },
   { t: 'Elige las mejores', d: 'El editor separa las fotos que valen la pena de las repetidas, movidas o con ojos cerrados.' },
   { t: 'Edita toda la sesión', d: 'Aplica color y luz consistentes foto por foto, y vos ajustás lo que quieras antes de exportar.' },
+  { t: 'Aprende de vos', d: 'Con cada sesión que corregís aprende tu forma de editar. Podés compartir tu estilo con otros fotógrafos o usar el de ellos.' },
 ];
 
 export default async function EditorPublico({ params }: { params: Promise<{ slug: string }> }) {
@@ -49,7 +54,7 @@ export default async function EditorPublico({ params }: { params: Promise<{ slug
   const { e, editor } = d;
   const fotos = await fotosPortfolio(e.id);
   const portada = fotos.find((f) => f.width > f.height * 1.2) ?? fotos[0];
-  const inicio = base || '/';
+  const inicio = await inicioDe(slug);
   const wa = e.whatsapp ? waLink(e.whatsapp, `¡Hola! Quiero saber más de ${editor.nombre}.`) : null;
   const pedir = wa ? { href: wa, target: '_blank', rel: 'noopener noreferrer' } : { href: `${inicio}#contacto` };
 
@@ -63,13 +68,23 @@ export default async function EditorPublico({ params }: { params: Promise<{ slug
           <a href={`${inicio}#trabajos`}>Trabajos</a>
           <a href="#como-funciona">Cómo funciona</a>
           {editor.videos && editor.videos.length > 0 && <a href="#videos">Videos</a>}
+          {editor.venta && <a href={`${base}/editor/estilos`}>Estilos</a>}
           <a href="#precio">Precio</a>
         </nav>
       </Barra>
 
       <section className="pf-hero pf-ed-hero">
-        {editor.fondo ? (
-          <img className="pf-hero-img" src={editor.fondo} alt="" fetchPriority="high" />
+        {editor.fondos?.length ? (
+          <FondosHero fotos={editor.fondos} />
+        ) : editor.fondo ? (
+          <img
+            className="pf-hero-img"
+            src={editor.fondo}
+            srcSet={editor.fondoChico ? `${editor.fondoChico} 1280w, ${editor.fondo} 2560w` : undefined}
+            sizes="100vw"
+            alt=""
+            fetchPriority="high"
+          />
         ) : (
           portada && <img className="pf-hero-img" src={publicUrl(portada.web_path)} alt="" width={portada.width} height={portada.height} fetchPriority="high" />
         )}
@@ -78,8 +93,8 @@ export default async function EditorPublico({ params }: { params: Promise<{ slug
           <h1>{editor.nombre}</h1>
           <p className="pf-bajada">{editor.bajada}</p>
           <div className="pf-ctas">
-            <a {...pedir} className="pf-btn">
-              Lo quiero
+            <a {...(editor.venta ? { href: '#precio' } : pedir)} className="pf-btn">
+              {editor.venta ? `Probar ${editor.venta.diasPrueba} días gratis` : 'Lo quiero'}
             </a>
             <a href="#como-funciona" className="pf-btn pf-btn-2">
               Cómo funciona
@@ -161,14 +176,26 @@ export default async function EditorPublico({ params }: { params: Promise<{ slug
             {editor.periodo && <small className="pf-periodo"> {editor.periodo}</small>}
           </p>
         )}
-        <p className="pf-bajada" style={{ maxWidth: 520, marginInline: 'auto' }}>
-          Escribime y te cuento cómo instalarlo, qué incluye y cómo lo pagás.
-        </p>
-        <div className="pf-ctas">
-          <a {...pedir} className="pf-btn">
-            {wa ? 'Escribime por WhatsApp' : 'Escribime'}
-          </a>
-        </div>
+        {editor.venta ? (
+          <>
+            <p className="pf-bajada pf-centro">
+              {editor.venta.diasPrueba} días gratis. Después se cobra por Mercado Pago cada mes y lo cancelás cuando quieras.
+            </p>
+            <FormPrueba accion={empezarPrueba.bind(null, slug)} boton={`Probar ${editor.venta.diasPrueba} días gratis`} />
+            <p className="pf-bajada pf-centro">
+              ¿Ya tenés cuenta? <a href={`${base}/editor/listo`}>Descargá el instalador</a>.
+            </p>
+          </>
+        ) : (
+          <>
+            <p className="pf-bajada pf-centro">Escribime y te cuento cómo instalarlo, qué incluye y cómo lo pagás.</p>
+            <div className="pf-ctas">
+              <a {...pedir} className="pf-btn">
+                {wa ? 'Escribime por WhatsApp' : 'Escribime'}
+              </a>
+            </div>
+          </>
+        )}
       </section>
 
       <footer className="pf-pie">

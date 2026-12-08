@@ -1,0 +1,127 @@
+import 'server-only';
+import { db } from '@/lib/server';
+
+/**
+ * Venta del editor para Lightroom con Mercado Pago (suscripción con prueba gratis).
+ * Cobra con la cuenta de la plataforma (MP_ACCESS_TOKEN). La licencia que lee el plugin
+ * vive en la tabla `licencias` (estado + vence).
+ */
+
+const API = 'https://api.mercadopago.com';
+/** Cookie firmada con la cuenta del comprador (30 minutos). */
+export const COOKIE = 'editor_cuenta';
+const DIA = 24 * 3600 * 1000;
+/** Días de margen después del cobro esperado, por si Mercado Pago reintenta. */
+const GRACIA = 3;
+
+export type Plan = { nombre: string; precio: number; diasPrueba: number; volver: string };
+
+const token = () => {
+  const t = process.env.MP_ACCESS_TOKEN;
+  if (!t) throw new Error('Falta MP_ACCESS_TOKEN');
+  return t;
+};
+
+async function mp(path: string, init?: RequestInit) {
+  const r = await fetch(`${API}${path}`, {
+    ...init,
+    headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token()}`, ...(init?.headers || {}) },
+    cache: 'no-store',
+  });
+  const data = await r.json().catch(() => ({}));
+  if (!r.ok) throw new Error(data.message || `Mercado Pago respondió ${r.status}`);
+  return data;
+}
+
+/**
+ * Plan de suscripción (con la prueba gratis). Se crea una sola vez y se guarda su id;
+ * si cambia el precio, los días de prueba o la dirección de vuelta, se crea uno nuevo.
+ */
+export async function planEditor(p: Plan): Promise<{ id: string; url: string }> {
+  const sb = db();
+  const clave = `plan:${p.precio}:${p.diasPrueba}:${p.volver}`;
+  const { data } = await sb.from('editor_ajustes').select('valor').eq('clave', clave).maybeSingle();
+  if (data?.valor) {
+    const guardado = JSON.parse(data.valor) as { id: string; url: string };
+    return guardado;
+  }
+  const plan = await mp('/preapproval_plan', {
+    method: 'POST',
+    body: JSON.stringify({
+      reason: p.nombre,
+      auto_recurring: {
+        frequency: 1,
+        frequency_type: 'months',
+        transaction_amount: p.precio,
+        currency_id: 'ARS',
+        ...(p.diasPrueba > 0 ? { free_trial: { frequency: p.diasPrueba, frequency_type: 'days' } } : {}),
+      },
+      back_url: p.volver,
+    }),
+  });
+  const guardado = { id: String(plan.id), url: String(plan.init_point) };
+  await sb.from('editor_ajustes').upsert({ clave, valor: JSON.stringify(guardado) });
+  return guardado;
+}
+
+type Preapproval = {
+  id: string;
+  status: string;
+  preapproval_plan_id?: string;
+  date_created: string;
+  next_payment_date?: string;
+  auto_recurring?: { free_trial?: { frequency: number; frequency_type: string } };
+};
+
+export const leerSuscripcion = (id: string) => mp(`/preapproval/${encodeURIComponent(id)}`) as Promise<Preapproval>;
+
+/** Cobro de una suscripción → id de la suscripción a la que pertenece. */
+export async function suscripcionDeCobro(cobroId: string) {
+  const c = (await mp(`/authorized_payments/${encodeURIComponent(cobroId)}`)) as { preapproval_id?: string };
+  return c.preapproval_id ?? null;
+}
+
+/**
+ * Vuelve a leer la suscripción en Mercado Pago y deja la licencia al día.
+ * - authorized dentro de la prueba: «prueba» hasta el fin de la prueba.
+ * - authorized después: «activa» hasta el próximo cobro + unos días de margen.
+ * - pausada o cancelada: no se toca el vencimiento (lo ya pagado se respeta) y vence sola.
+ * userId solo hace falta la primera vez (desde la página de vuelta); después se busca por la suscripción.
+ */
+export async function sincronizar(preapprovalId: string, userId?: string) {
+  const s = await leerSuscripcion(preapprovalId);
+  const sb = db();
+  let uid = userId;
+  if (!uid) {
+    const { data } = await sb.from('editor_suscripciones').select('user_id').eq('mp_preapproval_id', preapprovalId).maybeSingle();
+    uid = data?.user_id;
+  }
+  if (!uid) return null; // todavía no volvió de Mercado Pago: lo engancha la página de vuelta
+
+  await sb.from('editor_suscripciones').upsert({
+    mp_preapproval_id: preapprovalId,
+    user_id: uid,
+    estado: s.status,
+    proximo_cobro: s.next_payment_date ?? null,
+    actualizado: new Date().toISOString(),
+  });
+
+  if (s.status === 'authorized') {
+    const prueba = s.auto_recurring?.free_trial;
+    const finPrueba = prueba?.frequency_type === 'days' ? new Date(s.date_created).getTime() + prueba.frequency * DIA : 0;
+    const enPrueba = finPrueba > Date.now();
+    const hasta = enPrueba ? finPrueba : (s.next_payment_date ? new Date(s.next_payment_date).getTime() : Date.now()) + GRACIA * DIA;
+    const { data: actual } = await sb.from('licencias').select('vence').eq('user_id', uid).maybeSingle();
+    // Nunca acorta una licencia (por ejemplo una activada a mano)
+    const vence = Math.max(hasta, actual?.vence ? new Date(actual.vence).getTime() : 0);
+    await sb.from('licencias').upsert({ user_id: uid, estado: enPrueba ? 'prueba' : 'activa', vence: new Date(vence).toISOString() });
+  }
+  return s;
+}
+
+export async function licenciaVigente(userId: string) {
+  const { data } = await db().from('licencias').select('estado,vence').eq('user_id', userId).maybeSingle();
+  if (!data) return null;
+  const ok = !data.vence || new Date(data.vence).getTime() > Date.now();
+  return { ...data, ok } as { estado: string; vence: string | null; ok: boolean };
+}
