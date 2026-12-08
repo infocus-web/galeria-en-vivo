@@ -1,7 +1,8 @@
 'use client';
 
 import { startTransition, useActionState, useRef } from 'react';
-import { regalar } from './actions';
+import CampoClave from '@/app/cuenta/CampoClave';
+import { entrarAdmin, regalar } from './acciones';
 
 export function FormRegalo() {
   const [estado, accion, pending] = useActionState(regalar, null);
@@ -65,5 +66,31 @@ export function FormRegalo() {
         </div>
       )}
     </>
+  );
+}
+
+export function FormEntrar() {
+  const [estado, accion, pending] = useActionState(entrarAdmin, null);
+  return (
+    <form action={accion} className="f ar-regalo">
+      <label>
+        Correo
+        <input type="email" name="email" required autoComplete="email" />
+      </label>
+      <label>
+        Contraseña
+        <CampoClave autoComplete="current-password" />
+      </label>
+      <div className="row cm-acc">
+        <button className="btn" disabled={pending}>
+          {pending ? 'Entrando…' : 'Entrar'}
+        </button>
+        {estado?.error && (
+          <span className="err" role="alert">
+            {estado.error}
+          </span>
+        )}
+      </div>
+    </form>
   );
 }

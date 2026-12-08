@@ -64,12 +64,35 @@ function dominioEditor(req: NextRequest, slug: string) {
     url.pathname = '/';
     return NextResponse.redirect(url, 308);
   }
+  if (pathname === '/admin') return conSesion(req, `/f/${slug}/editor/admin`);
   if (pathname.startsWith('/contrato/')) return NextResponse.next();
   const portfolio = dominioDeSlug(slug);
   const destino = portfolio
     ? new URL(`${pathname}${req.nextUrl.search}`, `https://${portfolio}`)
     : new URL(`${pathname}${req.nextUrl.search}`, process.env.NEXT_PUBLIC_SITE_URL || 'https://fotosenvivo.com');
   return NextResponse.redirect(destino, 307);
+}
+
+/** Reescribe a `destino` renovando antes la sesión de Supabase Auth (para páginas con ingreso fuera de /panel). */
+async function conSesion(req: NextRequest, destino: string) {
+  const url = req.nextUrl.clone();
+  url.pathname = destino;
+  let res = NextResponse.rewrite(url, { request: req });
+  if (!process.env.NEXT_PUBLIC_SUPABASE_URL || !process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY) return res;
+  const supabase = createServerClient(process.env.NEXT_PUBLIC_SUPABASE_URL, process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY, {
+    cookies: {
+      getAll() {
+        return req.cookies.getAll();
+      },
+      setAll(list) {
+        list.forEach(({ name, value }) => req.cookies.set(name, value));
+        res = NextResponse.rewrite(url, { request: req });
+        list.forEach(({ name, value, options }) => res.cookies.set(name, value, options));
+      },
+    },
+  });
+  await supabase.auth.getUser();
+  return res;
 }
 
 /** /admin: contraseña de respaldo; con cuenta de admin redirige a la plataforma unificada. */
