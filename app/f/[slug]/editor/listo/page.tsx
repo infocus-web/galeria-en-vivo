@@ -48,10 +48,16 @@ export default async function Listo({
   }
 
   const lic = uid ? await licenciaVigente(uid) : null;
-  let descarga: string | null = null;
+  // instaladores en el bucket privado "editor"; el link vale 10 minutos
+  const descargas: { sistema: string; url: string }[] = [];
   if (lic?.ok) {
-    const { data } = await db().storage.from('editor').createSignedUrl('instalador.zip', 600, { download: true });
-    descarga = data?.signedUrl ?? null;
+    for (const [sistema, archivo] of [
+      ['Windows', 'instalador-windows.exe'],
+      ['Mac', 'instalador-mac.pkg'],
+    ] as const) {
+      const { data } = await db().storage.from('editor').createSignedUrl(archivo, 600, { download: `AfterRAW-${sistema}${archivo.slice(archivo.lastIndexOf('.'))}` });
+      if (data?.signedUrl) descargas.push({ sistema, url: data.signedUrl });
+    }
   }
   const vence = lic?.vence ? new Date(lic.vence).toLocaleDateString('es-AR', { day: 'numeric', month: 'long' }) : null;
   const wa = e.whatsapp ? waLink(e.whatsapp, `¡Hola! Tengo una consulta sobre ${editor.nombre}.`) : null;
@@ -83,10 +89,14 @@ export default async function Listo({
               <p>
                 {lic.estado === 'prueba' ? `Tu prueba gratis dura hasta el ${vence}.` : vence ? `Tu suscripción está al día hasta el ${vence}.` : 'Tu licencia está activa.'}
               </p>
-              {descarga ? (
-                <a href={descarga} className="pf-btn">
-                  Descargar
-                </a>
+              {descargas.length ? (
+                <div className="pf-ctas">
+                  {descargas.map((d) => (
+                    <a key={d.sistema} href={d.url} className="pf-btn">
+                      Descargar para {d.sistema}
+                    </a>
+                  ))}
+                </div>
               ) : (
                 <p>El instalador se está actualizando. Escribinos y te lo mandamos.</p>
               )}
@@ -94,7 +104,10 @@ export default async function Listo({
             <article className="pf-ed-paso">
               <span>02</span>
               <h3>Instalalo</h3>
-              <p>Descomprimí el zip, cerrá Lightroom y hacé doble clic en INSTALAR (en Mac, instalar.command).</p>
+              <p>
+                Cerrá Lightroom, abrí el archivo que bajaste y seguí los pasos. Si Windows avisa que protegió tu PC, tocá
+                «Más información» y «Ejecutar de todas formas». En Mac, la primera vez hacé clic derecho sobre el archivo y elegí «Abrir».
+              </p>
             </article>
             <article className="pf-ed-paso">
               <span>03</span>
