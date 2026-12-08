@@ -19,6 +19,8 @@ export type EstiloEditorial = {
     ejemplos: Antes[];
     /** Precio en texto ("$ 25.000" o "USD 29"). Sin precio, se consulta por WhatsApp. */
     precio?: string;
+    /** Si es suscripción, cada cuánto se paga ("por mes"). Sin período, es un solo pago. */
+    periodo?: string;
   };
 };
 
@@ -30,6 +32,8 @@ export const ESTILOS: Record<string, EstiloEditorial> = {
       bajada: 'Selecciona y edita sesiones completas en Lightroom en minutos, con un look parejo en todas las fotos.',
       fondo: '/portfolio/pablo-alderete/dbcf692f-2abb-40b2-a3fa-50b1c3b5e6d8.jpg',
       ejemplos: [],
+      precio: '$ 25.000',
+      periodo: 'por mes',
     },
   },
 };

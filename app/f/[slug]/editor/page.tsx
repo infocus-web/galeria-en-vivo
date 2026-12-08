@@ -114,9 +114,14 @@ export default async function EditorPublico({ params }: { params: Promise<{ slug
       <section id="precio" className="pf-sec pf-ed-precio">
         <div className="pf-sec-cab">
           <p className="pf-kicker">Precio</p>
-          <h2>{editor.precio ? 'Un solo pago' : 'Consultá el precio'}</h2>
+          <h2>{!editor.precio ? 'Consultá el precio' : editor.periodo ? 'Suscripción' : 'Un solo pago'}</h2>
         </div>
-        {editor.precio && <p className="pf-monto">{editor.precio}</p>}
+        {editor.precio && (
+          <p className="pf-monto">
+            {editor.precio}
+            {editor.periodo && <small className="pf-periodo"> {editor.periodo}</small>}
+          </p>
+        )}
         <p className="pf-bajada" style={{ maxWidth: 520, marginInline: 'auto' }}>
           Escribime y te cuento cómo instalarlo, qué incluye y cómo lo pagás.
         </p>

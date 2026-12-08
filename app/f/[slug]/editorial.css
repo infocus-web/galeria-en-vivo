@@ -123,6 +123,7 @@
 .pf-ed-precio { text-align: center; padding-bottom: clamp(72px, 12vw, 140px); }
 .pf-ed-precio .pf-monto { font-family: 'Cormorant Garamond', serif; font-size: clamp(48px, 7vw, 80px); font-weight: 500; margin: 0; }
 .pf-ed-precio .pf-ctas { justify-content: center; }
+.pf-periodo { font-family: 'Inter', sans-serif; font-size: 14px; letter-spacing: .2em; text-transform: uppercase; color: var(--pf-2); }
 
 /* Antes / después */
 .pf-ad { position: relative; overflow: hidden; aspect-ratio: 3 / 2; user-select: none; touch-action: pan-y; background: #171717; }
