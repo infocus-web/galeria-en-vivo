@@ -6,5 +6,4 @@
 !servidor/app.py
 !servidor/almacen.py
 !servidor/requirements.txt
-!servidor/Dockerfile
-!railway.json
+!Dockerfile

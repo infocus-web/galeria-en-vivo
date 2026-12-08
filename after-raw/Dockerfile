@@ -1,4 +1,4 @@
-# Se construye desde la carpeta del proyecto (railway.json lo indica):  docker build -f servidor/Dockerfile .
+# Railway lo construye desde la carpeta after-raw (Root Directory) con este Dockerfile.
 FROM python:3.12-slim
 WORKDIR /app
 ENV PYTHONDONTWRITEBYTECODE=1 PYTHONUNBUFFERED=1
