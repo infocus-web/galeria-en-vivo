@@ -51,7 +51,8 @@ end
 -- Corre Python con los argumentos dados. Devuelve el codigo de salida y lo que escribio (stdout + stderr).
 -- Tiene que llamarse desde una tarea (LrTasks).
 function Comun.python(prefs, argumentos)
-	local partes = { '"' .. prefs.python .. '"' }
+	-- -X utf8: Python lee y escribe en UTF-8 como Lightroom (si no, en Windows los acentos salen rotos)
+	local partes = { '"' .. prefs.python .. '"', '-X', 'utf8' }
 	for _, a in ipairs(argumentos) do partes[#partes + 1] = '"' .. a .. '"' end
 	local log = Comun.temporal('after_raw_log') .. '.txt'
 	local cmd = table.concat(partes, ' ') .. ' > "' .. log .. '" 2>&1'

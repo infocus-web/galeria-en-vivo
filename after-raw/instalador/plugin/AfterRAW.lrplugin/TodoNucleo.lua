@@ -1,0 +1,567 @@
+--[[ Nucleo de "Todo en un clic" y "Rechazar fotos malas" (TodoEnUnClic.lua y RechazarFotos.lua lo llaman).
+modo 'todo': los 5 pasos. modo 'rechazar': solo el paso 1, con el mismo resumen y deslizador.
+Hace de una vez, sobre las fotos elegidas (o todas las de la vista si no hay ninguna elegida):
+  1. Rechazar fotos malas   (calidad.py del proyecto "rechazar-fotos-malas", al lado de este)
+  2. Editar como JANOS      (predecir.py + el preset de las preferencias, igual que el comando de siempre)
+  3. Blanco y negro para repetidas (encuadre.py byn + Encuadre.aplicarByN)
+  4. Encuadrar automaticamente     (encuadre.py recortar; no toca fotos que ya tenian recorte)
+  5. La imagen dentro de la imagen (rescatar.py, Rescate.lua): de las que el paso 1 rechaza, las que tienen una
+     cara nitida no se rechazan: se editan como JANOS y se recortan a esa cara; con 2 o mas caras nitidas, una
+     copia virtual por cada cara de mas. (Pablo, 2026-12-08: automatico sobre las que rechaza Todo en un clic.)
+Primero mira todo sin tocar nada; despues muestra un resumen con una casilla por paso y pide UNA confirmacion.
+En el resumen, dos deslizadores de 5 niveles (Pablo, 2026-12-08): intensidad del rechazo (calidad.py escribe el
+veredicto de cada nivel, v1..v5) y exigencia de nitidez de la cara para rescatar (Rescate.NITIDA). Se recuerdan.
+Las rechazadas (las de antes y las nuevas) se saltean en los pasos 2 a 4. No borra nada.
+Todo se escribe en un solo paso del historial (un Ctrl+Z lo deshace entero), salvo las copias virtuales del
+paso 5, que son un paso aparte.
+La logica de cada paso es la de los comandos sueltos (Encuadre.lua, predecir.py, calidad.py): si se corrigen
+ahi, este comando toma la correccion solo. Lo unico propio es revelarAjustes (lo mismo que EditarComoJanos.lua).
+]]
+local LrApplication = import 'LrApplication'
+local LrBinding = import 'LrBinding'
+local LrDialogs = import 'LrDialogs'
+local LrFileUtils = import 'LrFileUtils'
+local LrFunctionContext = import 'LrFunctionContext'
+local LrPathUtils = import 'LrPathUtils'
+local LrProgressScope = import 'LrProgressScope'
+local LrView = import 'LrView'
+
+local cargarPrefs = require 'Config'
+local Comun = require 'Comun'
+local Encuadre = require 'Encuadre'
+local E = Encuadre.interno
+local Rescate = require 'Rescate'
+
+local TITULO = 'Todo en un clic' -- cambia segun el modo
+local FORMATOS = Comun.FORMATOS_EDITAR
+local TANDA_CALIDAD, TANDA_PREDECIR, TANDA_RECORTE = 120, 60, 80
+local COL_RECHAZADAS = 'Claude - Rechazadas'
+local COL_DUDOSAS = 'Claude - Dudosas (revisar)'
+local COL_ENCUADRE = 'Encuadre automático'
+local COL_BYN = 'Blanco y negro (repetidas)'
+
+local function partir(linea)
+	local campos = {}
+	for campo in string.gmatch(linea, '[^\t]+') do campos[#campos + 1] = campo end
+	return campos
+end
+
+-- calidad.py: dentro de este plugin si alguien lo copio, si no en D:\PROYECTOS\rechazar-fotos-malas
+-- (la carpeta hermana del proyecto de este plugin). Python: el del plugin Rechazar (python.txt) o el de este.
+local function ubicarCalidad(prefs)
+	local proyecto = LrPathUtils.child(LrPathUtils.parent(LrPathUtils.parent(_PLUGIN.path)), 'rechazar-fotos-malas')
+	local script
+	for _, c in ipairs { LrPathUtils.child(_PLUGIN.path, 'calidad.py'), LrPathUtils.child(proyecto, 'calidad.py') } do
+		if LrFileUtils.exists(c) then script = c break end
+	end
+	if not script then return nil end
+	local py = prefs.python
+	local txt = LrPathUtils.child(LrPathUtils.child(proyecto, 'RechazarFotosMalas.lrplugin'), 'python.txt')
+	if LrFileUtils.exists(txt) then
+		local ruta = (LrFileUtils.readFile(txt) or ''):gsub('^%s+', ''):gsub('%s+$', '')
+		if ruta ~= '' and LrFileUtils.exists(ruta) then py = ruta end
+	end
+	return script, py
+end
+
+-- corre un script de Python que lee una lista "numero<tab>..." y escribe un .tsv con encabezado
+local function correrTsv(python, argumentosAntes, lineas, argumentosDespues)
+	local base = Comun.temporal('todo_en_un_clic')
+	local lista, salida = base .. '_lista.txt', base .. '_salida.tsv'
+	local fh = assert(io.open(lista, 'w'))
+	for i, l in ipairs(lineas) do fh:write(i, '\t', l, '\n') end
+	fh:close()
+	LrFileUtils.delete(salida)
+	local args = {}
+	for _, a in ipairs(argumentosAntes) do args[#args + 1] = a end
+	args[#args + 1] = lista
+	args[#args + 1] = salida
+	for _, a in ipairs(argumentosDespues or {}) do args[#args + 1] = a end
+	local codigo, log = Comun.python({ python = python }, args)
+	LrFileUtils.delete(lista)
+	local fs = io.open(salida, 'r')
+	if not fs then return nil, Comun.problema(log, 'Python terminó con código ' .. tostring(codigo)) end
+	local columnas = partir(fs:read('*l') or '')
+	local res = {}
+	for linea in fs:lines() do
+		local c = partir(linea)
+		local fila = {}
+		for k = 2, #columnas do fila[columnas[k]] = c[k] end
+		res[tonumber(c[1])] = fila
+	end
+	fs:close()
+	LrFileUtils.delete(salida)
+	return res
+end
+
+-- lo mismo que aplica "Editar como JANOS": numeros de predecir.py; en JPG no se toca el balance de blancos
+local function revelarAjustes(fila, esJPG)
+	local a = { WhiteBalance = 'Custom' }
+	for k, v in pairs(fila) do a[k] = tonumber(v) end
+	if esJPG then a.WhiteBalance, a.Temperature, a.Tint = nil, nil, nil end
+	return a
+end
+
+local function enTandas(lista, tamano, progreso, desde, hasta, texto, fn)
+	for inicio = 1, #lista, tamano do
+		if progreso:isCanceled() then return false end
+		local tanda = {}
+		for i = inicio, math.min(inicio + tamano - 1, #lista) do tanda[#tanda + 1] = lista[i] end
+		progreso:setCaption(string.format('%s: fotos %d a %d de %d', texto, inicio, inicio + #tanda - 1, #lista))
+		local ok, problema = fn(tanda)
+		if not ok then return nil, problema end
+		progreso:setPortionComplete(desde + (hasta - desde) * math.min(inicio + tamano - 1, #lista) / #lista, 1)
+	end
+	return true
+end
+
+local function todo(context, modo)
+	local soloRechazar = modo == 'rechazar'
+	TITULO = soloRechazar and 'Rechazar fotos malas' or 'Todo en un clic'
+	local nada = {}
+	LrDialogs.attachErrorDialogToFunctionContext(context)
+	local prefs = cargarPrefs()
+	local catalogo = LrApplication.activeCatalog()
+	local fotos = catalogo:getTargetPhotos()
+
+	-- juntar por archivo (las copias virtuales comparten archivo)
+	local rutas, fotosDe, datos, original = {}, {}, {}, {}
+	local otras, yaRechazadas = 0, 0
+	for _, foto in ipairs(fotos) do
+		if foto:getRawMetadata('isVideo') or not FORMATOS[foto:getRawMetadata('fileFormat')] then
+			otras = otras + 1
+		elseif foto:getRawMetadata('pickStatus') == -1 then
+			yaRechazadas = yaRechazadas + 1
+		else
+			local ruta = foto:getRawMetadata('path')
+			if not fotosDe[ruta] then
+				fotosDe[ruta] = {}
+				rutas[#rutas + 1] = ruta
+				local okDs, ds = pcall(function() return foto:getDevelopSettings() end)
+				local hora = foto:getRawMetadata('dateTimeOriginal') or foto:getRawMetadata('dateTime')
+				datos[ruta] = { orientacion = okDs and ds and type(ds.orientation) == 'string' and ds.orientation or '',
+					hora = hora and string.format('%.1f', hora) or '', bandera = '0', ds = okDs and ds or nil,
+					esJPG = foto:getRawMetadata('fileFormat') == 'JPG' }
+			end
+			table.insert(fotosDe[ruta], foto)
+			if not foto:getRawMetadata('isVirtualCopy') and not original[ruta] then
+				original[ruta] = foto
+				datos[ruta].bandera = tostring(foto:getRawMetadata('pickStatus') or 0)
+			end
+		end
+	end
+	if #rutas == 0 then
+		LrDialogs.message(TITULO, 'No hay fotos RAW o JPG para trabajar (o ya estaban todas rechazadas).', 'info')
+		return
+	end
+
+	local progreso = LrProgressScope { title = TITULO, functionContext = context }
+	local avisos = {}
+
+	-- 1. calidad: rechazar / dudosa, en los 5 niveles del deslizador "Intensidad" (calidad.py escribe v1..v5)
+	local veredictoNivel = {} -- ruta -> { [1..5] = 'rechazar' | 'dudosa' | 'ok' | 'error' }
+	local scriptCalidad, pyCalidad = ubicarCalidad(prefs)
+	local hayCalidad = scriptCalidad ~= nil
+	if not hayCalidad then
+		avisos[#avisos + 1] = 'No encontré calidad.py (proyecto "rechazar-fotos-malas"): no se rechaza nada.'
+	else
+		local ok, problema = enTandas(rutas, TANDA_CALIDAD, progreso, 0, 0.4, 'Buscando fotos malas', function(tanda)
+			local lineas = {}
+			for i, ruta in ipairs(tanda) do lineas[i] = ruta .. '\t' .. datos[ruta].orientacion end
+			local res, p = correrTsv(pyCalidad, { scriptCalidad, 'medir' }, lineas)
+			if not res then return nil, p end
+			for i, ruta in ipairs(tanda) do
+				local fila = res[i] or {}
+				local v = fila.veredicto or 'error'
+				local niveles = {}
+				for n = 1, 5 do niveles[n] = fila['v' .. n] or v end -- calidad.py viejo: el mismo en todos
+				veredictoNivel[ruta] = niveles
+			end
+			return true
+		end)
+		if ok == false then progreso:done(); return end
+		if not ok then
+			hayCalidad = false
+			veredictoNivel = {}
+			avisos[#avisos + 1] = 'No se pudo buscar fotos malas (no se rechaza nada):\n' .. string.sub(problema or '', 1, 400)
+		end
+	end
+
+	if soloRechazar and not hayCalidad then
+		progreso:done()
+		LrDialogs.message(TITULO, table.concat(avisos, '\n\n'), 'warning')
+		return
+	end
+
+	-- que fotos se rechazan con un nivel de intensidad (1 suave .. 5 estricto)
+	local function planRechazo(nivel)
+		local plan = { rechazar = {}, dudosas = {}, elegidasMalas = 0, sigue = {}, seRechaza = {} }
+		for _, ruta in ipairs(rutas) do
+			local v = veredictoNivel[ruta] and veredictoNivel[ruta][nivel]
+			local queda = false
+			for _, foto in ipairs(fotosDe[ruta]) do
+				if v == 'rechazar' and foto:getRawMetadata('pickStatus') == 1 then
+					plan.elegidasMalas = plan.elegidasMalas + 1
+					plan.dudosas[#plan.dudosas + 1] = foto
+					queda = true
+				elseif v == 'rechazar' then
+					plan.rechazar[#plan.rechazar + 1] = foto
+					plan.seRechaza[foto] = true
+				else
+					if v == 'dudosa' then plan.dudosas[#plan.dudosas + 1] = foto end
+					queda = true
+				end
+			end
+			if queda then plan.sigue[#plan.sigue + 1] = ruta end
+		end
+		return plan
+	end
+	-- los pasos 2-4 se calculan con el nivel mas suave (lo que mas fotos deja), el rescate con el mas estricto
+	-- (lo que mas rechaza): asi el deslizador del resumen solo filtra, sin volver a mirar las fotos
+	local suave, estricto = planRechazo(1), planRechazo(5)
+	for _, ruta in ipairs(rutas) do
+		if original[ruta] and suave.seRechaza[original[ruta]] then
+			datos[ruta].bandera = '-1' -- asi encuadre.py byn la saltea
+		end
+	end
+
+	-- 2. Editar como JANOS
+	local preset
+	if prefs.preset and prefs.preset ~= '' and not soloRechazar then
+		preset = E.buscarPreset(prefs.preset)
+		if not preset then avisos[#avisos + 1] = 'No encontré el preset "' .. prefs.preset .. '": se revela sin preset.' end
+	end
+	local revelar = {} -- ruta -> ajustes (se calcula tambien para las malas, por si destildas "Rechazar")
+	local ok, problema = enTandas(soloRechazar and nada or rutas, TANDA_PREDECIR, progreso, 0.4, 0.65, 'Calculando la edición', function(tanda)
+		local res, p = correrTsv(prefs.python, { Comun.script('predecir.py') }, tanda,
+			{ '--perfil', Comun.perfilArg(prefs), '--aprendido', Comun.carpetaAprendido() })
+		if not res then return nil, p end
+		for i, ruta in ipairs(tanda) do
+			if res[i] then revelar[ruta] = revelarAjustes(res[i], datos[ruta].esJPG) end
+		end
+		return true
+	end)
+	if ok == false then progreso:done(); return end
+	if not ok then
+		revelar = {}
+		avisos[#avisos + 1] = 'No se pudo calcular la edición:\n' .. string.sub(problema or '', 1, 400)
+	end
+
+	-- 3. Blanco y negro para repetidas (solo originales, sin rechazadas)
+	local bynTodas, grupoDe = {}, {} -- rutas candidatas; ruta -> grupo
+	local conOriginal = {}
+	for _, ruta in ipairs(suave.sigue) do if original[ruta] then conOriginal[#conOriginal + 1] = ruta end end
+	if #conOriginal >= 3 and not soloRechazar then
+		if progreso:isCanceled() then progreso:done(); return end
+		progreso:setCaption('Buscando fotos repetidas entre ' .. #conOriginal)
+		local res, p = E.correr(prefs, 'byn', conOriginal, datos)
+		if not res then
+			avisos[#avisos + 1] = 'No se pudo buscar repetidas:\n' .. string.sub(p or '', 1, 400)
+		else
+			for i, fila in pairs(res) do
+				local ruta = conOriginal[i]
+				if ruta and original[ruta] then
+					bynTodas[#bynTodas + 1] = ruta
+					grupoDe[ruta] = fila.grupo
+				end
+			end
+		end
+	end
+	progreso:setPortionComplete(0.8, 1)
+
+	-- 4. Encuadrar (no se tocan las que ya tienen recorte)
+	local libres, recortadas = {}, {}
+	for _, ruta in ipairs(rutas) do
+		if E.yaRecortada(datos[ruta].ds) then recortadas[#recortadas + 1] = ruta else libres[#libres + 1] = ruta end
+	end
+	local recorte = {}
+	ok, problema = enTandas(soloRechazar and nada or libres, TANDA_RECORTE, progreso, 0.8, 0.9, 'Mirando el encuadre', function(tanda)
+		local res, p = E.correr(prefs, 'recortar', tanda, datos)
+		if not res then return nil, p end
+		for i, ruta in ipairs(tanda) do
+			local r = res[i]
+			if r and r.CropLeft then
+				recorte[ruta] = { CropLeft = r.CropLeft, CropTop = r.CropTop, CropRight = r.CropRight,
+					CropBottom = r.CropBottom, CropAngle = r.CropAngle, CropConstrainAspectRatio = true }
+			end
+		end
+		return true
+	end)
+	if ok == false then progreso:done(); return end
+	if not ok then
+		recorte = {}
+		avisos[#avisos + 1] = 'No se pudo calcular el encuadre:\n' .. string.sub(problema or '', 1, 400)
+	end
+
+	-- 5. La imagen dentro de la imagen: caras nitidas en las que se podrian rechazar (solo originales), con la
+	-- nitidez mas baja del deslizador; el nivel elegido filtra despues
+	local candidatos = {} -- ruta -> lista de recortes con su nitidez (la primera, la cara mas nitida)
+	local aRescatar = {}
+	for _, ruta in ipairs(rutas) do
+		if not soloRechazar and original[ruta] and estricto.seRechaza[original[ruta]] then aRescatar[#aRescatar + 1] = ruta end
+	end
+	local scriptRescate = Rescate.script()
+	if #aRescatar > 0 and not scriptRescate then
+		avisos[#avisos + 1] = 'No encontré rescatar.py ("La imagen dentro de la imagen"): no se rescatan caras.'
+	elseif #aRescatar > 0 then
+		local orient = {}
+		for _, ruta in ipairs(aRescatar) do orient[ruta] = datos[ruta].orientacion end
+		ok, problema = enTandas(aRescatar, TANDA_PREDECIR, progreso, 0.9, 1, 'Buscando caras nítidas en las malas', function(tanda)
+			local res, p = Rescate.analizar(pyCalidad or prefs.python, scriptRescate, tanda, orient, Rescate.NITIDA[1])
+			if not res then return nil, p end
+			for i, ruta in ipairs(tanda) do candidatos[ruta] = res[i] end
+			return true
+		end)
+		if ok == false then progreso:done(); return end
+		if not ok then
+			candidatos = {}
+			avisos[#avisos + 1] = 'No se pudo buscar caras nítidas en las malas:\n' .. string.sub(problema or '', 1, 400)
+		end
+	end
+	progreso:done()
+
+	-- todo lo que cambia con los dos deslizadores
+	local function calcular(nivelRechazo, nivelRescate)
+		local plan = planRechazo(nivelRechazo)
+		local umbral = Rescate.NITIDA[nivelRescate]
+		plan.rescates, plan.nRescates, plan.nCopias = {}, 0, 0
+		for ruta, lista in pairs(candidatos) do
+			if original[ruta] and plan.seRechaza[original[ruta]] then
+				local pasan = {}
+				for _, r in ipairs(lista) do if (r.nitidez or 1) >= umbral - 1e-6 then pasan[#pasan + 1] = r end end
+				if #pasan > 0 then
+					plan.rescates[ruta] = pasan
+					plan.nRescates = plan.nRescates + 1
+					plan.nCopias = plan.nCopias + #pasan - 1
+				end
+			end
+		end
+		local function cuantasQuedan(ruta)
+			local n = 0
+			for _, foto in ipairs(fotosDe[ruta]) do if not plan.seRechaza[foto] then n = n + 1 end end
+			return n
+		end
+		plan.nRevelar, plan.nRecorte, plan.conRecorte = 0, 0, 0
+		for ruta in pairs(revelar) do plan.nRevelar = plan.nRevelar + cuantasQuedan(ruta) end
+		for ruta in pairs(recorte) do plan.nRecorte = plan.nRecorte + cuantasQuedan(ruta) end
+		for _, ruta in ipairs(recortadas) do plan.conRecorte = plan.conRecorte + cuantasQuedan(ruta) end
+		plan.byn = {}
+		local grupos, nGrupos = {}, 0
+		for _, ruta in ipairs(bynTodas) do
+			if not plan.seRechaza[original[ruta]] then
+				plan.byn[#plan.byn + 1] = ruta
+				if not grupos[grupoDe[ruta]] then grupos[grupoDe[ruta]] = true; nGrupos = nGrupos + 1 end
+			end
+		end
+		plan.nGrupos = nGrupos
+		return plan
+	end
+
+	-- resumen y una sola confirmacion (una casilla por paso; deslizadores de intensidad para 1 y 5)
+	local presetByN = E.buscarPreset(E.PRESET_BYN)
+	local f = LrView.osFactory()
+	local p = LrBinding.makePropertyTable(context)
+	p.nivelRechazo = math.max(1, math.min(5, tonumber(prefs.todoNivelRechazo) or 3))
+	p.nivelRescate = math.max(1, math.min(5, tonumber(prefs.todoNivelRescate) or 3))
+	local NOMBRES = { 'muy suave', 'suave', 'normal', 'estricta', 'muy estricta' }
+	local plan
+	local function actualizar()
+		local nR = math.max(1, math.min(5, math.floor((tonumber(p.nivelRechazo) or 3) + 0.5)))
+		local nS = math.max(1, math.min(5, math.floor((tonumber(p.nivelRescate) or 3) + 0.5)))
+		if p.nivelRechazo ~= nR then p.nivelRechazo = nR end -- solo si cambia: si no, se llamaria de nuevo
+		if p.nivelRescate ~= nS then p.nivelRescate = nS end
+		plan = calcular(nR, nS)
+		p.t1 = string.format('1. Rechazar %d fotos malas (bandera X, colección "%s"); %d dudosas a "%s" sin tocarlas',
+			#plan.rechazar - ((p.rescatar ~= false) and plan.nRescates or 0), COL_RECHAZADAS, #plan.dudosas, COL_DUDOSAS)
+		p.n1 = 'Intensidad: ' .. NOMBRES[nR]
+		p.t2 = string.format('2. Editar con After RAW %d fotos%s', plan.nRevelar, preset and (' (con "' .. prefs.preset .. '")') or '')
+		p.t3 = string.format('3. Pasar %d fotos a blanco y negro (%d tandas de repetidas, nunca la más nítida)', #plan.byn, plan.nGrupos)
+		p.t4 = string.format('4. Encuadrar %d fotos (colección "%s")', plan.nRecorte, COL_ENCUADRE)
+		p.t5 = string.format('5. La imagen dentro de la imagen: %d de las malas tienen una cara nítida; no se rechazan, '
+			.. 'se editan y se recortan a esa cara (+ %d copias virtuales)', plan.nRescates, plan.nCopias)
+		p.n5 = 'Exigencia con la nitidez de la cara: ' .. NOMBRES[nS]
+	end
+	actualizar()
+	p:addObserver('nivelRechazo', actualizar)
+	p:addObserver('nivelRescate', actualizar)
+	p:addObserver('rescatar', actualizar)
+	p.rechazar = hayCalidad and (soloRechazar or prefs.todoRechazar ~= false)
+	p.revelar = next(revelar) ~= nil and prefs.todoRevelar ~= false
+	p.byn = #bynTodas > 0 and prefs.todoByn ~= false
+	p.encuadrar = next(recorte) ~= nil and prefs.todoEncuadrar ~= false
+	p.rescatar = next(candidatos) ~= nil and prefs.todoRescatar ~= false
+
+	local notas = {}
+	if yaRechazadas > 0 then notas[#notas + 1] = yaRechazadas .. ' ya estaban rechazadas: no se tocan.' end
+	if suave.elegidasMalas > 0 then notas[#notas + 1] = 'Las que salen malas pero tienen bandera blanca van a dudosas, no se rechazan.' end
+	if #recortadas > 0 and not soloRechazar then notas[#notas + 1] = #recortadas .. ' ya tenían recorte y no se encuadran.' end
+	if otras > 0 then notas[#notas + 1] = otras .. ' videos u otros formatos se saltean.' end
+	if not presetByN and #bynTodas > 0 then notas[#notas + 1] = 'No encontré tu preset "' .. E.PRESET_BYN .. '": el B&N usa el de Lightroom con tono automático.' end
+	for _, a in ipairs(avisos) do notas[#notas + 1] = a end
+
+	local function deslizador(clave, texto, activo)
+		return f:row {
+			f:spacer { width = 22 },
+			f:static_text { title = 'suave', enabled = activo },
+			f:slider { value = LrView.bind(clave), min = 1, max = 5, integral = true, width = 160, enabled = activo },
+			f:static_text { title = 'estricta', enabled = activo },
+			f:static_text { title = LrView.bind(texto), width_in_chars = 34, enabled = activo },
+		}
+	end
+	local filas = { bind_to_object = p, spacing = f:control_spacing() }
+	local function fila(x) filas[#filas + 1] = x end
+	if soloRechazar then
+		fila(f:static_text { title = string.format('Miré %d fotos. Esto es lo que voy a hacer:', #rutas) })
+		fila(f:checkbox { value = LrView.bind 'rechazar', enabled = hayCalidad, title = LrView.bind 't1', width_in_chars = 95 })
+		fila(deslizador('nivelRechazo', 'n1', hayCalidad))
+		fila(f:static_text { title = 'Mové el deslizador para rechazar más o menos fotos. No se borra nada.\n'
+			.. 'Queda en un solo paso del historial: un Ctrl+Z lo deshace.', fill_horizontal = 1 })
+	else
+		fila(f:static_text { title = string.format('Miré %d fotos. Esto es lo que voy a hacer (destildá lo que no quieras):', #rutas) })
+		fila(f:checkbox { value = LrView.bind 'rechazar', enabled = hayCalidad, title = LrView.bind 't1', width_in_chars = 95 })
+		fila(deslizador('nivelRechazo', 'n1', hayCalidad))
+		fila(f:checkbox { value = LrView.bind 'revelar', enabled = next(revelar) ~= nil, title = LrView.bind 't2', width_in_chars = 95 })
+		fila(f:checkbox { value = LrView.bind 'byn', enabled = #bynTodas > 0, title = LrView.bind 't3', width_in_chars = 95 })
+		fila(f:checkbox { value = LrView.bind 'encuadrar', enabled = next(recorte) ~= nil, title = LrView.bind 't4', width_in_chars = 95 })
+		fila(f:checkbox { value = LrView.bind 'rescatar', enabled = next(candidatos) ~= nil, title = LrView.bind 't5', width_in_chars = 95 })
+		fila(deslizador('nivelRescate', 'n5', next(candidatos) ~= nil))
+		fila(f:static_text { title = 'Las rechazadas se saltean en 2, 3 y 4 (salvo las rescatadas en 5). No se borra nada.\n'
+			.. 'Todo queda en un solo paso del historial: un Ctrl+Z lo deshace entero (las copias virtuales, otro).', fill_horizontal = 1 })
+	end
+	if #notas > 0 then
+		fila(f:static_text { title = table.concat(notas, '\n'), fill_horizontal = 1, width_in_chars = 70, height_in_lines = math.min(#notas + 2, 12) })
+	end
+	local contenido = f:column(filas)
+	local respuesta = LrDialogs.presentModalDialog { title = TITULO, contents = contenido,
+		actionVerb = soloRechazar and 'Rechazar' or 'Hacer todo', cancelVerb = 'Cancelar' }
+	if respuesta ~= 'ok' then return end
+	actualizar()
+	if soloRechazar then
+		p.revelar, p.byn, p.encuadrar, p.rescatar = false, false, false, false
+		prefs.todoNivelRechazo = p.nivelRechazo
+	else
+		prefs.todoRechazar, prefs.todoRevelar, prefs.todoByn, prefs.todoEncuadrar = p.rechazar, p.revelar, p.byn, p.encuadrar
+		prefs.todoRescatar, prefs.todoNivelRechazo, prefs.todoNivelRescate = p.rescatar, p.nivelRechazo, p.nivelRescate
+	end
+	if not (p.rechazar or p.revelar or p.byn or p.encuadrar or p.rescatar) then return end
+
+	-- lo que vale con los niveles elegidos
+	local rechazar, dudosas, seRechaza, byn, rescates = plan.rechazar, plan.dudosas, plan.seRechaza, plan.byn, plan.rescates
+
+	-- rescatadas: la original no se rechaza; se edita como las demas y se recorta a la cara mas nitida
+	local rescata = {} -- foto original -> ruta
+	if p.rescatar and p.rechazar then
+		for ruta in pairs(rescates) do rescata[original[ruta]] = ruta end
+	end
+
+	-- B&N: arranca de la exposicion de la edicion recien calculada (o la que ya tenia la foto)
+	local esByN = {}
+	if p.byn then for _, ruta in ipairs(byn) do esByN[ruta] = true end end
+
+	local progreso2 = LrProgressScope { title = TITULO, functionContext = context }
+	progreso2:setCaption('Aplicando los cambios')
+	progreso2:setIndeterminate()
+	local listas = { rechazadas = {}, dudosas = {}, encuadre = {}, byn = {}, rescate = {} }
+	local editadas = 0
+	local copiasPendientes = {} -- { foto, ruta, r, base }: copias virtuales del paso 5, se crean despues
+	local estado = catalogo:withWriteAccessDo(TITULO, function()
+		if p.rechazar then
+			for _, foto in ipairs(rechazar) do
+				if not rescata[foto] then
+					foto:setRawMetadata('pickStatus', -1)
+					listas.rechazadas[#listas.rechazadas + 1] = foto
+				end
+			end
+			listas.dudosas = dudosas
+		elseif hayCalidad then
+			listas.dudosas = dudosas
+		end
+		for _, ruta in ipairs(rutas) do
+			for _, foto in ipairs(fotosDe[ruta]) do
+				if not (p.rechazar and seRechaza[foto]) or rescata[foto] then
+					local a = revelar[ruta]
+					if p.revelar and a then
+						if preset then foto:applyDevelopPreset(preset, _PLUGIN) end
+						foto:applyDevelopSettings(a, 'After RAW')
+						editadas = editadas + 1
+					end
+					if rescata[foto] then -- recorte a la cara (en lugar del encuadre automatico)
+						local base = p.revelar and a and E.exposicionValida(a.Exposure2012)
+						if not base then base = E.exposicionValida(datos[ruta].ds and datos[ruta].ds.Exposure2012) end
+						local lista = rescates[ruta]
+						foto:applyDevelopSettings(Rescate.ajustes(lista[1], base), 'La imagen dentro de la imagen')
+						foto:setRawMetadata('pickStatus', 0)
+						listas.rescate[#listas.rescate + 1] = foto
+						for k = 2, #lista do
+							copiasPendientes[#copiasPendientes + 1] = { foto = foto, k = k, r = lista[k], base = base }
+						end
+					elseif esByN[ruta] and foto == original[ruta] then
+						local exp = p.revelar and a and E.exposicionValida(a.Exposure2012)
+						if not exp then exp = E.exposicionValida(datos[ruta].ds and datos[ruta].ds.Exposure2012) end
+						Encuadre.aplicarByN(foto, presetByN, exp)
+						listas.byn[#listas.byn + 1] = foto
+					end
+					if p.encuadrar and recorte[ruta] and not rescata[foto] then -- al final, para que ningun preset lo pise
+						foto:applyDevelopSettings(recorte[ruta], 'Encuadre automático')
+						listas.encuadre[#listas.encuadre + 1] = foto
+					end
+				end
+			end
+		end
+		for nombre, lista in pairs { [COL_RECHAZADAS] = listas.rechazadas, [COL_DUDOSAS] = listas.dudosas,
+				[COL_ENCUADRE] = listas.encuadre, [COL_BYN] = listas.byn, [Rescate.COLECCION] = listas.rescate } do
+			if #lista > 0 then
+				local col = E.coleccion(catalogo, nombre)
+				if col then col:addPhotos(lista) end
+			end
+		end
+	end, { timeout = 300 })
+	progreso2:done()
+	if estado == 'aborted' then
+		LrDialogs.message(TITULO, 'Lightroom no dejó escribir en el catálogo (estaba ocupado). No se cambió nada; probá de nuevo.', nil, 'critical')
+		return
+	end
+
+	-- 5 (segunda parte): copias virtuales para la segunda o tercera cara nitida de una foto. Se crean de la
+	-- original ya editada y recortada, y despues se les pone su propio recorte.
+	local copias, fallidas = {}, 0
+	if #copiasPendientes > 0 then
+		Rescate.prepararVista()
+		local progreso3 = LrProgressScope { title = TITULO, functionContext = context }
+		for i, c in ipairs(copiasPendientes) do
+			if progreso3:isCanceled() then break end
+			progreso3:setCaption(string.format('Creando copia virtual %d de %d', i, #copiasPendientes))
+			local copia = Rescate.copiaVirtual(catalogo, c.foto, 'Rescate ' .. c.k)
+			if copia then copias[#copias + 1] = { foto = copia, r = c.r, base = c.base } else fallidas = fallidas + 1 end
+			progreso3:setPortionComplete(i, #copiasPendientes)
+		end
+		progreso3:done()
+		if #copias > 0 then
+			catalogo:withWriteAccessDo(TITULO .. ': copias virtuales', function()
+				local fotos = {}
+				for _, c in ipairs(copias) do
+					c.foto:applyDevelopSettings(Rescate.ajustes(c.r, c.base), 'La imagen dentro de la imagen')
+					c.foto:setRawMetadata('pickStatus', 0)
+					fotos[#fotos + 1] = c.foto
+				end
+				local col = E.coleccion(catalogo, Rescate.COLECCION)
+				if col then col:addPhotos(fotos) end
+			end, { timeout = 120 })
+		end
+	end
+
+	if soloRechazar then
+		LrDialogs.showBezel(string.format('%d rechazadas, %d dudosas para revisar', #listas.rechazadas, #listas.dudosas))
+		return
+	end
+	local msg = string.format('%d rechazadas, %d editadas, %d B&N, %d encuadradas, %d rescatadas (+%d copias)',
+		#listas.rechazadas, editadas, #listas.byn, #listas.encuadre, #listas.rescate, #copias)
+	if fallidas > 0 then
+		LrDialogs.message(TITULO, msg .. '.\n\n' .. fallidas .. ' copias virtuales no se pudieron crear (las originales sí quedaron recortadas).'
+			.. (Rescate.ultimoError and ('\n\nError de Lightroom: ' .. Rescate.ultimoError) or ''), 'warning')
+	else
+		LrDialogs.showBezel(msg)
+	end
+end
+
+return todo

@@ -7,6 +7,8 @@ return {
 	-- Biblioteca > Extras de plugin
 	LrLibraryMenuItems = {
 		{ title = 'Todo en un clic', file = 'TodoEnUnClic.lua', enabledWhen = 'photosAvailable' },
+		{ title = 'Rechazar fotos malas', file = 'RechazarFotos.lua', enabledWhen = 'photosAvailable' },
+		{ title = 'La imagen dentro de la imagen', file = 'ImagenDentro.lua', enabledWhen = 'photosAvailable' },
 		{ title = 'Editar con After RAW', file = 'EditarComoJanos.lua', enabledWhen = 'photosSelected' },
 		{ title = 'Aprender de este evento', file = 'Aprender.lua', enabledWhen = 'photosSelected' },
 		{ title = 'Encuadrar automáticamente', file = 'Encuadrar.lua', enabledWhen = 'photosSelected' },
@@ -16,6 +18,8 @@ return {
 	-- Archivo > Extras de plugin (sirve tambien desde Revelar)
 	LrExportMenuItems = {
 		{ title = 'Todo en un clic', file = 'TodoEnUnClic.lua', enabledWhen = 'photosAvailable' },
+		{ title = 'Rechazar fotos malas', file = 'RechazarFotos.lua', enabledWhen = 'photosAvailable' },
+		{ title = 'La imagen dentro de la imagen', file = 'ImagenDentro.lua', enabledWhen = 'photosAvailable' },
 		{ title = 'Editar con After RAW', file = 'EditarComoJanos.lua', enabledWhen = 'photosSelected' },
 		{ title = 'Aprender de este evento', file = 'Aprender.lua', enabledWhen = 'photosSelected' },
 		{ title = 'Encuadrar automáticamente', file = 'Encuadrar.lua', enabledWhen = 'photosSelected' },
@@ -24,5 +28,5 @@ return {
 	},
 
 	LrPluginInfoProvider = 'Ajustes.lua',
-	VERSION = { major = 1, minor = 10, revision = 0, build = 0 },
+	VERSION = { major = 1, minor = 11, revision = 0, build = 0 },
 }
