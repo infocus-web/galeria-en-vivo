@@ -1,0 +1,39 @@
+<?xml version="1.0" encoding="utf-8"?>
+<installer-gui-script minSpecVersion="2">
+    <title>After RAW</title>
+    <organization>com.afterraw</organization>
+    <background file="fondo.png" alignment="bottomleft" scaling="proportional" mime-type="image/png"/>
+    <background-darkAqua file="fondo.png" alignment="bottomleft" scaling="proportional" mime-type="image/png"/>
+    <welcome file="bienvenida.html" mime-type="text/html"/>
+    <conclusion file="listo.html" mime-type="text/html"/>
+    <options customize="never" require-scripts="true" rootVolumeOnly="true" hostArchitectures="arm64,x86_64"/>
+    <domains enable_localSystem="true"/>
+    <installation-check script="revisar()"/>
+    <script><![CDATA[
+function revisar() {
+    var arm = system.sysctl('hw.optional.arm64') == 1;
+    var minimo = arm ? '13.0' : '14.0';
+    if (system.compareVersions(system.version.ProductVersion, minimo) < 0) {
+        my.result.type = 'Fatal';
+        my.result.title = 'macOS muy viejo';
+        my.result.message = 'After RAW necesita macOS ' + minimo + ' o más nuevo en esta Mac.';
+        return false;
+    }
+    var abiertos = system.applications.fromIdentifier('com.adobe.LightroomClassicCC7');
+    if (abiertos && abiertos.length > 0) {
+        my.result.type = 'Fatal';
+        my.result.title = 'Lightroom está abierto';
+        my.result.message = 'Cerrá Lightroom Classic y volvé a abrir el instalador.';
+        return false;
+    }
+    return true;
+}
+    ]]></script>
+    <choices-outline>
+        <line choice="principal"/>
+    </choices-outline>
+    <choice id="principal" title="After RAW">
+        <pkg-ref id="com.afterraw.plugin"/>
+    </choice>
+    <pkg-ref id="com.afterraw.plugin" version="__VERSION__" onConclusion="none">after-raw-plugin.pkg</pkg-ref>
+</installer-gui-script>
