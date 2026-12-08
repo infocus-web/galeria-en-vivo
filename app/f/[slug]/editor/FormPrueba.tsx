@@ -2,6 +2,7 @@
 
 import { useActionState } from 'react';
 import type { EstadoPrueba } from './actions';
+import CampoClave from '../../../cuenta/CampoClave';
 
 type Accion = (estado: EstadoPrueba, f: FormData) => Promise<EstadoPrueba>;
 
@@ -22,7 +23,7 @@ export default function FormPrueba({ accion, boton, conNombre = true }: { accion
       </label>
       <label>
         Contraseña {conNombre && <small>(la vas a usar en Lightroom)</small>}
-        <input name="password" type="password" autoComplete={conNombre ? 'new-password' : 'current-password'} required minLength={8} />
+        <CampoClave autoComplete={conNombre ? 'new-password' : 'current-password'} minLength={8} />
       </label>
       <input name="web" tabIndex={-1} autoComplete="off" className="pf-trampa" aria-hidden />
       {estado?.error && <p className="pf-err">{estado.error}</p>}
