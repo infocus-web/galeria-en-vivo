@@ -1,4 +1,4 @@
-"""Edita una carpeta de RAW "como Aftershoot": escribe un .xmp al lado de cada foto con
+"""Edita una carpeta de RAW con After RAW: escribe un .xmp al lado de cada foto con
 Temperatura, Tinte y Exposicion predichos, mas el tono base del perfil elegido.
 Lightroom lee esos .xmp al IMPORTAR la carpeta. Despues se aplica el preset de siempre
 (por ejemplo "Ajuste Quinceanera"), que no toca estos valores.
@@ -32,7 +32,7 @@ PERFILES = {
                  "corr": {"Temperature": 0, "Tint": 0, "Exposure2012": 0}},
 }
 
-XMP = """<x:xmpmeta xmlns:x="adobe:ns:meta/" x:xmptk="lightroom-sin-aftershoot">
+XMP = """<x:xmpmeta xmlns:x="adobe:ns:meta/" x:xmptk="After RAW">
  <rdf:RDF xmlns:rdf="http://www.w3.org/1999/02/22-rdf-syntax-ns#">
   <rdf:Description rdf:about=""
     xmlns:crs="http://ns.adobe.com/camera-raw-settings/1.0/"
@@ -45,7 +45,7 @@ XMP = """<x:xmpmeta xmlns:x="adobe:ns:meta/" x:xmptk="lightroom-sin-aftershoot">
    crs:HasCrop="False"
    crs:AlreadyApplied="False"
    crs:RawFileName="{raw}"
-   xmp:CreatorTool="lightroom-sin-aftershoot {id}"/>
+   xmp:CreatorTool="After RAW {id}"/>
  </rdf:RDF>
 </x:xmpmeta>
 """
