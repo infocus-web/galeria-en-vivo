@@ -13,6 +13,7 @@ local LrProgressScope = import 'LrProgressScope'
 
 local cargarPrefs = require 'Config'
 local Comun = require 'Comun'
+local Cuenta = require 'Cuenta'
 
 local NOMBRE = Comun.NOMBRE
 local TANDA = 60 -- fotos por llamada a Python (cada llamada tarda unos segundos en arrancar)
@@ -67,6 +68,7 @@ end
 
 local function editar(context)
 	LrDialogs.attachErrorDialogToFunctionContext(context)
+	if not Cuenta.asegurar() then return end
 	local prefs = cargarPrefs()
 	local catalogo = LrApplication.activeCatalog()
 	local fotos = catalogo:getTargetPhotos()
@@ -124,7 +126,11 @@ local function editar(context)
 
 		local ajustes, problema = predecirTanda(prefs, tanda, base)
 		if not ajustes then
-			LrDialogs.message(NOMBRE, problema, nil, 'critical')
+			if Cuenta.faltaSesion(problema) then
+				Cuenta.pedir('Tu sesión venció. Entrá de nuevo y volvé a tocar «Editar con After RAW».')
+			else
+				LrDialogs.message(NOMBRE, problema, nil, 'critical')
+			end
 			break
 		end
 

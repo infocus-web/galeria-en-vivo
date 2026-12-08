@@ -31,6 +31,7 @@ local Comun = require 'Comun'
 local Encuadre = require 'Encuadre'
 local E = Encuadre.interno
 local Rescate = require 'Rescate'
+local Cuenta = require 'Cuenta'
 
 local TITULO = 'Todo en un clic' -- cambia segun el modo
 local FORMATOS = Comun.FORMATOS_EDITAR
@@ -120,6 +121,7 @@ local function todo(context, modo)
 	TITULO = soloRechazar and 'Rechazar fotos malas' or 'Todo en un clic'
 	local nada = {}
 	LrDialogs.attachErrorDialogToFunctionContext(context)
+	if not soloRechazar and not Cuenta.asegurar() then return end
 	local prefs = cargarPrefs()
 	local catalogo = LrApplication.activeCatalog()
 	local fotos = catalogo:getTargetPhotos()

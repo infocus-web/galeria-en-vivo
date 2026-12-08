@@ -15,6 +15,7 @@ local LrView = import 'LrView'
 
 local cargarPrefs = require 'Config'
 local Comun = require 'Comun'
+local Cuenta = require 'Cuenta'
 
 local TITULO = 'Aprender de este evento'
 local TANDA = 150 -- fotos por llamada a Python
@@ -91,6 +92,7 @@ end
 
 local function aprender(context)
 	LrDialogs.attachErrorDialogToFunctionContext(context)
+	if not Cuenta.asegurar() then return end
 	local prefs = cargarPrefs()
 	local catalogo = LrApplication.activeCatalog()
 

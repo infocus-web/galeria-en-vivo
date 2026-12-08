@@ -41,7 +41,7 @@ local function rescatar(context)
 	local catalogo = LrApplication.activeCatalog()
 	local script = Rescate.script()
 	if not script then
-		LrDialogs.message(TITULO, 'No encontré rescatar.py dentro del plugin. Volvé a instalar After RAW.', 'critical')
+		LrDialogs.message(TITULO, 'No encontré rescatar.py dentro del plugin. Volvé a instalar After RAW.', nil, 'critical')
 		return
 	end
 
@@ -63,7 +63,7 @@ local function rescatar(context)
 		end
 	end
 	if #rutas == 0 then
-		LrDialogs.message(TITULO, 'No hay fotos RAW o JPG para mirar.', 'info')
+		LrDialogs.message(TITULO, 'No hay fotos RAW o JPG para mirar.', nil, 'info')
 		return
 	end
 
@@ -81,7 +81,7 @@ local function rescatar(context)
 		local res, problema = Rescate.analizar(python, script, tanda, orient, Rescate.NITIDA[1])
 		if not res then
 			progreso:done()
-			LrDialogs.message(TITULO, 'No se pudo buscar caras:\n' .. string.sub(problema or '', 1, 600), 'critical')
+			LrDialogs.message(TITULO, 'No se pudo buscar caras:\n' .. string.sub(problema or '', 1, 600), nil, 'critical')
 			return
 		end
 		for i, ruta in ipairs(tanda) do candidatos[ruta] = res[i] end
@@ -89,7 +89,7 @@ local function rescatar(context)
 	end
 	progreso:done()
 	if next(candidatos) == nil then
-		LrDialogs.message(TITULO, string.format('Miré %d fotos y no encontré caras nítidas para recortar.', #rutas), 'info')
+		LrDialogs.message(TITULO, string.format('Miré %d fotos y no encontré caras nítidas para recortar.', #rutas), nil, 'info')
 		return
 	end
 

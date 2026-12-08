@@ -10,6 +10,7 @@ local bind = LrView.bind
 local share = LrView.share
 local cargarPrefs = require 'Config'
 local Comun = require 'Comun'
+local Cuenta = require 'Cuenta'
 
 local CUENTA = 'Tu cuenta'
 
@@ -69,24 +70,14 @@ local function entrar(props, accionPython)
 			LrDialogs.message(CUENTA, 'Completá el email y la contraseña.', nil, 'info')
 			return
 		end
-		LrFileUtils.createAllDirectories(Comun.carpetaAprendido())
-		local archivo = Comun.temporal('after_raw_c') .. '.txt'
-		local fh = assert(io.open(archivo, 'w'))
-		fh:write(email, '\n', clave)
-		fh:close()
 		props.clave = ''
 		props.ocupado = true
-		local _, salida = Comun.python(cargarPrefs(), { Comun.script('remoto.py'), accionPython, Comun.carpetaAprendido(), archivo })
-		LrFileUtils.delete(archivo)
+		local salida, problema, aviso = Cuenta.entrar(email, clave, accionPython)
 		props.ocupado = false
-		local creada = Comun.linea(salida, 'CREADA')
-		if Comun.linea(salida, 'ERROR') then
-			LrDialogs.message(CUENTA, Comun.problema(salida), nil, 'critical')
-		elseif creada and creada[1] == 'confirmar' then
-			LrDialogs.message(CUENTA, 'Te mandamos un email a ' .. email .. ' para confirmar la cuenta.',
-				'Abrilo (fijate en spam), tocá el enlace y después iniciá sesión acá.', 'info')
-		elseif not Comun.linea(salida, 'CUENTA') then
-			LrDialogs.message(CUENTA, Comun.problema(salida), nil, 'critical')
+		if aviso then
+			LrDialogs.message(CUENTA, aviso, nil, 'info')
+		elseif problema then
+			LrDialogs.message(CUENTA, problema, nil, 'critical')
 		end
 		leerCuenta(props, salida)
 		refrescar(props)
@@ -285,9 +276,9 @@ local function seccionCuenta(f, props)
 			},
 			f:row {
 				f:static_text { title = '', width = share 'etiquetaCuenta' },
-				f:push_button { title = 'Iniciar sesión', enabled = LrView.negativeOfKey 'ocupado',
+				f:push_button { title = 'Iniciar sesión', enabled = LrBinding.negativeOfKey 'ocupado',
 					action = function() entrar(props, 'iniciar') end },
-				f:push_button { title = 'Crear cuenta', enabled = LrView.negativeOfKey 'ocupado',
+				f:push_button { title = 'Crear cuenta', enabled = LrBinding.negativeOfKey 'ocupado',
 					action = function() entrar(props, 'crear') end },
 			},
 		},
