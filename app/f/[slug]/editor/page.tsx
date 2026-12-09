@@ -12,6 +12,7 @@ import FondosHero from './FondosHero';
 import { empezarPrueba } from './actions';
 import '../portfolio.css';
 import '../editorial.css';
+import '../afterraw.css';
 
 async function cargar(slug: string) {
   const e = await estudioPorSlug(slug);
@@ -77,7 +78,7 @@ export default async function EditorPublico({ params }: { params: Promise<{ slug
   const pedir = wa ? { href: wa, target: '_blank', rel: 'noopener noreferrer' } : { href: `${inicio}#contacto` };
 
   return (
-    <div className="pf" data-theme="oscuro" data-estilo="editorial">
+    <div className="pf" data-theme="oscuro" data-estilo="editorial" data-marca="afterraw">
       <Barra>
         <a href="#" className="pf-logo pf-ar-logo">
           <img src="/after-raw/simbolo-96.png" alt="" width={32} height={32} />
