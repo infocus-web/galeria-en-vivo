@@ -50,8 +50,7 @@ export const ESTILOS: Record<string, EstiloEditorial> = {
       ],
       ejemplos: [],
       videos: [
-        { titulo: 'Cómo instalar After RAW en Windows', url: '/videos/after-raw-instalacion.mp4' },
-        { titulo: 'After RAW en Lightroom Classic', url: '/videos/after-raw-lightroom.mp4' },
+        { titulo: 'After RAW de principio a fin: instalación y uso en Lightroom', url: '/videos/after-raw-completo.mp4' },
       ],
       precio: '$ 25.000',
       periodo: 'por mes',
