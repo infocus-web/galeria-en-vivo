@@ -228,11 +228,7 @@ local function todo(context, modo)
 	end
 
 	-- 2. Editar como JANOS
-	local preset
-	if prefs.preset and prefs.preset ~= '' and not soloRechazar then
-		preset = E.buscarPreset(prefs.preset)
-		if not preset then avisos[#avisos + 1] = 'No encontré el preset "' .. prefs.preset .. '": se revela sin preset.' end
-	end
+	local preset -- el ajuste final se elige en la ventana (y se recuerda en las preferencias)
 	local revelar = {} -- ruta -> ajustes (se calcula tambien para las malas, por si destildas "Rechazar")
 	local ok, problema = enTandas(soloRechazar and nada or rutas, TANDA_PREDECIR, progreso, 0.4, 0.65, 'Calculando la edición', function(tanda)
 		local res, p = correrTsv(prefs.python, { Comun.script('predecir.py') }, tanda,
@@ -376,7 +372,7 @@ local function todo(context, modo)
 		p.t1 = string.format('1. Rechazar %d fotos malas (bandera X, colección "%s"); %d dudosas a "%s" sin tocarlas',
 			#plan.rechazar - ((p.rescatar ~= false) and plan.nRescates or 0), COL_RECHAZADAS, #plan.dudosas, COL_DUDOSAS)
 		p.n1 = 'Intensidad: ' .. NOMBRES[nR]
-		p.t2 = string.format('2. Editar con After RAW %d fotos%s', plan.nRevelar, preset and (' (con "' .. prefs.preset .. '")') or '')
+		p.t2 = string.format('2. Editar con After RAW %d fotos', plan.nRevelar)
 		p.t3 = string.format('3. Pasar %d fotos a blanco y negro (%d tandas de repetidas, nunca la más nítida)', #plan.byn, plan.nGrupos)
 		p.t4 = string.format('4. Encuadrar %d fotos (colección "%s")', plan.nRecorte, COL_ENCUADRE)
 		p.t5 = string.format('5. La imagen dentro de la imagen: %d de las malas tienen una cara nítida; no se rechazan, '
@@ -387,6 +383,7 @@ local function todo(context, modo)
 	p:addObserver('nivelRechazo', actualizar)
 	p:addObserver('nivelRescate', actualizar)
 	p:addObserver('rescatar', actualizar)
+	p.ajusteFinal = prefs.preset or ''
 	p.rechazar = hayCalidad and (soloRechazar or prefs.todoRechazar ~= false)
 	p.revelar = next(revelar) ~= nil and prefs.todoRevelar ~= false
 	p.byn = #bynTodas > 0 and prefs.todoByn ~= false
@@ -423,6 +420,12 @@ local function todo(context, modo)
 		fila(f:checkbox { value = LrView.bind 'rechazar', enabled = hayCalidad, title = LrView.bind 't1', width_in_chars = 95 })
 		fila(deslizador('nivelRechazo', 'n1', hayCalidad))
 		fila(f:checkbox { value = LrView.bind 'revelar', enabled = next(revelar) ~= nil, title = LrView.bind 't2', width_in_chars = 95 })
+		fila(f:row {
+			f:spacer { width = 22 },
+			f:static_text { title = 'Después del revelado, aplicar:', enabled = LrView.bind 'revelar' },
+			f:popup_menu { value = LrView.bind 'ajusteFinal', items = (Comun.opcionesPreset(prefs.preset)), width_in_chars = 40,
+				enabled = LrView.bind 'revelar' },
+		})
 		fila(f:checkbox { value = LrView.bind 'byn', enabled = #bynTodas > 0, title = LrView.bind 't3', width_in_chars = 95 })
 		fila(f:checkbox { value = LrView.bind 'encuadrar', enabled = next(recorte) ~= nil, title = LrView.bind 't4', width_in_chars = 95 })
 		fila(f:checkbox { value = LrView.bind 'rescatar', enabled = next(candidatos) ~= nil, title = LrView.bind 't5', width_in_chars = 95 })
@@ -438,6 +441,15 @@ local function todo(context, modo)
 		actionVerb = soloRechazar and 'Rechazar' or 'Hacer todo', cancelVerb = 'Cancelar' }
 	if respuesta ~= 'ok' then return end
 	actualizar()
+	if not soloRechazar then
+		prefs.preset = p.ajusteFinal or ''
+		if prefs.preset ~= '' and p.revelar then
+			preset = E.buscarPreset(prefs.preset)
+			if not preset then
+				LrDialogs.message(TITULO, 'No encontré el ajuste "' .. prefs.preset .. '" en tu Lightroom: se edita sin ajuste final.', 'warning')
+			end
+		end
+	end
 	if soloRechazar then
 		p.revelar, p.byn, p.encuadrar, p.rescatar = false, false, false, false
 		prefs.todoNivelRechazo = p.nivelRechazo
@@ -483,8 +495,8 @@ local function todo(context, modo)
 				if not (p.rechazar and seRechaza[foto]) or rescata[foto] then
 					local a = revelar[ruta]
 					if p.revelar and a then
-						if preset then foto:applyDevelopPreset(preset, _PLUGIN) end
 						foto:applyDevelopSettings(a, 'After RAW')
+						if preset then foto:applyDevelopPreset(preset, _PLUGIN) end -- el ajuste del usuario va despues del revelado
 						editadas = editadas + 1
 					end
 					if rescata[foto] then -- recorte a la cara (en lugar del encuadre automatico)

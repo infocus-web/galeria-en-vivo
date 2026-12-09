@@ -142,8 +142,8 @@ local function editar(context)
 				end
 				if a then
 					for _, foto in ipairs(fotosDe[ruta]) do
-						if preset then foto:applyDevelopPreset(preset, _PLUGIN) end
-						foto:applyDevelopSettings(a, NOMBRE) -- despues del preset, para que no lo pise
+						foto:applyDevelopSettings(a, NOMBRE)
+						if preset then foto:applyDevelopPreset(preset, _PLUGIN) end -- el ajuste del usuario va despues del revelado
 						editadas = editadas + 1
 					end
 				else

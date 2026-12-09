@@ -14,6 +14,7 @@ local Cuenta = require 'Cuenta'
 
 local CUENTA = 'Tu cuenta'
 
+
 -- estado de lo aprendido que muestra el panel (se vuelve a leer despues de cada accion)
 local function refrescar(props)
 	props.resumenAprendido = Comun.resumen()
@@ -303,12 +304,12 @@ return {
 				f:push_button { title = 'Elegir estilo...', action = function() elegirEstilo(props, prefs) end },
 			},
 			f:row {
-				f:static_text { title = 'Preset a aplicar encima:', width = share 'etiqueta' },
-				f:edit_field { value = bind 'preset', width_in_chars = 30 },
+				f:static_text { title = 'Ajuste final:', width = share 'etiqueta' },
+				f:popup_menu { value = bind 'preset', items = (Comun.opcionesPreset(prefs.preset)), width_in_chars = 40 },
 			},
 			f:row {
 				f:static_text { title = '', width = share 'etiqueta' },
-				f:static_text { title = 'Nombre exacto, como aparece en Revelar. Vacio = no aplicar ninguno.' },
+				f:static_text { title = 'Elegí uno de tus ajustes preestablecidos para aplicarlo encima de la edición de After RAW, o «Ninguno».' },
 			},
 			f:row {
 				f:static_text { title = 'Python:', width = share 'etiqueta' },

@@ -1,5 +1,6 @@
 -- Lo que comparten editar, aprender y el Gestor de plugins: donde estan los .py, donde se guarda
 -- lo aprendido y como se llama a Python.
+local LrApplication = import 'LrApplication'
 local LrFileUtils = import 'LrFileUtils'
 local LrPathUtils = import 'LrPathUtils'
 local LrTasks = import 'LrTasks'
@@ -153,6 +154,27 @@ function Comun.eventos()
 	end
 	table.sort(lista)
 	return lista
+end
+
+-- Ajustes preestablecidos de Revelado del usuario, para elegir cuál aplicar encima (o ninguno).
+function Comun.opcionesPreset(actual)
+	local items = { { title = 'Ninguno (solo After RAW)', value = '' } }
+	local vistos = { [''] = true }
+	local ok = pcall(function()
+		for _, carpeta in ipairs(LrApplication.developPresetFolders()) do
+			for _, preset in ipairs(carpeta:getDevelopPresets()) do
+				local nombre = preset:getName()
+				if nombre and not vistos[nombre] then
+					vistos[nombre] = true
+					items[#items + 1] = { title = carpeta:getName() .. ' › ' .. nombre, value = nombre }
+				end
+			end
+		end
+	end)
+	if actual and not vistos[actual] then
+		items[#items + 1] = { title = actual .. ' (no está en tu Lightroom)', value = actual }
+	end
+	return items, ok
 end
 
 return Comun

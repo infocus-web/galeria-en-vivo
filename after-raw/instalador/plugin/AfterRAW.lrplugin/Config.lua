@@ -26,7 +26,7 @@ return function()
 	if prefs.python == nil or prefs.python == '' or ((generico or perdido) and instalado) then
 		prefs.python = instalado or porDefecto
 	end
-	if prefs.preset == nil then prefs.preset = 'Ajuste Quinceañera' end
+	if prefs.preset == nil then prefs.preset = '' end -- cada usuario elige el suyo en el Gestor de plugins
 	if prefs.perfil == nil then prefs.perfil = 'janos4' end
 	-- perfil de fabrica contra el que se compara lo aprendido (el ultimo elegido antes de aprender)
 	if prefs.perfilBase == nil then
