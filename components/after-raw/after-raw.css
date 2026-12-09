@@ -14,3 +14,8 @@
 .ar-nota { opacity: .7; font-size: 13px; }
 .ar-sugerencia { margin: 8px 0 0; white-space: pre-wrap; line-height: 1.6; max-width: 70ch; }
 .ar-leida { opacity: .6; }
+
+/* Comunidad en el admin */
+#comunidad h3 { margin: 22px 0 8px; font-size: 15px; }
+.ar-cm-mini { width: 64px; height: 64px; object-fit: cover; border-radius: 8px; flex: none; }
+.ar-borrar { color: #f85149; }
