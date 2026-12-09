@@ -145,6 +145,10 @@ export default async function EditorPublico({ params }: { params: Promise<{ slug
           <p className="pf-kicker">Todo lo que hace</p>
           <h2>Las funciones, una por una</h2>
           <p className="pf-ed-nota">En Lightroom están en Archivo › Extras de plugin. Todo se puede deshacer con Ctrl+Z y cada función deja sus fotos en una colección para que las revises.</p>
+          <p className="pf-ed-nota">
+            After RAW trabaja con herramientas de inteligencia artificial: detecta rostros y ojos cerrados, mide la nitidez de cada foto,
+            calibra el color y la luz, encuadra a las personas y aprende de tus propias ediciones para parecerse cada vez más a vos.
+          </p>
         </div>
         <div className="pf-ed-funciones">
           {FUNCIONES.map((f) => (
