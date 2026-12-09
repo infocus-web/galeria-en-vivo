@@ -388,6 +388,7 @@ local function todo(context, modo)
 	p:addObserver('nivelRescate', actualizar)
 	p:addObserver('rescatar', actualizar)
 	p.ajusteFinal = prefs.preset or ''
+	Comun.enlazarRetoque(p, 'retoque', p, 'ajusteFinal')
 	p.rechazar = hayCalidad and (soloRechazar or prefs.todoRechazar ~= false)
 	p.revelar = next(revelar) ~= nil and prefs.todoRevelar ~= false
 	p.byn = #bynTodas > 0 and prefs.todoByn ~= false
@@ -424,6 +425,11 @@ local function todo(context, modo)
 		fila(f:checkbox { value = LrView.bind 'rechazar', enabled = hayCalidad, title = LrView.bind 't1', width_in_chars = 95 })
 		fila(deslizador('nivelRechazo', 'n1', hayCalidad))
 		fila(f:checkbox { value = LrView.bind 'revelar', enabled = next(revelar) ~= nil, title = LrView.bind 't2', width_in_chars = 95 })
+		fila(f:row {
+			f:spacer { width = 22 },
+			f:checkbox { value = LrView.bind 'retoque', enabled = LrView.bind 'revelar',
+				title = 'Aplicar el ' .. Comun.PRESET_RETOQUE .. ' (un clic, opcional)' },
+		})
 		fila(f:row {
 			f:spacer { width = 22 },
 			f:static_text { title = 'Después del revelado, aplicar:', enabled = LrView.bind 'revelar' },

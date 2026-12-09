@@ -243,6 +243,73 @@ local function dejarDeCompartir(prefs)
 	end)
 end
 
+-- ---------------------------------------------------------------- exportar / importar el perfil
+
+local PERFIL = 'Mi perfil de After RAW'
+
+local function exportarPerfil(props)
+	LrFunctionContext.postAsyncTaskWithContext(PERFIL, function(context)
+		LrDialogs.attachErrorDialogToFunctionContext(context)
+		local archivo = LrDialogs.runSavePanel {
+			title = 'Exportar mi perfil', label = 'Guardar como:', requiredFileType = 'afterraw',
+			initialDirectory = LrPathUtils.getStandardFilePath('documents'),
+		}
+		if not archivo then return end
+		if LrPathUtils.extension(archivo):lower() ~= 'afterraw' then archivo = archivo .. '.afterraw' end
+		local espera = LrDialogs.showModalProgressDialog {
+			title = 'Exportar mi perfil', caption = 'Guardando lo que aprendió de tus ediciones...',
+			cannotCancel = true, functionContext = context,
+		}
+		local _, salida = Comun.python(cargarPrefs(), { Comun.script('remoto.py'), 'exportar', Comun.carpetaAprendido(), archivo })
+		espera:done()
+		local r = Comun.linea(salida, 'EXPORTADO')
+		if not r then
+			LrDialogs.message(PERFIL, Comun.problema(salida), nil, 'critical')
+		else
+			LrDialogs.message('Perfil exportado',
+				'Se guardó lo que aprendió de ' .. r[1] .. ' fotos (' .. r[2] .. ' eventos) en:\n' .. archivo
+				.. '\n\nPara usarlo en otra computadora o pasárselo a otra persona: copiá ese archivo y, '
+				.. 'allá, usá «Importar perfil...». El archivo no lleva tus fotos, ni tu correo, ni tu contraseña.',
+				'info')
+			LrShell.revealInShell(archivo)
+		end
+	end)
+end
+
+local function importarPerfil(props)
+	LrFunctionContext.postAsyncTaskWithContext(PERFIL, function(context)
+		LrDialogs.attachErrorDialogToFunctionContext(context)
+		local elegidos = LrDialogs.runOpenPanel {
+			title = 'Importar perfil', prompt = 'Importar', allowsMultipleSelection = false,
+			canChooseFiles = true, canChooseDirectories = false, fileTypes = 'afterraw',
+		}
+		if not elegidos or not elegidos[1] then return end
+		if LrDialogs.confirm('¿Importar este perfil?',
+				'Lo que trae el archivo se suma a lo que ya aprendió de tus ediciones y After RAW vuelve a aprender. '
+				.. 'Si después no te convence, usá «Volver al modelo anterior».', 'Importar', 'Cancelar') ~= 'ok' then
+			return
+		end
+		local prefs = cargarPrefs()
+		local espera = LrDialogs.showModalProgressDialog {
+			title = 'Importar perfil', caption = 'Sumando el perfil y volviendo a aprender. Puede tardar un par de minutos...',
+			cannotCancel = true, functionContext = context,
+		}
+		local _, salida = Comun.python(prefs, { Comun.script('remoto.py'), 'importar', Comun.carpetaAprendido(), elegidos[1] })
+		espera:done()
+		local r = Comun.linea(salida, 'IMPORTADO')
+		local m = Comun.linea(salida, 'MODELO')
+		if not r or not m then
+			LrDialogs.message(PERFIL, Comun.problema(salida), nil, 'critical')
+		else
+			if m[1] == 'si' then prefs.perfil = 'aprendido' end
+			LrDialogs.message('Perfil importado',
+				'Se sumaron ' .. r[1] .. ' fotos de ' .. r[2] .. ' eventos. Desde ahora After RAW edita con lo aprendido '
+				.. '(Estilo: «Lo que aprendió de tus ediciones»).', 'info')
+		end
+		actualizarCuenta(props)
+	end)
+end
+
 local function seccionCuenta(f, props)
 	return {
 		title = CUENTA,
@@ -281,6 +348,7 @@ return {
 		local secciones = {}
 		props.estiloTexto = textoEstilo(prefs)
 		pcall(function() prefs:addObserver('perfil', function() props.estiloTexto = textoEstilo(prefs) end) end)
+		pcall(function() Comun.enlazarRetoque(props, 'retoque', prefs, 'preset') end)
 		if props.remoto then secciones[#secciones + 1] = seccionCuenta(f, props) end
 		secciones[#secciones + 1] = {
 			title = 'After RAW',
@@ -304,12 +372,17 @@ return {
 				f:push_button { title = 'Elegir estilo...', action = function() elegirEstilo(props, prefs) end },
 			},
 			f:row {
+				f:static_text { title = 'Retoque final:', width = share 'etiqueta' },
+				f:checkbox { value = LrView.bind { key = 'retoque', object = props },
+					title = 'Aplicar el ' .. Comun.PRESET_RETOQUE .. ' después de editar (opcional)' },
+			},
+			f:row {
 				f:static_text { title = 'Ajuste final:', width = share 'etiqueta' },
 				f:popup_menu { value = bind 'preset', items = (Comun.opcionesPreset(prefs.preset)), width_in_chars = 40 },
 			},
 			f:row {
 				f:static_text { title = '', width = share 'etiqueta' },
-				f:static_text { title = 'Elegí uno de tus ajustes preestablecidos para aplicarlo encima de la edición de After RAW, o «Ninguno».' },
+				f:static_text { title = 'Tildá la casilla para usar el retoque de After RAW, o elegí uno de tus ajustes preestablecidos, o «Ninguno».' },
 			},
 			f:row {
 				f:static_text { title = 'Python:', width = share 'etiqueta' },
@@ -362,6 +435,14 @@ return {
 						end
 					end,
 				},
+			},
+			f:row {
+				visible = props.remoto,
+				f:push_button { title = 'Exportar mi perfil...', enabled = bind 'conSesion',
+					action = function() exportarPerfil(props) end },
+				f:push_button { title = 'Importar perfil...', enabled = bind 'conSesion',
+					action = function() importarPerfil(props) end },
+				f:static_text { title = 'Para llevar lo aprendido a otra computadora o pasárselo a otra persona.' },
 			},
 		}
 		if props.remoto then

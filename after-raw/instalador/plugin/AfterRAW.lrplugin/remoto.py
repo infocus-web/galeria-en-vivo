@@ -15,6 +15,9 @@ Uso desde el plugin:
   python remoto.py licencia <carpeta>            controla la licencia con la fecha del servidor; imprime LICENCIA ...
 Para pasar a tu cuenta lo que ya aprendiste en esta PC (sin volver a leer los RAW):
   python remoto.py subir   <carpeta> <carpeta_con_lo_aprendido_local>
+Para llevar lo aprendido a otra cuenta o pasarselo a otra persona (archivo .afterraw = JSON con gzip):
+  python remoto.py exportar <carpeta> <archivo.afterraw>
+  python remoto.py importar <carpeta> <archivo.afterraw>   lo suma a lo aprendido de la cuenta y vuelve a aprender
 Los errores salen como una linea "ERROR<tab>mensaje" y codigo 3.
 """
 import json
@@ -327,6 +330,50 @@ def subir(carpeta, local):
     entrenar(carpeta, None, anterior["base"] if anterior else "janos4")
 
 
+FORMATO_PERFIL = "after-raw-perfil"
+
+
+def exportar(carpeta, archivo):
+    """Guarda en un archivo todo lo aprendido de la cuenta (sin fotos, rutas, email ni sesion)."""
+    import gzip
+    j = pedir(carpeta, "GET", "/v1/perfil", timeout=300)
+    if not j.get("fotos"):
+        raise Problema("Todavía no aprendió nada de tus ediciones: no hay nada para exportar.")
+    tmp = archivo + ".tmp"
+    with gzip.open(tmp, "wt", encoding="utf-8") as fh:
+        json.dump(j, fh, ensure_ascii=False, separators=(",", ":"))
+    os.replace(tmp, archivo)
+    print(f"EXPORTADO\t{j['fotos']}\t{len(j.get('eventos') or [])}")
+
+
+def importar(carpeta, archivo):
+    """Suma a la cuenta las fotos de un archivo de perfil y vuelve a aprender."""
+    import gzip
+    try:
+        with gzip.open(archivo, "rt", encoding="utf-8") as fh:
+            j = json.load(fh)
+    except (OSError, ValueError, EOFError):
+        raise Problema("Ese archivo no es un perfil de After RAW (o está dañado).")
+    if not isinstance(j, dict) or j.get("formato") != FORMATO_PERFIL:
+        raise Problema("Ese archivo no es un perfil de After RAW.")
+    if int(j.get("version") or 0) > 1:
+        raise Problema("Ese perfil se hizo con una versión más nueva de After RAW. Actualizá el plugin.")
+    fotos = []
+    for f in j.get("ejemplos") or []:
+        if not isinstance(f, dict) or not f.get("clave") or not f.get("evento") or not f.get("datos"):
+            continue
+        fotos.append({"clave": str(f["clave"])[:400], "evento": str(f["evento"])[:200], "archivo": None,
+                      "captura": f.get("captura"), "WhiteBalance": f.get("WhiteBalance"),
+                      "ajustes": _numeros(f.get("ajustes") or {}), "datos": _numeros(f["datos"])})
+    if not fotos:
+        raise Problema("Ese perfil no trae fotos aprendidas.")
+    for i in range(0, len(fotos), 500):
+        pedir(carpeta, "POST", "/v1/ejemplos", {"fotos": fotos[i:i + 500]})
+    print(f"IMPORTADO\t{len(fotos)}\t{len({f['evento'] for f in fotos})}")
+    base = j.get("base") if j.get("base") in ("janos4", "graicard") else "janos4"
+    entrenar(carpeta, None, base)
+
+
 def _una_linea(t):
     return " ".join(str(t or "").split())
 
@@ -468,6 +515,10 @@ def main():
             quitar(carpeta)
         elif accion == "subir":
             subir(carpeta, sys.argv[3])
+        elif accion == "exportar":
+            exportar(carpeta, sys.argv[3])
+        elif accion == "importar":
+            importar(carpeta, sys.argv[3])
         else:
             raise Problema(f"Acción desconocida: {accion}")
     except Problema as e:

@@ -158,10 +158,14 @@ function Comun.eventos()
 	return lista
 end
 
+-- El retoque final que trae After RAW (lo instala el instalador). Es opcional: se activa con una casilla.
+Comun.PRESET_RETOQUE = 'Retoque AfterRAW Final'
+
 -- Ajustes preestablecidos de Revelado del usuario, para elegir cuál aplicar encima (o ninguno).
 function Comun.opcionesPreset(actual)
-	local items = { { title = 'Ninguno (solo After RAW)', value = '' } }
-	local vistos = { [''] = true }
+	local items = { { title = 'Ninguno (solo After RAW)', value = '' },
+		{ title = 'After RAW › ' .. Comun.PRESET_RETOQUE, value = Comun.PRESET_RETOQUE } }
+	local vistos = { [''] = true, [Comun.PRESET_RETOQUE] = true }
 	local ok = pcall(function()
 		for _, carpeta in ipairs(LrApplication.developPresetFolders()) do
 			for _, preset in ipairs(carpeta:getDevelopPresets()) do
@@ -177,6 +181,23 @@ function Comun.opcionesPreset(actual)
 		items[#items + 1] = { title = actual .. ' (no está en tu Lightroom)', value = actual }
 	end
 	return items, ok
+end
+
+-- Casilla "Aplicar el Retoque AfterRAW Final": queda sincronizada con el menú del ajuste final.
+-- casilla: objeto y clave del checkbox; valor: objeto y clave del menú (nombre del preset o '').
+function Comun.enlazarRetoque(objCasilla, claveCasilla, objValor, claveValor)
+	objCasilla[claveCasilla] = (objValor[claveValor] == Comun.PRESET_RETOQUE)
+	objCasilla:addObserver(claveCasilla, function()
+		if objCasilla[claveCasilla] then
+			objValor[claveValor] = Comun.PRESET_RETOQUE
+		elseif objValor[claveValor] == Comun.PRESET_RETOQUE then
+			objValor[claveValor] = ''
+		end
+	end)
+	objValor:addObserver(claveValor, function()
+		local si = (objValor[claveValor] == Comun.PRESET_RETOQUE)
+		if objCasilla[claveCasilla] ~= si then objCasilla[claveCasilla] = si end
+	end)
 end
 
 return Comun

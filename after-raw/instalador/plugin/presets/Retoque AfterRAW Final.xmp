@@ -4,7 +4,7 @@
     xmlns:crs="http://ns.adobe.com/camera-raw-settings/1.0/"
    crs:PresetType="Normal"
    crs:Cluster=""
-   crs:UUID="60BE28E1549F9F43A5CD906F233B0731"
+   crs:UUID="23E520C82E9F4CD3ADCA30E832AB9EA6"
    crs:SupportsAmount2="True"
    crs:SupportsAmount="True"
    crs:SupportsColor="True"
@@ -125,7 +125,7 @@
    crs:CropConstrainToWarp="0">
    <crs:Name>
     <rdf:Alt>
-     <rdf:li xml:lang="x-default">Ajuste Quinceañera</rdf:li>
+     <rdf:li xml:lang="x-default">Retoque AfterRAW Final</rdf:li>
     </rdf:Alt>
    </crs:Name>
    <crs:ShortName>
@@ -140,7 +140,7 @@
    </crs:SortName>
    <crs:Group>
     <rdf:Alt>
-     <rdf:li xml:lang="x-default">Mios</rdf:li>
+     <rdf:li xml:lang="x-default">After RAW</rdf:li>
     </rdf:Alt>
    </crs:Group>
    <crs:Description>
