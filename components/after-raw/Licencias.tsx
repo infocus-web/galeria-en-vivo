@@ -3,6 +3,7 @@ import { db } from '@/lib/server';
 import { cobrosDe, type Cobro } from '@/lib/editor-venta';
 import { liberarEquipo, marcarSugerencia, quitarRegalo, reenviarRegalo } from './acciones';
 import BotonClave from './BotonClave';
+import CambiarCobro from './CambiarCobro';
 import { FormRegalo } from './FormRegalo';
 import './after-raw.css';
 
@@ -197,6 +198,7 @@ export default async function Licencias() {
                 </div>
                 <div className="cm-acciones">
                   <BotonClave id={u.id} />
+                  {s?.estado === 'authorized' && <CambiarCobro id={u.id} sub={s.mp_preapproval_id} actual={s.proximo_cobro} />}
                   {regalo && vigente && (
                     <>
                       <form action={reenviarRegalo}>

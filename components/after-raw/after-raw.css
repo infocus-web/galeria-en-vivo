@@ -29,3 +29,6 @@
 .ar-admin .ar-aviso-ok, .ar-admin .ar-aviso-error { margin: 0; max-width: 280px; font-size: 12.5px; line-height: 1.4; text-align: right; }
 .ar-admin .ar-aviso-ok { color: #6fdc8c; }
 .ar-admin .ar-aviso-error { color: #ff7b72; }
+
+.ar-cobro { display: inline-flex; align-items: center; gap: 0.4rem; font-size: 0.85rem; }
+.ar-cobro input { background: transparent; color: inherit; border: 1px solid rgba(242, 239, 233, 0.25); border-radius: 6px; padding: 0.25rem 0.4rem; color-scheme: dark; }
