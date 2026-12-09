@@ -2,7 +2,7 @@
 
 import { createClient } from '@supabase/supabase-js';
 import { db } from '@/lib/server';
-import { SITIO, cuentaPorMail, emailAfterRaw, enviarAfterRaw } from '@/lib/editor-email';
+import { cuentaPorMail, mandarEmailClave } from '@/lib/editor-email';
 
 export type EstadoClave = { error?: string; ok?: string } | null;
 
@@ -13,19 +13,8 @@ export async function pedirClave(_: EstadoClave, f: FormData): Promise<EstadoCla
   if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return { error: 'Revisá el email: parece incompleto.' };
   const listo = { ok: `Si ${email} tiene cuenta de After RAW, te llega un email para elegir una contraseña nueva. Fijate también en Spam o Promociones.` };
   if (!(await cuentaPorMail(email))) return listo;
-  const { data } = await db().auth.admin.generateLink({ type: 'recovery', email });
-  const token = data?.properties?.hashed_token;
-  if (!token) return { error: 'No se pudo mandar el email. Probá de nuevo en un rato.' };
-  const link = `${SITIO}/clave?t=${encodeURIComponent(token)}`;
   try {
-    await enviarAfterRaw(email, 'Elegí una contraseña nueva para After RAW', emailAfterRaw({
-      kicker: 'Tu cuenta',
-      titulo: 'Elegí una contraseña nueva',
-      texto: 'Tocá el botón para elegir una contraseña nueva. Después usala para iniciar sesión en Lightroom y en afterraw.app. El enlace sirve una sola vez.',
-      boton: 'Elegir contraseña nueva',
-      link,
-      pie: 'Si no pediste cambiar la contraseña, ignorá este email: la tuya sigue igual.',
-    }), `Elegí una contraseña nueva para After RAW: ${link}`);
+    await mandarEmailClave(email);
   } catch (e) {
     console.error('email clave after raw', e);
     return { error: 'No se pudo mandar el email. Probá de nuevo en un rato.' };

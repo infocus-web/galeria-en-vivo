@@ -85,6 +85,30 @@ export async function suscripcionDeCobro(cobroId: string) {
   return c.preapproval_id ?? null;
 }
 
+export type Cobro = { id: string; fecha: string; monto: number; estado: string };
+
+/** Cobros de una suscripción en Mercado Pago (los más nuevos primero). */
+export async function cobrosDe(preapprovalId: string): Promise<Cobro[]> {
+  const r = (await mp(`/authorized_payments/search?preapproval_id=${encodeURIComponent(preapprovalId)}&limit=50`)) as {
+    results?: {
+      id: number | string;
+      transaction_amount?: number;
+      status?: string;
+      date_created?: string;
+      debit_date?: string;
+      payment?: { status?: string };
+    }[];
+  };
+  return (r.results ?? [])
+    .map((c) => ({
+      id: String(c.id),
+      fecha: c.debit_date || c.date_created || '',
+      monto: Number(c.transaction_amount ?? 0),
+      estado: c.payment?.status || c.status || '',
+    }))
+    .sort((a, b) => b.fecha.localeCompare(a.fecha));
+}
+
 /**
  * Vuelve a leer la suscripción en Mercado Pago y deja la licencia al día.
  * - authorized dentro de la prueba: «prueba» hasta el fin de la prueba.

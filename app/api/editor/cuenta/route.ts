@@ -28,7 +28,7 @@ export async function POST(req: Request) {
   let uid: string;
   let token: string;
   let tipo = 's';
-  const alta = await sb.auth.admin.generateLink({ type: 'signup', email, password: clave });
+  const alta = await sb.auth.admin.generateLink({ type: 'signup', email, password: clave, options: { data: { after_raw: true } } });
   if (alta.data?.properties?.hashed_token && alta.data.user) {
     uid = alta.data.user.id;
     token = alta.data.properties.hashed_token;

@@ -204,3 +204,16 @@
 .pf[data-estilo='editorial'] .pf-ed-aviso a { color: #7cc4e8; }
 .pf[data-estilo='editorial'] .pf-ed-olvide { margin: 2px 0 0; font-size: 14px; text-align: right; }
 .pf[data-estilo='editorial'] .pf-ed-olvide a { color: inherit; opacity: 0.75; }
+
+/* After RAW: símbolo del diafragma en la barra y en la portada */
+.pf .pf-ar-logo { display: inline-flex; align-items: center; gap: 10px; }
+.pf .pf-ar-logo img { height: 32px; width: 32px; }
+.pf .pf-ar-simbolo { display: block; width: 112px; height: 112px; margin: 0 0 18px; filter: drop-shadow(0 4px 18px rgba(0, 0, 0, .45)); }
+@media (max-width: 640px) { .pf .pf-ar-simbolo { width: 80px; height: 80px; } }
+
+/* Funciones del plugin */
+.pf-ed-nota { margin: 12px auto 0; color: var(--pf-2); font-size: 15px; line-height: 1.7; max-width: 640px; }
+.pf-ed-funciones { display: grid; gap: 1px; background: var(--pf-line); border: 1px solid var(--pf-line); grid-template-columns: repeat(auto-fill, minmax(min(100%, 300px), 1fr)); }
+.pf-ed-funcion { background: #0e0d0c; padding: 32px 28px; display: grid; gap: 10px; align-content: start; }
+.pf-ed-funcion h3 { font-family: 'Cormorant Garamond', serif; font-weight: 500; font-size: 26px; margin: 0; }
+.pf-ed-funcion p { margin: 0; color: var(--pf-2); font-size: 15px; line-height: 1.7; }

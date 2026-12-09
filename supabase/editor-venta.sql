@@ -80,3 +80,16 @@ alter table public.ejemplos enable row level security;
 alter table public.modelos enable row level security;
 alter table public.estilos enable row level security;
 revoke all on public.licencias, public.ejemplos, public.modelos, public.estilos from anon, authenticated;
+
+-- Sugerencias de los usuarios de After RAW (afterraw.app/sugerencias); se leen en afterraw.app/admin.
+create table if not exists public.editor_sugerencias (
+  id bigint generated always as identity primary key,
+  user_id uuid references auth.users (id) on delete set null,
+  email text not null,
+  texto text not null,
+  origen text not null default 'web',
+  leida boolean not null default false,
+  creado timestamptz not null default now()
+);
+create index if not exists editor_sugerencias_creado on public.editor_sugerencias (creado desc);
+alter table public.editor_sugerencias enable row level security;
