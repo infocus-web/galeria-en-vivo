@@ -6,7 +6,7 @@ import { adminPorCuenta, esAdmin } from '@/lib/acceso';
 import { redirect } from 'next/navigation';
 import { supabaseSesion } from '@/lib/supabase/server';
 import { db } from '@/lib/server';
-import { SITIO, emailAfterRaw, enviarAfterRaw } from '@/lib/editor-email';
+import { SITIO, emailAfterRaw, enviarAfterRaw, mandarEmailClave } from '@/lib/editor-email';
 
 export type EstadoRegalo = { error?: string; ok?: string; clave?: string; email?: string; enviado?: boolean } | null;
 
@@ -82,7 +82,7 @@ export async function regalar(_: EstadoRegalo, f: FormData): Promise<EstadoRegal
   let clave: string | undefined;
   if (!uid) {
     clave = claveNueva();
-    const { data, error } = await sb.auth.admin.createUser({ email, password: clave, email_confirm: true, user_metadata: { nombre: email.split('@')[0] } });
+    const { data, error } = await sb.auth.admin.createUser({ email, password: clave, email_confirm: true, user_metadata: { nombre: email.split('@')[0], after_raw: true } });
     if (error || !data.user) return { error: 'No pude crear la cuenta. Probá de nuevo.' };
     uid = data.user.id;
   }
@@ -139,6 +139,30 @@ export async function quitarRegalo(f: FormData) {
     .from('licencias')
     .update({ estado: 'vencida', vence: new Date().toISOString(), nota: 'Regalo quitado' })
     .eq('user_id', uid);
+  revalidatePath('/', 'layout');
+}
+
+/** Le manda a un usuario el email para elegir una contraseña nueva (si se la olvidó). */
+export async function mandarClave(f: FormData) {
+  if (!(await esAdmin())) return;
+  const uid = String(f.get('id') ?? '');
+  if (!/^[0-9a-f-]{36}$/.test(uid)) return;
+  const { data: u } = await db().auth.admin.getUserById(uid);
+  const email = u?.user?.email;
+  if (!email) return;
+  try {
+    await mandarEmailClave(email.toLowerCase());
+  } catch (e) {
+    console.error('clave desde admin after raw', e);
+  }
+}
+
+/** Marca una sugerencia como leída (o la vuelve a no leída). */
+export async function marcarSugerencia(f: FormData) {
+  if (!(await esAdmin())) return;
+  const id = Number(f.get('id'));
+  if (!Number.isInteger(id)) return;
+  await db().from('editor_sugerencias').update({ leida: f.get('leida') === '1' }).eq('id', id);
   revalidatePath('/', 'layout');
 }
 
