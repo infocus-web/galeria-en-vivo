@@ -14,6 +14,7 @@ return {
 		{ title = 'Encuadrar automáticamente', file = 'Encuadrar.lua', enabledWhen = 'photosSelected' },
 		{ title = 'Blanco y negro para repetidas', file = 'BlancoYNegro.lua', enabledWhen = 'photosSelected' },
 		{ title = 'Estilo cine', file = 'EstiloCine.lua', enabledWhen = 'photosSelected' },
+		{ title = 'Enviar una sugerencia…', file = 'Sugerencia.lua' },
 	},
 	-- Archivo > Extras de plugin (sirve tambien desde Revelar)
 	LrExportMenuItems = {
@@ -25,8 +26,9 @@ return {
 		{ title = 'Encuadrar automáticamente', file = 'Encuadrar.lua', enabledWhen = 'photosSelected' },
 		{ title = 'Blanco y negro para repetidas', file = 'BlancoYNegro.lua', enabledWhen = 'photosSelected' },
 		{ title = 'Estilo cine', file = 'EstiloCine.lua', enabledWhen = 'photosSelected' },
+		{ title = 'Enviar una sugerencia…', file = 'Sugerencia.lua' },
 	},
 
 	LrPluginInfoProvider = 'Ajustes.lua',
-	VERSION = { major = 1, minor = 13, revision = 0, build = 0 },
+	VERSION = { major = 1, minor = 14, revision = 0, build = 0 },
 }

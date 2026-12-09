@@ -8,6 +8,7 @@ local LrColor = import 'LrColor'
 local LrDialogs = import 'LrDialogs'
 local LrFileUtils = import 'LrFileUtils'
 local LrFunctionContext = import 'LrFunctionContext'
+local LrHttp = import 'LrHttp'
 local LrView = import 'LrView'
 
 local cargarPrefs = require 'Config'
@@ -163,13 +164,38 @@ function Cuenta.licencia()
 end
 
 -- antes de cualquier comando del menu: sesion iniciada y licencia vigente (si no, avisa y no deja seguir)
+-- Mira en afterraw.app si hay una versión nueva (una vez por día) y, si la hay, ofrece descargarla.
+-- Nunca frena el comando: sin internet o con cualquier problema, sigue de largo.
+local URL_VERSION = 'https://afterraw.app/after-raw/version.json'
+function Cuenta.avisarVersion()
+	local prefs = cargarPrefs()
+	local ahora = os.time()
+	if prefs.versionControlada and ahora - prefs.versionControlada < 24 * 3600 then return end
+	prefs.versionControlada = ahora
+	local ok, cuerpo = pcall(LrHttp.get, URL_VERSION, nil, 8)
+	if not ok or type(cuerpo) ~= 'string' then return end
+	local mayor, menor = cuerpo:match('"version"%s*:%s*"(%d+)%.(%d+)')
+	local descargar = cuerpo:match('"descargar"%s*:%s*"(https://[^"]+)"') or 'https://afterraw.app/listo'
+	if not mayor then return end
+	mayor, menor = tonumber(mayor), tonumber(menor)
+	local v = Comun.VERSION
+	if mayor < v[1] or (mayor == v[1] and menor <= v[2]) then return end
+	local r = LrDialogs.confirm('Hay una versión nueva de After RAW (' .. mayor .. '.' .. menor .. ')',
+		'Tenés la ' .. v[1] .. '.' .. v[2] .. '. Descargá el instalador nuevo y ejecutalo: reemplaza al anterior y no perdés tu cuenta, '
+		.. 'lo aprendido ni tus ajustes. Después cerrá y abrí Lightroom.', 'Descargar', 'Ahora no')
+	if r == 'ok' then LrHttp.openUrlInBrowser(descargar) end
+end
+
 function Cuenta.asegurar()
 	if not Comun.remoto() then return true end
 	if not Comun.conSesion() then
 		if not Cuenta.pedir('Para usar After RAW entrá con tu cuenta (o creala, con 7 días gratis).') then return false end
 	end
 	local ok, problema = Cuenta.licencia()
-	if ok then return true end
+	if ok then
+		pcall(Cuenta.avisarVersion)
+		return true
+	end
 	if Cuenta.faltaSesion(problema) then
 		if not Cuenta.pedir('Tu sesión venció. Entrá de nuevo con tu cuenta.', 'entrar') then return false end
 		ok, problema = Cuenta.licencia()

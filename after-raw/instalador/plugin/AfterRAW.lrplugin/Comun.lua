@@ -8,6 +8,8 @@ local LrTasks = import 'LrTasks'
 local Comun = {}
 
 Comun.NOMBRE = 'After RAW'
+-- la misma versión que Info.lua (VERSION): si se cambia una, cambiar la otra
+Comun.VERSION = { 1, 14 }
 Comun.FORMATOS = { RAW = true, DNG = true }
 -- Editar tambien acepta JPG (exposicion y tono; el WB de un JPG ya viene aplicado y se deja como esta).
 -- Aprender sigue solo con RAW: en un JPG la Temperatura no esta en Kelvin.
