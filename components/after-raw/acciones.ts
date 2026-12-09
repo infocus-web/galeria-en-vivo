@@ -142,18 +142,23 @@ export async function quitarRegalo(f: FormData) {
   revalidatePath('/', 'layout');
 }
 
-/** Le manda a un usuario el email para elegir una contraseña nueva (si se la olvidó). */
-export async function mandarClave(f: FormData) {
-  if (!(await esAdmin())) return;
+export type EstadoClaveAdmin = { ok?: string; error?: string } | null;
+
+/** Le manda a un usuario el email para elegir una contraseña nueva (si se la olvidó). Devuelve si salió o no. */
+export async function mandarClave(_: EstadoClaveAdmin, f: FormData): Promise<EstadoClaveAdmin> {
+  if (!(await esAdmin())) return { error: 'Tenés que entrar como administrador.' };
   const uid = String(f.get('id') ?? '');
-  if (!/^[0-9a-f-]{36}$/.test(uid)) return;
+  if (!/^[0-9a-f-]{36}$/.test(uid)) return { error: 'No encontré esa cuenta.' };
   const { data: u } = await db().auth.admin.getUserById(uid);
   const email = u?.user?.email;
-  if (!email) return;
+  if (!email) return { error: 'Esa cuenta no tiene correo.' };
   try {
     await mandarEmailClave(email.toLowerCase());
+    const hora = new Date().toLocaleTimeString('es-AR', { hour: '2-digit', minute: '2-digit', timeZone: 'America/Argentina/Buenos_Aires' });
+    return { ok: `Enviado a ${email} (${hora}). Puede tardar un par de minutos; si no lo ve, que revise Spam.` };
   } catch (e) {
     console.error('clave desde admin after raw', e);
+    return { error: 'No se pudo mandar el email. Probá de nuevo en un rato.' };
   }
 }
 
