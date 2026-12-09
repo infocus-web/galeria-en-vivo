@@ -6,6 +6,7 @@ import { adminPorCuenta, esAdmin } from '@/lib/acceso';
 import { redirect } from 'next/navigation';
 import { supabaseSesion } from '@/lib/supabase/server';
 import { db } from '@/lib/server';
+import { moverProximoCobro } from '@/lib/editor-venta';
 import { SITIO, emailAfterRaw, enviarAfterRaw, mandarEmailClave } from '@/lib/editor-email';
 
 export type EstadoRegalo = { error?: string; ok?: string; clave?: string; email?: string; enviado?: boolean } | null;
@@ -159,6 +160,41 @@ export async function mandarClave(_: EstadoClaveAdmin, f: FormData): Promise<Est
   } catch (e) {
     console.error('clave desde admin after raw', e);
     return { error: 'No se pudo mandar el email. Probá de nuevo en un rato.' };
+  }
+}
+
+export type EstadoCobro = { ok?: string; error?: string } | null;
+
+/** Cambia la fecha del próximo cobro de una suscripción en Mercado Pago (y la licencia queda hasta esa fecha + 3 días). */
+export async function moverCobro(_: EstadoCobro, f: FormData): Promise<EstadoCobro> {
+  if (!(await esAdmin())) return { error: 'Tenés que entrar como administrador.' };
+  const id = String(f.get('sub') ?? '');
+  const uid = String(f.get('id') ?? '');
+  const fecha = String(f.get('fecha') ?? '');
+  if (!/^[\w-]{6,64}$/.test(id) || !/^[0-9a-f-]{36}$/.test(uid)) return { error: 'No encontré esa suscripción.' };
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(fecha)) return { error: 'Elegí una fecha.' };
+  const elegido = new Date(`${fecha}T12:00:00-03:00`).getTime();
+  if (!(elegido > Date.now() + 60 * 60 * 1000) || elegido > Date.now() + 365 * 864e5)
+    return { error: 'La fecha tiene que ser de mañana en adelante (y dentro de un año).' };
+  const fmt = (x: string) => new Date(x).toLocaleDateString('es-AR', { day: 'numeric', month: 'long', timeZone: 'America/Argentina/Buenos_Aires' });
+  try {
+    const { quedo, errores } = await moverProximoCobro(id, fecha);
+    if (errores.length) console.error('mover cobro after raw', id, errores);
+    const igual = quedo && new Date(quedo).toLocaleDateString('en-CA', { timeZone: 'America/Argentina/Buenos_Aires' }) === fecha;
+    if (!igual) {
+      return {
+        error: `Mercado Pago no dejó cambiar la fecha. El próximo cobro sigue el ${quedo ? fmt(quedo) : '(sin fecha)'}.${errores[0] ? ` (Dijo: ${errores[0]})` : ''}`,
+      };
+    }
+    const sb = db();
+    await sb.from('editor_suscripciones').update({ proximo_cobro: quedo }).eq('mp_preapproval_id', id);
+    const vence = new Date(new Date(quedo).getTime() + 3 * 864e5).toISOString();
+    await sb.from('licencias').update({ vence }).eq('user_id', uid).in('estado', ['activa', 'prueba']);
+    revalidatePath('/', 'layout');
+    return { ok: `Listo: Mercado Pago va a cobrar el ${fmt(quedo)}.` };
+  } catch (e) {
+    console.error('mover cobro after raw', e);
+    return { error: 'No pude hablar con Mercado Pago. Probá de nuevo en un rato.' };
   }
 }
 

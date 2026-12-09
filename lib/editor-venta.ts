@@ -85,6 +85,30 @@ type Preapproval = {
 
 export const leerSuscripcion = (id: string) => mp(`/preapproval/${encodeURIComponent(id)}`) as Promise<Preapproval>;
 
+/**
+ * Intenta cambiar la fecha del próximo cobro de una suscripción (fecha = AAAA-MM-DD, hora de Argentina).
+ * Mercado Pago no documenta bien qué campo lo permite: prueba auto_recurring.start_date y después
+ * next_payment_date, y devuelve la fecha que quedó realmente (vuelve a leer la suscripción).
+ */
+export async function moverProximoCobro(id: string, fecha: string): Promise<{ quedo: string | null; errores: string[] }> {
+  const ruta = `/preapproval/${encodeURIComponent(id)}`;
+  const iso = `${fecha}T12:00:00.000-03:00`;
+  const errores: string[] = [];
+  const dia = (x?: string) =>
+    x ? new Date(x).toLocaleDateString('en-CA', { timeZone: 'America/Argentina/Buenos_Aires' }) : null;
+  for (const cuerpo of [{ auto_recurring: { start_date: iso } }, { next_payment_date: iso }]) {
+    try {
+      await mp(ruta, { method: 'PUT', body: JSON.stringify(cuerpo) });
+    } catch (e) {
+      errores.push(e instanceof Error ? e.message : String(e));
+    }
+    const s = await leerSuscripcion(id);
+    if (dia(s.next_payment_date) === fecha) return { quedo: s.next_payment_date ?? null, errores };
+  }
+  const s = await leerSuscripcion(id);
+  return { quedo: s.next_payment_date ?? null, errores };
+}
+
 /** Cobro de una suscripción → id de la suscripción a la que pertenece. */
 export async function suscripcionDeCobro(cobroId: string) {
   const c = (await mp(`/authorized_payments/${encodeURIComponent(cobroId)}`)) as { preapproval_id?: string };
