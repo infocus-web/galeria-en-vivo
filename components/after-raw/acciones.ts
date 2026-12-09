@@ -157,6 +157,16 @@ export async function mandarClave(f: FormData) {
   }
 }
 
+/** Cierra la sesión de After RAW en una computadora de un usuario (cada cuenta se usa en 2 como mucho). */
+export async function liberarEquipo(f: FormData) {
+  if (!(await esAdmin())) return;
+  const uid = String(f.get('id') ?? '');
+  const equipo = String(f.get('equipo') ?? '');
+  if (!/^[0-9a-f-]{36}$/.test(uid) || !/^[0-9A-Za-z-]{8,64}$/.test(equipo)) return;
+  await db().from('editor_equipos').delete().eq('user_id', uid).eq('equipo', equipo);
+  revalidatePath('/', 'layout');
+}
+
 /** Marca una sugerencia como leída (o la vuelve a no leída). */
 export async function marcarSugerencia(f: FormData) {
   if (!(await esAdmin())) return;

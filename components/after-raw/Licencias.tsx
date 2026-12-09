@@ -1,7 +1,7 @@
 import 'server-only';
 import { db } from '@/lib/server';
 import { cobrosDe, type Cobro } from '@/lib/editor-venta';
-import { mandarClave, marcarSugerencia, quitarRegalo, reenviarRegalo } from './acciones';
+import { liberarEquipo, mandarClave, marcarSugerencia, quitarRegalo, reenviarRegalo } from './acciones';
 import { FormRegalo } from './FormRegalo';
 import './after-raw.css';
 
@@ -11,6 +11,7 @@ const pesos = (n: number) => `$ ${n.toLocaleString('es-AR')}`;
 
 type Lic = { user_id: string; estado: string; vence: string | null; nota: string | null; creado: string };
 type Sub = { mp_preapproval_id: string; user_id: string; estado: string; proximo_cobro: string | null; creado: string };
+type Equipo = { user_id: string; equipo: string; nombre: string; visto: string };
 type Sug = { id: number; email: string; texto: string; origen: string; leida: boolean; creado: string };
 
 const ESTADO_SUB: Record<string, string> = {
@@ -46,11 +47,14 @@ async function usuariosAfterRaw(conLicencia: Set<string>, conSub: Set<string>) {
 /** Admin de After RAW: inscriptos, pagos, sugerencias y regalos. Solo para admins: quien la muestra ya lo verificó. */
 export default async function Licencias() {
   const sb = db();
-  const [{ data: lics }, { data: subsData }, { data: sugsData }] = await Promise.all([
+  const [{ data: lics }, { data: subsData }, { data: sugsData }, { data: eqData }] = await Promise.all([
     sb.from('licencias').select('user_id,estado,vence,nota,creado').limit(5000),
     sb.from('editor_suscripciones').select('mp_preapproval_id,user_id,estado,proximo_cobro,creado').order('creado', { ascending: false }),
     sb.from('editor_sugerencias').select('id,email,texto,origen,leida,creado').order('creado', { ascending: false }).limit(200),
+    sb.from('editor_equipos').select('user_id,equipo,nombre,visto').order('creado').limit(10000),
   ]);
+  const equiposDe = new Map<string, Equipo[]>();
+  for (const e of (eqData ?? []) as Equipo[]) equiposDe.set(e.user_id, [...(equiposDe.get(e.user_id) ?? []), e]);
   const licDe = new Map(((lics ?? []) as Lic[]).map((l) => [l.user_id, l]));
   const subs = (subsData ?? []) as Sub[];
   const subDe = new Map<string, Sub>();
@@ -135,7 +139,8 @@ export default async function Licencias() {
         <h2>Inscriptos</h2>
         <p className="cm-nota">
           Todos los que crearon una cuenta de After RAW, el más nuevo arriba. Si alguien se olvidó la contraseña, puede pedir una nueva en
-          afterraw.app/clave, o se la mandás vos con «Mandar email de contraseña».
+          afterraw.app/clave, o se la mandás vos con «Mandar email de contraseña». Cada cuenta se usa en 2 computadoras como mucho: con
+          «Liberar» cerrás la sesión en una para que pueda entrar desde otra.
         </p>
         {filas.length === 0 ? (
           <p className="cm-nota">Todavía no se inscribió nadie.</p>
@@ -158,6 +163,16 @@ export default async function Licencias() {
                     </span>
                   )}
                   {l?.nota && regalo && <span className="ar-nota">{l.nota}</span>}
+                  {(equiposDe.get(u.id) ?? []).map((e) => (
+                    <form key={e.equipo} action={liberarEquipo} className="ar-equipo">
+                      <input type="hidden" name="id" value={u.id} />
+                      <input type="hidden" name="equipo" value={e.equipo} />
+                      <span>
+                        Computadora: {e.nombre} · la usó por última vez el {fecha(e.visto)}
+                      </span>
+                      <button className="btn ghost">Liberar</button>
+                    </form>
+                  ))}
                 </div>
                 <div className="cm-acciones">
                   <form action={mandarClave}>
