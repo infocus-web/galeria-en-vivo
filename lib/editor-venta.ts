@@ -1,5 +1,6 @@
 import 'server-only';
 import { db } from '@/lib/server';
+import { cuentaPorMail } from '@/lib/editor-email';
 
 /**
  * Venta del editor para Lightroom con Mercado Pago (suscripción con prueba gratis).
@@ -8,7 +9,7 @@ import { db } from '@/lib/server';
  */
 
 const API = 'https://api.mercadopago.com';
-/** Cookie firmada con la cuenta del comprador (30 minutos). */
+/** Cookie firmada con la cuenta del comprador (7 días). */
 export const COOKIE = 'editor_cuenta';
 const DIA = 24 * 3600 * 1000;
 /** Días de margen después del cobro esperado, por si Mercado Pago reintenta. */
@@ -78,6 +79,7 @@ type Preapproval = {
   next_payment_date?: string;
   auto_recurring?: { free_trial?: { frequency: number; frequency_type: string } };
   payer_id?: number | string;
+  payer_email?: string;
   card_id?: number | string;
 };
 
@@ -146,7 +148,12 @@ export async function sincronizar(preapprovalId: string, userId?: string): Promi
     const { data } = await sb.from('editor_suscripciones').select('user_id').eq('mp_preapproval_id', preapprovalId).maybeSingle();
     uid = data?.user_id;
   }
-  if (!uid) return null; // todavía no volvió de Mercado Pago: lo engancha la página de vuelta
+  if (!uid && s.payer_email) {
+    // No volvió a la web (pagó desde la app de Mercado Pago u otro navegador): se engancha a la cuenta con el mismo correo
+    const u = await cuentaPorMail(s.payer_email.trim().toLowerCase());
+    if (u) uid = u.id;
+  }
+  if (!uid) return null; // todavía no volvió de Mercado Pago: lo engancha la página de vuelta (al entrar con su cuenta)
 
   // Prueba gratis repetida (misma cuenta de Mercado Pago o misma tarjeta): se cancela esta suscripción
   // antes de dar la licencia; la página de vuelta ofrece suscribirse sin prueba.

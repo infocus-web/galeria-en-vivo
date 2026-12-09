@@ -60,6 +60,14 @@ export async function empezarPrueba(slug: string, _: EstadoPrueba, f: FormData):
   await recordar(uid!);
   // Ya tiene la licencia al día (por ejemplo, se suscribió y vuelve a entrar): a descargar, no a pagar de nuevo
   if ((await licenciaVigente(uid!))?.ok) redirect(`${await baseDe(slug)}/editor/listo`);
+  // Ya tiene una suscripción en curso: otra suscripción en Mercado Pago se cobraría en el acto (la prueba es una sola vez).
+  // No se lo manda a pagar de nuevo: en la página de descarga ve el estado de su cuenta.
+  const { count } = await db()
+    .from('editor_suscripciones')
+    .select('mp_preapproval_id', { count: 'exact', head: true })
+    .eq('user_id', uid!)
+    .in('estado', ['authorized', 'pending']);
+  if (count) redirect(`${await baseDe(slug)}/editor/listo`);
 
   const base = (await origen()) + (await baseDe(slug));
   let url: string;
