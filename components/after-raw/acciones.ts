@@ -192,13 +192,13 @@ export async function entrarAdmin(_: EstadoEntrar, f: FormData): Promise<EstadoE
   const { error } = await sb.auth.signInWithPassword({ email, password });
   if (error) return { error: 'El correo o la contraseña no coinciden.' };
   if (!(await adminPorCuenta())) {
-    await sb.auth.signOut();
+    await sb.auth.signOut({ scope: 'local' }); // solo esta sesión: no cierra el programa en Lightroom
     return { error: 'Esa cuenta no es de administrador.' };
   }
   redirect('/admin');
 }
 
 export async function salirAdmin() {
-  await (await supabaseSesion()).auth.signOut();
+  await (await supabaseSesion()).auth.signOut({ scope: 'local' }); // solo esta sesión: no cierra el programa en Lightroom
   redirect('/admin');
 }
