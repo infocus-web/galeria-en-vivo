@@ -5,3 +5,12 @@
 .ar-clave { font-family: ui-monospace, monospace; letter-spacing: 0.04em; user-select: all; }
 
 .cm-acciones { display: flex; gap: 8px; flex-wrap: wrap; justify-content: flex-end; }
+
+.ar-saltos { display: flex; gap: 8px; flex-wrap: wrap; margin: 0 0 20px; }
+.ar-saltos a { padding: 8px 14px; border-radius: 999px; border: 1px solid color-mix(in srgb, currentColor 20%, transparent); text-decoration: none; font-size: 14px; }
+.cm-tag.ar-tipo-bien { background: color-mix(in srgb, #3fb950 22%, transparent); }
+.cm-tag.ar-tipo-medio { background: color-mix(in srgb, #d29922 22%, transparent); }
+.cm-tag.ar-tipo-mal { background: color-mix(in srgb, #f85149 22%, transparent); }
+.ar-nota { opacity: .7; font-size: 13px; }
+.ar-sugerencia { margin: 8px 0 0; white-space: pre-wrap; line-height: 1.6; max-width: 70ch; }
+.ar-leida { opacity: .6; }

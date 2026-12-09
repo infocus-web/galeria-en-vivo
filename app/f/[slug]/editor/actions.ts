@@ -40,7 +40,7 @@ export async function empezarPrueba(slug: string, _: EstadoPrueba, f: FormData):
   if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return { error: 'Revisá el correo: parece incompleto.' };
   if (password.length < 8) return { error: 'La contraseña tiene que tener al menos 8 caracteres.' };
 
-  const { data: creada, error } = await db().auth.admin.createUser({ email, password, email_confirm: true, user_metadata: { nombre } });
+  const { data: creada, error } = await db().auth.admin.createUser({ email, password, email_confirm: true, user_metadata: { nombre, after_raw: true } });
   let uid = creada?.user?.id ?? null;
   if (error) {
     // Ya tenía cuenta: entra con su contraseña

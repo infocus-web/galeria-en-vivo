@@ -24,7 +24,7 @@ export function emailAfterRaw(o: { kicker: string; titulo: string; texto: string
 </table></td></tr></table></body></html>`;
 }
 
-export async function enviarAfterRaw(para: string, asunto: string, html: string, texto: string) {
+export async function enviarAfterRaw(para: string, asunto: string, html: string, texto: string, responderA?: string) {
   const key = process.env.RESEND_API_KEY;
   if (!key) throw new Error('falta RESEND_API_KEY');
   const { Resend } = await import('resend');
@@ -34,6 +34,7 @@ export async function enviarAfterRaw(para: string, asunto: string, html: string,
     subject: asunto,
     html,
     text: texto,
+    ...(responderA ? { replyTo: responderA } : {}),
   });
   if (r.error) throw new Error(r.error.message);
 }
@@ -49,3 +50,22 @@ export async function cuentaPorMail(email: string) {
   }
   return null;
 }
+
+/** Email para elegir una contraseña nueva (enlace a afterraw.app/clave). Tira error si no se pudo mandar. */
+export async function mandarEmailClave(email: string) {
+  const { data } = await db().auth.admin.generateLink({ type: 'recovery', email });
+  const token = data?.properties?.hashed_token;
+  if (!token) throw new Error('sin enlace de recuperación');
+  const link = `${SITIO}/clave?t=${encodeURIComponent(token)}`;
+  await enviarAfterRaw(email, 'Elegí una contraseña nueva para After RAW', emailAfterRaw({
+    kicker: 'Tu cuenta',
+    titulo: 'Elegí una contraseña nueva',
+    texto: 'Tocá el botón para elegir una contraseña nueva. Después usala para iniciar sesión en Lightroom y en afterraw.app. El enlace sirve una sola vez.',
+    boton: 'Elegir contraseña nueva',
+    link,
+    pie: 'Si no pediste cambiar la contraseña, ignorá este email: la tuya sigue igual.',
+  }), `Elegí una contraseña nueva para After RAW: ${link}`);
+}
+
+/** Correo donde llegan los avisos de After RAW (sugerencias). */
+export const AVISOS = () => process.env.AFTERRAW_AVISOS_EMAIL || 'infocusfotografiayvideo@gmail.com';

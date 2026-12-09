@@ -41,8 +41,9 @@ export default async function Estilos({ params }: { params: Promise<{ slug: stri
   return (
     <div className="pf" data-theme="oscuro" data-estilo="editorial">
       <Barra>
-        <a href={await inicioDe(slug)} className="pf-logo">
-          {e.nombre}
+        <a href={`${base}/editor`} className="pf-logo pf-ar-logo">
+          <img src="/after-raw/simbolo-96.png" alt="" width={32} height={32} />
+          After RAW
         </a>
         <nav aria-label="Secciones">
           <a href={`${base}/editor`}>{editor.nombre}</a>
