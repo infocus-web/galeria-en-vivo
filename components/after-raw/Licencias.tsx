@@ -12,6 +12,7 @@ const pesos = (n: number) => `$ ${n.toLocaleString('es-AR')}`;
 type Lic = { user_id: string; estado: string; vence: string | null; nota: string | null; creado: string };
 type Sub = { mp_preapproval_id: string; user_id: string; estado: string; proximo_cobro: string | null; creado: string };
 type Equipo = { user_id: string; equipo: string; nombre: string; visto: string };
+type Alta = { user_id: string; ip: string; creado: string };
 type Sug = { id: number; email: string; texto: string; origen: string; leida: boolean; creado: string };
 
 const ESTADO_SUB: Record<string, string> = {
@@ -47,12 +48,17 @@ async function usuariosAfterRaw(conLicencia: Set<string>, conSub: Set<string>) {
 /** Admin de After RAW: inscriptos, pagos, sugerencias y regalos. Solo para admins: quien la muestra ya lo verificó. */
 export default async function Licencias() {
   const sb = db();
-  const [{ data: lics }, { data: subsData }, { data: sugsData }, { data: eqData }] = await Promise.all([
+  const [{ data: lics }, { data: subsData }, { data: sugsData }, { data: eqData }, { data: altasData }] = await Promise.all([
     sb.from('licencias').select('user_id,estado,vence,nota,creado').limit(5000),
     sb.from('editor_suscripciones').select('mp_preapproval_id,user_id,estado,proximo_cobro,creado').order('creado', { ascending: false }),
     sb.from('editor_sugerencias').select('id,email,texto,origen,leida,creado').order('creado', { ascending: false }).limit(200),
     sb.from('editor_equipos').select('user_id,equipo,nombre,visto').order('creado').limit(10000),
+    sb.from('editor_altas').select('user_id,ip,creado').gte('creado', new Date(Date.now() - 60 * 86400000).toISOString()).limit(10000),
   ]);
+  // Varias cuentas creadas desde la misma conexión (IP) en los últimos 60 días: solo un aviso
+  const porIp = new Map<string, Alta[]>();
+  for (const a of (altasData ?? []) as Alta[]) porIp.set(a.ip, [...(porIp.get(a.ip) ?? []), a]);
+  const mismaIp = [...porIp.values()].filter((v) => v.length > 1);
   const equiposDe = new Map<string, Equipo[]>();
   for (const e of (eqData ?? []) as Equipo[]) equiposDe.set(e.user_id, [...(equiposDe.get(e.user_id) ?? []), e]);
   const licDe = new Map(((lics ?? []) as Lic[]).map((l) => [l.user_id, l]));
@@ -142,6 +148,20 @@ export default async function Licencias() {
           afterraw.app/clave, o se la mandás vos con «Mandar email de contraseña». Cada cuenta se usa en 2 computadoras como mucho: con
           «Liberar» cerrás la sesión en una para que pueda entrar desde otra.
         </p>
+        {mismaIp.length > 0 && (
+          <div className="ar-alerta">
+            <b>Ojo: varias cuentas desde la misma conexión</b>
+            <p>
+              Estas cuentas se crearon desde la misma conexión a internet en los últimos 60 días. Puede ser alguien repitiendo la prueba
+              gratis, o simplemente gente de la misma casa u oficina. Es solo un aviso: no se bloquea nada.
+            </p>
+            <ul>
+              {mismaIp.map((v) => (
+                <li key={v[0].ip}>{v.map((a) => mails.get(a.user_id) || 'Cuenta borrada').join(' · ')}</li>
+              ))}
+            </ul>
+          </div>
+        )}
         {filas.length === 0 ? (
           <p className="cm-nota">Todavía no se inscribió nadie.</p>
         ) : (

@@ -1,14 +1,14 @@
 'use server';
 
-import { cookies } from 'next/headers';
+import { cookies, headers } from 'next/headers';
 import { redirect } from 'next/navigation';
 import { createClient } from '@supabase/supabase-js';
 import { db } from '@/lib/server';
 import { cuentaPorMail } from '@/lib/editor-email';
 import { estiloDe } from '@/lib/estilos';
-import { COOKIE, planEditor } from '@/lib/editor-venta';
+import { COOKIE, anotarAlta, planEditor } from '@/lib/editor-venta';
 import { baseDe } from '../datos';
-import { crearState, origen } from '@/lib/mp';
+import { crearState, leerState, origen } from '@/lib/mp';
 
 export type EstadoPrueba = { error?: string } | null;
 
@@ -56,6 +56,7 @@ export async function empezarPrueba(slug: string, _: EstadoPrueba, f: FormData):
       }
     }
   }
+  if (creada?.user?.id) await anotarAlta(creada.user.id, await headers(), 'web');
   await recordar(uid!);
 
   const base = (await origen()) + (await baseDe(slug));
@@ -68,6 +69,16 @@ export async function empezarPrueba(slug: string, _: EstadoPrueba, f: FormData):
     return { error: 'No pudimos conectar con Mercado Pago. Probá de nuevo en un rato.' };
   }
   redirect(url);
+}
+
+/** Suscripción sin prueba gratis (para quien ya usó la prueba con otra cuenta o la misma tarjeta). */
+export async function suscribirSinPrueba(slug: string) {
+  const editor = estiloDe(slug)?.editor;
+  const cookie = (await cookies()).get(COOKIE)?.value;
+  if (!editor?.venta || !cookie || !leerState(cookie)) redirect(`${await baseDe(slug)}/editor#precio`);
+  const base = (await origen()) + (await baseDe(slug));
+  const plan = await planEditor({ nombre: editor.nombre, precio: editor.venta.precio, diasPrueba: 0, volver: `${base}/editor/listo` });
+  redirect(plan.url);
 }
 
 /** Para volver a descargar: entra con la cuenta y vuelve a la página de descarga. */

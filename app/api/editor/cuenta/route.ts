@@ -1,5 +1,6 @@
 import { db } from '@/lib/server';
 import { SITIO, cuentaPorMail, emailAfterRaw, enviarAfterRaw } from '@/lib/editor-email';
+import { anotarAlta } from '@/lib/editor-venta';
 
 const json = (cuerpo: object, status = 200) => Response.json(cuerpo, { status });
 
@@ -61,5 +62,6 @@ export async function POST(req: Request) {
     if (tipo === 's') await sb.auth.admin.deleteUser(uid); // sin email no la puede confirmar: que pueda intentar de nuevo
     return json({ error: 'No pudimos mandarte el email. Probá de nuevo en un rato.' }, 502);
   }
+  if (tipo === 's') await anotarAlta(uid, req.headers, 'programa');
   return json({ estado: 'confirmar' });
 }

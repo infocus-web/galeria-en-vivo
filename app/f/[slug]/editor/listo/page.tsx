@@ -8,7 +8,7 @@ import { COOKIE, licenciaVigente, sincronizar } from '@/lib/editor-venta';
 import { baseDe, estudioPorSlug, inicioDe, waLink } from '../../datos';
 import Barra from '../../Barra';
 import FormPrueba from '../FormPrueba';
-import { entrarParaDescargar } from '../actions';
+import { entrarParaDescargar, suscribirSinPrueba } from '../actions';
 import '../../portfolio.css';
 import '../../editorial.css';
 import '../../afterraw.css';
@@ -35,12 +35,14 @@ export default async function Listo({
 
   // Engancha la suscripción a la cuenta (solo si es de este plan y no es de otra cuenta)
   let aviso: string | null = null;
+  let repetida = false;
   if (uid && preapproval_id && /^[\w-]{6,64}$/.test(preapproval_id)) {
     try {
       const { data: ya } = await db().from('editor_suscripciones').select('user_id').eq('mp_preapproval_id', preapproval_id).maybeSingle();
       if (!ya || ya.user_id === uid) {
         const s = await sincronizar(preapproval_id, uid);
-        if (s && s.status !== 'authorized') aviso = 'Mercado Pago todavía está procesando la suscripción. En unos minutos se activa sola.';
+        if (s?.pruebaRepetida) repetida = true;
+        else if (s && s.status !== 'authorized') aviso = 'Mercado Pago todavía está procesando la suscripción. En unos minutos se activa sola.';
       }
     } catch (err) {
       console.error('vuelta editor', err);
@@ -83,7 +85,18 @@ export default async function Listo({
 
         {aviso && <p className="pf-bajada pf-centro">{aviso}</p>}
 
-        {lic?.ok ? (
+        {repetida && !lic?.ok ? (
+          <div className="pf-ed-entrar">
+            <p className="pf-bajada pf-centro">
+              Esa cuenta de Mercado Pago o esa tarjeta ya usó la prueba gratis de {editor.nombre} con otra cuenta. La prueba es una sola
+              vez por persona, así que no te cobramos nada y cancelamos esa suscripción.
+            </p>
+            <p className="pf-bajada pf-centro">Si querés seguir usándolo, suscribite directamente: el primer cobro de {editor.precio} se hace hoy.</p>
+            <form action={suscribirSinPrueba.bind(null, slug)} className="pf-ctas pf-centro">
+              <button className="pf-btn">Suscribirme por {editor.precio} al mes</button>
+            </form>
+          </div>
+        ) : lic?.ok ? (
           <div className="pf-ed-pasos">
             <article className="pf-ed-paso">
               <span>01</span>
