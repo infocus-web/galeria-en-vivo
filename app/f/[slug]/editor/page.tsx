@@ -109,7 +109,6 @@ export default async function EditorPublico({ params }: { params: Promise<{ slug
           portada && <img className="pf-hero-img" src={publicUrl(portada.web_path)} alt="" width={portada.width} height={portada.height} fetchPriority="high" />
         )}
         <div className="pf-hero-txt">
-          <img className="pf-ar-simbolo" src="/after-raw/simbolo.png" alt="" width={112} height={112} />
           <p className="pf-kicker">Editor para Lightroom</p>
           <h1>{editor.nombre}</h1>
           <p className="pf-bajada">{editor.bajada}</p>
