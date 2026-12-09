@@ -13,6 +13,7 @@ local Comun = require 'Comun'
 local Cuenta = require 'Cuenta'
 
 local CUENTA = 'Tu cuenta'
+local SIN_CUENTA = 'Todavía no entraste con tu cuenta.'
 
 
 -- estado de lo aprendido que muestra el panel (se vuelve a leer despues de cada accion)
@@ -37,12 +38,16 @@ local function leerCuenta(props, salida)
 			.. ((c[6] and c[6] ~= '-') and (' (alta: ' .. c[6] .. ')') or '')
 			.. ((c[3] == 'no') and '. Renovala para seguir usando el plugin.' or '')
 		props.hayAnterior = c[4] == 'si'
+		props.hayAprendido = c[5] == 'si'
 	elseif Comun.linea(salida or '', 'SIN_SESION') or not Comun.conSesion() then
 		props.conSesion = false
-		props.cuentaTexto = ''
+		props.cuentaTexto = SIN_CUENTA
 		props.hayAnterior = false
+		props.hayAprendido = false
 	end
 	props.sinSesion = not props.conSesion
+	props.cuentaCorta = props.conSesion and 'Sesión iniciada' or 'Sin iniciar sesión'
+	props.botonCuenta = props.conSesion and 'Cerrar sesión' or 'Entrar o crear cuenta...'
 end
 
 -- pregunta al servidor como esta la cuenta (sin bloquear el panel)
@@ -67,7 +72,7 @@ local function entrar(props)
 	LrFunctionContext.postAsyncTaskWithContext(CUENTA, function(context)
 		LrDialogs.attachErrorDialogToFunctionContext(context)
 		props.ocupado = true
-		Cuenta.pedir('Tu cuenta de After RAW')
+		Cuenta.pedir()
 		props.ocupado = false
 		actualizarCuenta(props)
 	end)
@@ -313,24 +318,25 @@ end
 local function seccionCuenta(f, props)
 	return {
 		title = CUENTA,
+		synopsis = bind 'cuentaCorta',
 		bind_to_object = props,
 		f:static_text {
-			title = 'El plugin guarda lo que aprende de tus ediciones en tu cuenta. De tus fotos solo viajan '
+			title = 'Con tu cuenta, After RAW guarda lo que aprende de tus ediciones. De tus fotos solo viajan '
 				.. 'unos números (brillo, color...), nunca las imágenes.',
 			width_in_chars = 80, height_in_lines = 2,
 		},
+		-- una sola fila: el texto y el boton cambian segun haya sesion o no (asi nunca se contradicen)
 		f:row {
-			visible = bind 'sinSesion',
-			f:static_text { title = 'Todavía no entraste con tu cuenta.', width_in_chars = 40 },
-			f:push_button { title = 'Entrar o crear cuenta...', enabled = LrBinding.negativeOfKey 'ocupado',
-				action = function() entrar(props) end },
-		},
-		f:row {
-			visible = bind 'conSesion',
 			f:static_text { title = bind 'cuentaTexto', width_in_chars = 60, height_in_lines = 2 },
-			f:push_button { title = 'Cerrar sesión', action = function() salir(props) end },
+			f:push_button { title = bind 'botonCuenta', enabled = LrBinding.negativeOfKey 'ocupado',
+				action = function() if props.conSesion then salir(props) else entrar(props) end end },
 		},
 	}
+end
+
+-- una linea gris que explica para que sirve cada seccion
+local function explicacion(f, texto, lineas)
+	return f:static_text { title = texto, width_in_chars = 80, height_in_lines = lineas or 1 }
 end
 
 return {
@@ -341,22 +347,29 @@ return {
 		props.ocupado = false
 		props.conSesion = props.remoto and Comun.conSesion()
 		props.sinSesion = not props.conSesion
-		props.cuentaTexto = props.conSesion and 'Consultando tu cuenta...' or ''
+		props.cuentaTexto = props.conSesion and 'Consultando tu cuenta...' or SIN_CUENTA
+		props.cuentaCorta = props.conSesion and 'Sesión iniciada' or 'Sin iniciar sesión'
+		props.botonCuenta = props.conSesion and 'Cerrar sesión' or 'Entrar o crear cuenta...'
 		refrescar(props)
 		actualizarCuenta(props)
 
 		local secciones = {}
 		props.estiloTexto = textoEstilo(prefs)
-		pcall(function() prefs:addObserver('perfil', function() props.estiloTexto = textoEstilo(prefs) end) end)
-		pcall(function() Comun.enlazarRetoque(props, 'retoque', prefs, 'preset') end)
+		props.hayComunidad = prefs.perfil == 'comunidad'
+		pcall(function() prefs:addObserver('perfil', function()
+			props.estiloTexto = textoEstilo(prefs)
+			props.hayComunidad = prefs.perfil == 'comunidad'
+		end) end)
 		if props.remoto then secciones[#secciones + 1] = seccionCuenta(f, props) end
+
 		secciones[#secciones + 1] = {
-			title = 'After RAW',
+			title = 'Cómo edita After RAW',
 			bind_to_object = prefs,
+			explicacion(f, 'Elegí con qué estilo edita tus fotos y qué ajuste se aplica al final, encima de la edición.'),
 			f:row {
 				f:static_text { title = 'Estilo:', width = share 'etiqueta' },
 				f:popup_menu {
-					value = bind 'perfil',
+					value = bind 'perfil', width_in_chars = 40,
 					items = {
 						{ title = 'Lo que aprendió de tus ediciones', value = 'aprendido' },
 						{ title = 'Estilo After RAW (de fábrica)', value = 'janos4' },
@@ -366,15 +379,10 @@ return {
 				},
 			},
 			f:row {
-				visible = props.remoto,
+				visible = LrView.bind { key = 'hayComunidad', object = props },
 				f:static_text { title = '', width = share 'etiqueta' },
 				f:static_text { title = LrView.bind { key = 'estiloTexto', object = props }, width_in_chars = 34 },
 				f:push_button { title = 'Elegir estilo...', action = function() elegirEstilo(props, prefs) end },
-			},
-			f:row {
-				f:static_text { title = 'Retoque final:', width = share 'etiqueta' },
-				f:checkbox { value = LrView.bind { key = 'retoque', object = props },
-					title = 'Aplicar el ' .. Comun.PRESET_RETOQUE .. ' después de editar (opcional)' },
 			},
 			f:row {
 				f:static_text { title = 'Ajuste final:', width = share 'etiqueta' },
@@ -382,25 +390,15 @@ return {
 			},
 			f:row {
 				f:static_text { title = '', width = share 'etiqueta' },
-				f:static_text { title = 'Tildá la casilla para usar el retoque de After RAW, o elegí uno de tus ajustes preestablecidos, o «Ninguno».' },
-			},
-			f:row {
-				f:static_text { title = 'Python:', width = share 'etiqueta' },
-				f:edit_field { value = bind 'python', width_in_chars = 50 },
-			},
-			f:row {
-				f:static_text { title = '', width = share 'etiqueta' },
-				f:static_text { title = 'Lo completa el instalador. Si no: "python" (Windows), "python3" (Mac) o la ruta completa.' },
+				f:static_text { title = '«' .. Comun.PRESET_RETOQUE .. '» es el retoque de After RAW. También podés elegir uno de tus ajustes.' },
 			},
 		}
-		secciones[#secciones + 1] = {
+
+		local aprendido = {
 			title = 'Lo que aprendió de tus ediciones',
 			bind_to_object = props,
-			f:static_text {
-				title = bind 'resumenAprendido',
-				width_in_chars = 80,
-				height_in_lines = 17,
-			},
+			explicacion(f, 'After RAW aprende de las fotos que editás vos (con «Aprender de este evento»). Acá ves cómo va.'),
+			f:static_text { title = bind 'resumenAprendido', width_in_chars = 80, height_in_lines = 12 },
 			f:row {
 				f:push_button {
 					title = 'Volver al modelo anterior',
@@ -436,24 +434,28 @@ return {
 					end,
 				},
 			},
-			f:row {
-				visible = props.remoto,
-				f:push_button { title = 'Exportar mi perfil...', enabled = bind 'conSesion',
-					action = function() exportarPerfil(props) end },
-				f:push_button { title = 'Importar perfil...', enabled = bind 'conSesion',
-					action = function() importarPerfil(props) end },
-				f:static_text { title = 'Para llevar lo aprendido a otra computadora o pasárselo a otra persona.' },
-			},
 		}
+		secciones[#secciones + 1] = aprendido
+
 		if props.remoto then
+			secciones[#secciones + 1] = {
+				title = 'Llevar o pasar tu perfil',
+				bind_to_object = props,
+				explicacion(f, 'Guardá en un archivo lo que aprendió (para otra computadora o para otra persona), '
+					.. 'o sumá el perfil que te pasaron.'),
+				f:row {
+					f:push_button { title = 'Exportar mi perfil...', enabled = bind 'hayAprendido',
+						action = function() exportarPerfil(props) end },
+					f:push_button { title = 'Importar perfil...', enabled = bind 'conSesion',
+						action = function() importarPerfil(props) end },
+				},
+				explicacion(f, '«Exportar» se activa cuando ya aprendió de tus ediciones. El archivo no lleva fotos, ni tu correo, ni tu contraseña.'),
+			}
 			secciones[#secciones + 1] = {
 				title = 'Compartir tu estilo',
 				bind_to_object = props,
-				f:static_text {
-					title = 'Compartí lo que aprendió de tus ediciones para que otros suscriptores editen con tu estilo. '
-						.. 'Se ve en ' .. WEB_ESTILOS .. '.',
-					width_in_chars = 80, height_in_lines = 2,
-				},
+				explicacion(f, 'Publicá lo que aprendió para que otros suscriptores editen con tu estilo. Se ve en '
+					.. WEB_ESTILOS .. '.'),
 				f:row {
 					f:push_button { title = 'Compartir mi estilo...', enabled = bind 'conSesion',
 						action = function() compartirEstilo(props, prefs) end },
@@ -462,6 +464,17 @@ return {
 				},
 			}
 		end
+
+		secciones[#secciones + 1] = {
+			title = 'Avanzado (no hace falta tocar nada)',
+			synopsis = 'Lo completa el instalador',
+			bind_to_object = prefs,
+			explicacion(f, 'Solo si te lo pide soporte.'),
+			f:row {
+				f:static_text { title = 'Python:', width = share 'etiqueta' },
+				f:edit_field { value = bind 'python', width_in_chars = 50 },
+			},
+		}
 		return secciones
 	end,
 }

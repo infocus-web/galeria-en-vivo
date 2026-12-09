@@ -158,13 +158,13 @@ function Comun.eventos()
 	return lista
 end
 
--- El retoque final que trae After RAW (lo instala el instalador). Es opcional: se activa con una casilla.
+-- El retoque final que trae After RAW (lo instala el instalador). Es opcional: se elige en «Ajuste final».
 Comun.PRESET_RETOQUE = 'Retoque AfterRAW Final'
 
 -- Ajustes preestablecidos de Revelado del usuario, para elegir cuál aplicar encima (o ninguno).
 function Comun.opcionesPreset(actual)
-	local items = { { title = 'Ninguno (solo After RAW)', value = '' },
-		{ title = 'After RAW › ' .. Comun.PRESET_RETOQUE, value = Comun.PRESET_RETOQUE } }
+	local items = { { title = Comun.PRESET_RETOQUE, value = Comun.PRESET_RETOQUE },
+		{ title = 'Ninguno', value = '' } }
 	local vistos = { [''] = true, [Comun.PRESET_RETOQUE] = true }
 	local ok = pcall(function()
 		for _, carpeta in ipairs(LrApplication.developPresetFolders()) do
@@ -172,32 +172,93 @@ function Comun.opcionesPreset(actual)
 				local nombre = preset:getName()
 				if nombre and not vistos[nombre] then
 					vistos[nombre] = true
-					items[#items + 1] = { title = carpeta:getName() .. ' › ' .. nombre, value = nombre }
+					items[#items + 1] = { title = 'Mis ajustes › ' .. nombre, value = nombre }
 				end
 			end
 		end
 	end)
+	for _, nombre in ipairs(Comun.estilosCopiados()) do
+		if not vistos[nombre] then
+			vistos[nombre] = true
+			items[#items + 1] = { title = 'Copiados de una foto › ' .. nombre, value = nombre }
+		end
+	end
 	if actual and not vistos[actual] then
 		items[#items + 1] = { title = actual .. ' (no está en tu Lightroom)', value = actual }
 	end
 	return items, ok
 end
 
--- Casilla "Aplicar el Retoque AfterRAW Final": queda sincronizada con el menú del ajuste final.
--- casilla: objeto y clave del checkbox; valor: objeto y clave del menú (nombre del preset o '').
-function Comun.enlazarRetoque(objCasilla, claveCasilla, objValor, claveValor)
-	objCasilla[claveCasilla] = (objValor[claveValor] == Comun.PRESET_RETOQUE)
-	objCasilla:addObserver(claveCasilla, function()
-		if objCasilla[claveCasilla] then
-			objValor[claveValor] = Comun.PRESET_RETOQUE
-		elseif objValor[claveValor] == Comun.PRESET_RETOQUE then
-			objValor[claveValor] = ''
+-- ---------------------------------------------------------------- estilos copiados de una foto
+
+-- donde Lightroom (y Camera Raw) guardan los ajustes preestablecidos del usuario
+function Comun.carpetaCameraRaw()
+	return LrPathUtils.child(LrPathUtils.child(LrPathUtils.child(LrPathUtils.getStandardFilePath('appData'),
+		'Adobe'), 'CameraRaw'), 'Settings')
+end
+
+-- copia de los ajustes de cada estilo copiado, para usarlos antes de reiniciar Lightroom
+function Comun.carpetaEstilosCopiados()
+	return LrPathUtils.child(LrPathUtils.parent(Comun.carpetaAprendido()), 'estilos-copiados')
+end
+
+-- nombres de los estilos copiados guardados
+function Comun.estilosCopiados()
+	local nombres = {}
+	local carpeta = Comun.carpetaEstilosCopiados()
+	if LrFileUtils.exists(carpeta) then
+		for ruta in LrFileUtils.files(carpeta) do
+			if LrPathUtils.extension(ruta):lower() == 'txt' then
+				nombres[#nombres + 1] = LrPathUtils.removeExtension(LrPathUtils.leafName(ruta))
+			end
+		end
+	end
+	table.sort(nombres)
+	return nombres
+end
+
+-- ajustes de un estilo copiado (tabla para applyDevelopSettings) o nil
+function Comun.leerEstiloCopiado(nombre)
+	local texto = Comun.leerArchivo(LrPathUtils.child(Comun.carpetaEstilosCopiados(), nombre .. '.txt'))
+	if texto == '' then return nil end
+	local a = {}
+	for clave, valor in texto:gmatch('([%w]+)\t([^\r\n]*)') do
+		if clave == 'ToneCurvePV2012' then
+			local puntos = {}
+			for n in valor:gmatch('[-%d%.]+') do puntos[#puntos + 1] = tonumber(n) end
+			a[clave] = puntos
+		elseif tonumber(valor) then
+			a[clave] = tonumber(valor)
+		else
+			a[clave] = valor
+		end
+	end
+	return next(a) and a or nil
+end
+
+-- El ajuste final elegido, listo para aplicar: devuelve function(foto) o nil si no existe.
+-- Busca primero un ajuste preestablecido de Lightroom con ese nombre y, si no, un estilo copiado de una foto
+-- (los copiados recien hechos todavia no aparecen en Lightroom hasta reiniciarlo).
+function Comun.ajusteFinal(nombre)
+	if not nombre or nombre == '' then return nil end
+	local preset
+	pcall(function()
+		for _, carpeta in ipairs(LrApplication.developPresetFolders()) do
+			for _, p in ipairs(carpeta:getDevelopPresets()) do
+				if p:getName() == nombre then preset = p return end
+			end
+			if preset then return end
 		end
 	end)
-	objValor:addObserver(claveValor, function()
-		local si = (objValor[claveValor] == Comun.PRESET_RETOQUE)
-		if objCasilla[claveCasilla] ~= si then objCasilla[claveCasilla] = si end
-	end)
+	if preset then
+		return function(foto) foto:applyDevelopPreset(preset, _PLUGIN) end
+	end
+	local a = Comun.leerEstiloCopiado(nombre)
+	if a then
+		return function(foto) foto:applyDevelopSettings(a, nombre) end
+	end
+	return nil
 end
+
 
 return Comun

@@ -388,7 +388,6 @@ local function todo(context, modo)
 	p:addObserver('nivelRescate', actualizar)
 	p:addObserver('rescatar', actualizar)
 	p.ajusteFinal = prefs.preset or ''
-	Comun.enlazarRetoque(p, 'retoque', p, 'ajusteFinal')
 	p.rechazar = hayCalidad and (soloRechazar or prefs.todoRechazar ~= false)
 	p.revelar = next(revelar) ~= nil and prefs.todoRevelar ~= false
 	p.byn = #bynTodas > 0 and prefs.todoByn ~= false
@@ -427,12 +426,7 @@ local function todo(context, modo)
 		fila(f:checkbox { value = LrView.bind 'revelar', enabled = next(revelar) ~= nil, title = LrView.bind 't2', width_in_chars = 95 })
 		fila(f:row {
 			f:spacer { width = 22 },
-			f:checkbox { value = LrView.bind 'retoque', enabled = LrView.bind 'revelar',
-				title = 'Aplicar el ' .. Comun.PRESET_RETOQUE .. ' (un clic, opcional)' },
-		})
-		fila(f:row {
-			f:spacer { width = 22 },
-			f:static_text { title = 'Después del revelado, aplicar:', enabled = LrView.bind 'revelar' },
+			f:static_text { title = 'Ajuste final:', enabled = LrView.bind 'revelar' },
 			f:popup_menu { value = LrView.bind 'ajusteFinal', items = (Comun.opcionesPreset(prefs.preset)), width_in_chars = 40,
 				enabled = LrView.bind 'revelar' },
 		})
@@ -454,7 +448,7 @@ local function todo(context, modo)
 	if not soloRechazar then
 		prefs.preset = p.ajusteFinal or ''
 		if prefs.preset ~= '' and p.revelar then
-			preset = E.buscarPreset(prefs.preset)
+			preset = Comun.ajusteFinal(prefs.preset)
 			if not preset then
 				LrDialogs.message(TITULO, 'No encontré el ajuste "' .. prefs.preset .. '" en tu Lightroom: se edita sin ajuste final.', 'warning')
 			end
@@ -506,7 +500,7 @@ local function todo(context, modo)
 					local a = revelar[ruta]
 					if p.revelar and a then
 						foto:applyDevelopSettings(a, 'After RAW')
-						if preset then foto:applyDevelopPreset(preset, _PLUGIN) end -- el ajuste del usuario va despues del revelado
+						if preset then preset(foto) end -- el ajuste del usuario va despues del revelado
 						editadas = editadas + 1
 					end
 					if rescata[foto] then -- recorte a la cara (en lugar del encuadre automatico)

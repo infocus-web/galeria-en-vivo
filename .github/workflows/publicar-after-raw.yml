@@ -20,8 +20,11 @@ env:
 jobs:
   version:
     runs-on: ubuntu-latest
+    env:
+      KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
     outputs:
       v: ${{ steps.v.outputs.v }}
+      nueva: ${{ steps.v.outputs.nueva }}
     steps:
       - uses: actions/checkout@v4
       - id: v
@@ -31,8 +34,20 @@ jobs:
           C=$(grep -o 'Comun.VERSION = { [0-9]*, [0-9]* }' after-raw/instalador/plugin/AfterRAW.lrplugin/Comun.lua | grep -o '[0-9]*' | paste -sd.)
           [ "$C" = "$MA.$MI" ] || { echo "Info.lua dice $MA.$MI y Comun.lua dice $C: tienen que coincidir"; exit 1; }
           echo "v=$MA.$MI" >> "$GITHUB_OUTPUT"
+          # solo se publica si la version es mas nueva que la publicada (un cambio de menu sin subir el numero no sale)
+          # la version publicada se lee de Supabase; si no se puede leer, no se publica (se puede forzar a mano)
+          P=$(curl -fsS "$SUPABASE_URL/rest/v1/editor_ajustes?clave=eq.version_plugin&select=valor" \
+                -H "Authorization: Bearer $KEY" -H "apikey: $KEY" | grep -o 'version[^0-9]*[0-9][0-9.]*' | grep -o '[0-9][0-9.]*$' || true)
+          [ -n "$P" ] || { echo "No pude leer la version publicada: no se publica nada."; echo "nueva=false" >> "$GITHUB_OUTPUT"; exit 0; }
+          echo "publicada: $P, en la rama: $MA.$MI"
+          if [ "$(printf '%s\n%s\n' "$P" "$MA.$MI" | sort -V | tail -1)" = "$MA.$MI" ] && [ "$P" != "$MA.$MI" ]; then
+            echo "nueva=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "nueva=false" >> "$GITHUB_OUTPUT"; echo "La $MA.$MI ya esta publicada: no se arma nada."
+          fi
   windows:
     needs: version
+    if: needs.version.outputs.nueva == 'true' || github.event_name == 'workflow_dispatch'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -42,6 +57,7 @@ jobs:
         with: { name: windows, path: after-raw/instalador/windows/salida/AfterRAW-Instalador.exe, retention-days: 7 }
   mac:
     needs: version
+    if: needs.version.outputs.nueva == 'true' || github.event_name == 'workflow_dispatch'
     runs-on: macos-15-intel
     steps:
       - uses: actions/checkout@v4

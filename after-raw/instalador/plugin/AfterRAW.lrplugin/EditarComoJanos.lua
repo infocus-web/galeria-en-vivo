@@ -96,7 +96,7 @@ local function editar(context)
 
 	local preset
 	if prefs.preset and prefs.preset ~= '' then
-		preset = buscarPreset(prefs.preset)
+		preset = Comun.ajusteFinal(prefs.preset)
 		if not preset then
 			LrDialogs.message(NOMBRE, 'No encontre el preset "' .. prefs.preset .. '".',
 				'Revisa el nombre en Archivo > Gestor de plugins > ' .. NOMBRE .. '.', 'critical')
@@ -143,7 +143,7 @@ local function editar(context)
 				if a then
 					for _, foto in ipairs(fotosDe[ruta]) do
 						foto:applyDevelopSettings(a, NOMBRE)
-						if preset then foto:applyDevelopPreset(preset, _PLUGIN) end -- el ajuste del usuario va despues del revelado
+						if preset then preset(foto) end -- el ajuste del usuario va despues del revelado
 						editadas = editadas + 1
 					end
 				else

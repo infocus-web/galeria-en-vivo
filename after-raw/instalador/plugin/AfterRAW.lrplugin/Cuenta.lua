@@ -128,6 +128,7 @@ end
 -- entrar o crear la cuenta, en pantallas separadas; hay que llamarla desde una tarea (postAsyncTask).
 -- motivo: texto del primer paso. modo: 'entrar' para ir directo a iniciar sesion. Devuelve true si quedo la sesion.
 function Cuenta.pedir(motivo, modo)
+	local avisar = modo == 'entrar' and motivo  -- el motivo va en rojo solo si es un aviso (ej. sesión vencida)
 	if not modo then
 		local r = LrDialogs.confirm(motivo or 'Para usar After RAW entrá con tu cuenta.',
 			'¿Ya tenés una cuenta de After RAW?\n\nSi es la primera vez, creá una: los primeros 7 días son gratis.',
@@ -139,7 +140,7 @@ function Cuenta.pedir(motivo, modo)
 	LrFunctionContext.callWithContext('cuenta', function(context)
 		local p = LrBinding.makePropertyTable(context)
 		p.email, p.clave, p.clave2, p.mensaje = '', '', '', ''
-		if modo == 'entrar' and motivo then p.mensaje = motivo end
+		if avisar then p.mensaje = motivo end
 		while true do
 			local r = ventana(context, modo, p)
 			if r == 'listo' then listo = true return end
