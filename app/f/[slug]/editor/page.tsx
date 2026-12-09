@@ -84,10 +84,10 @@ export default async function EditorPublico({ params }: { params: Promise<{ slug
           After RAW
         </a>
         <nav aria-label="Secciones">
-          <a href={`${inicio}#trabajos`}>Trabajos</a>
           <a href="#como-funciona">Cómo funciona</a>
           <a href="#funciones">Funciones</a>
           {editor.videos && editor.videos.length > 0 && <a href="#videos">Videos</a>}
+          {editor.ejemplos.length > 0 && <a href="#ejemplos">Ejemplos</a>}
           {editor.venta && <a href={`${base}/editor/estilos`}>Estilos</a>}
           <a href="#precio">Precio</a>
         </nav>
@@ -206,7 +206,7 @@ export default async function EditorPublico({ params }: { params: Promise<{ slug
       )}
 
       {editor.ejemplos.length > 0 && (
-        <section className="pf-sec pf-claro">
+        <section id="ejemplos" className="pf-sec pf-claro">
           <div className="pf-sec-cab">
             <p className="pf-kicker">Resultados</p>
             <h2>Antes y después</h2>
@@ -271,7 +271,8 @@ export default async function EditorPublico({ params }: { params: Promise<{ slug
           © {new Date().getFullYear()} {e.nombre}
         </span>
         {editor.venta && <a href={`${base}/editor/sugerencias`}>Mandanos una sugerencia</a>}
-        <a href={inicio}>← Volver al inicio</a>
+        {/* En afterraw.app no mandamos a la gente a otra web */}
+        {!inicio.startsWith('https://') && <a href={inicio}>← Volver al inicio</a>}
       </footer>
     </div>
   );
