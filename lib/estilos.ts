@@ -49,6 +49,10 @@ export const ESTILOS: Record<string, EstiloEditorial> = {
         { src: '/portfolio/pablo-alderete/after-raw-hero-6-2560.jpg', chico: '/portfolio/pablo-alderete/after-raw-hero-6-1280.jpg', pos: '55% 45%', brillo: 0.78 },
       ],
       ejemplos: [],
+      videos: [
+        { titulo: 'Cómo instalar After RAW en Windows', url: '/videos/after-raw-instalacion.mp4' },
+        { titulo: 'After RAW en Lightroom Classic', url: '/videos/after-raw-lightroom.mp4' },
+      ],
       precio: '$ 25.000',
       periodo: 'por mes',
       venta: { precio: 25000, diasPrueba: 7 },
