@@ -1,7 +1,8 @@
 import 'server-only';
 import { db } from '@/lib/server';
 import { cobrosDe, type Cobro } from '@/lib/editor-venta';
-import { liberarEquipo, mandarClave, marcarSugerencia, quitarRegalo, reenviarRegalo } from './acciones';
+import { liberarEquipo, marcarSugerencia, quitarRegalo, reenviarRegalo } from './acciones';
+import BotonClave from './BotonClave';
 import { FormRegalo } from './FormRegalo';
 import './after-raw.css';
 
@@ -195,10 +196,7 @@ export default async function Licencias() {
                   ))}
                 </div>
                 <div className="cm-acciones">
-                  <form action={mandarClave}>
-                    <input type="hidden" name="id" value={u.id} />
-                    <button className="btn ghost">Mandar email de contraseña</button>
-                  </form>
+                  <BotonClave id={u.id} />
                   {regalo && vigente && (
                     <>
                       <form action={reenviarRegalo}>

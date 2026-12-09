@@ -23,3 +23,9 @@
 .ar-alerta { margin: 0 0 18px; padding: 14px 16px; border-radius: 8px; border: 1px solid color-mix(in srgb, #d29922 55%, transparent); background: color-mix(in srgb, #d29922 10%, transparent); line-height: 1.5; }
 .ar-alerta p { margin: 6px 0; opacity: .85; font-size: 14px; }
 .ar-alerta ul { margin: 6px 0 0; padding-left: 18px; font-size: 14px; }
+
+/* Aviso del botón «Mandar email de contraseña» */
+.ar-admin .ar-clave-form { display: flex; flex-direction: column; align-items: flex-end; gap: 6px; }
+.ar-admin .ar-aviso-ok, .ar-admin .ar-aviso-error { margin: 0; max-width: 280px; font-size: 12.5px; line-height: 1.4; text-align: right; }
+.ar-admin .ar-aviso-ok { color: #6fdc8c; }
+.ar-admin .ar-aviso-error { color: #ff7b72; }
