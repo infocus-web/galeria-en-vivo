@@ -215,5 +215,7 @@
 .pf-ed-nota { margin: 12px auto 0; color: var(--pf-2); font-size: 15px; line-height: 1.7; max-width: 640px; }
 .pf-ed-funciones { display: grid; gap: 1px; background: var(--pf-line); border: 1px solid var(--pf-line); grid-template-columns: repeat(auto-fill, minmax(min(100%, 300px), 1fr)); }
 .pf-ed-funcion { background: #0e0d0c; padding: 32px 28px; display: grid; gap: 10px; align-content: start; }
+.pf-ed-funcion-anim { display: block; width: 100%; aspect-ratio: 3 / 2; object-fit: cover; background: #1a1816; border: 1px solid var(--pf-line); margin-bottom: 8px; }
+@media (prefers-reduced-motion: reduce) { .pf-ed-funcion-anim { animation: none; } }
 .pf-ed-funcion h3 { font-family: 'Cormorant Garamond', serif; font-weight: 500; font-size: 26px; margin: 0; }
 .pf-ed-funcion p { margin: 0; color: var(--pf-2); font-size: 15px; line-height: 1.7; }

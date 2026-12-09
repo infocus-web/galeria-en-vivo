@@ -49,14 +49,14 @@ const PASOS = [
 
 /** Lo que hace cada comando del menú del plugin (Archivo › Extras de plugin), con el mismo nombre que ve el usuario. */
 const FUNCIONES = [
-  { t: 'Todo en un clic', d: 'Hace todo junto con la sesión entera: rechaza las fotos malas, revela las buenas con tu estilo y, si querés, les aplica al final un ajuste preestablecido tuyo.' },
-  { t: 'Rechazar fotos malas', d: 'Busca fotos movidas, fuera de foco o con ojos cerrados y les pone la bandera de rechazo. Un deslizador te deja elegir qué tan exigente es. Las dudosas quedan aparte para que las mires vos. No borra nada.' },
-  { t: 'La imagen dentro de la imagen', d: 'Rescata fotos que parecían perdidas: si el sujeto principal salió movido pero hay otra cara nítida en la foto, la recorta a esa cara. Si hay varias caras nítidas, arma una copia virtual para cada una.' },
-  { t: 'Editar con After RAW', d: 'Revela las fotos que elegiste con color y luz parejos en toda la sesión, foto por foto. Después las retocás a mano como cualquier foto de Lightroom.' },
-  { t: 'Aprender de este evento', d: 'Le mostrás un evento que ya terminaste de corregir y aprende tu forma de editar. Cuantos más eventos le enseñás, más se parece a vos.' },
-  { t: 'Encuadrar automáticamente', d: 'Endereza el horizonte y acomoda el recorte a las personas, con la regla de los tercios y el mismo formato de la foto. No toca las fotos que ya recortaste a mano.' },
-  { t: 'Blanco y negro para repetidas', d: 'En las ráfagas de fotos casi iguales pasa una de cada tres a blanco y negro (nunca la más nítida), para que la entrega tenga variedad.' },
-  { t: 'Estilo cine', d: 'Suma un look de cine encima de tu edición: sombras verdeazuladas suaves, luces apenas cálidas y piel cuidada. Se adapta solo a las fotos con luces de colores de fiesta.' },
+  { a: 'todo-en-un-clic', t: 'Todo en un clic', d: 'Hace todo junto con la sesión entera: rechaza las fotos malas, revela las buenas con tu estilo y, si querés, les aplica al final un ajuste preestablecido tuyo.' },
+  { a: 'rechazar-fotos-malas', t: 'Rechazar fotos malas', d: 'Busca fotos movidas, fuera de foco o con ojos cerrados y les pone la bandera de rechazo. Un deslizador te deja elegir qué tan exigente es. Las dudosas quedan aparte para que las mires vos. No borra nada.' },
+  { a: 'imagen-dentro-de-la-imagen', t: 'La imagen dentro de la imagen', d: 'Rescata fotos que parecían perdidas: si el sujeto principal salió movido pero hay otra cara nítida en la foto, la recorta a esa cara. Si hay varias caras nítidas, arma una copia virtual para cada una.' },
+  { a: 'editar-con-after-raw', t: 'Editar con After RAW', d: 'Revela las fotos que elegiste con color y luz parejos en toda la sesión, foto por foto. Después las retocás a mano como cualquier foto de Lightroom.' },
+  { a: 'aprender-de-este-evento', t: 'Aprender de este evento', d: 'Le mostrás un evento que ya terminaste de corregir y aprende tu forma de editar. Cuantos más eventos le enseñás, más se parece a vos.' },
+  { a: 'encuadrar-automaticamente', t: 'Encuadrar automáticamente', d: 'Endereza el horizonte y acomoda el recorte a las personas, con la regla de los tercios y el mismo formato de la foto. No toca las fotos que ya recortaste a mano.' },
+  { a: 'blanco-y-negro', t: 'Blanco y negro para repetidas', d: 'En las ráfagas de fotos casi iguales pasa una de cada tres a blanco y negro (nunca la más nítida), para que la entrega tenga variedad.' },
+  { a: 'estilo-cine', t: 'Estilo cine', d: 'Suma un look de cine encima de tu edición: sombras verdeazuladas suaves, luces apenas cálidas y piel cuidada. Se adapta solo a las fotos con luces de colores de fiesta.' },
 ];
 
 /** Fecha del primer cobro (hoy + días de prueba), en palabras: "15 de diciembre". */
@@ -152,6 +152,20 @@ export default async function EditorPublico({ params }: { params: Promise<{ slug
         <div className="pf-ed-funciones">
           {FUNCIONES.map((f) => (
             <article key={f.t} className="pf-ed-funcion">
+              {/* animación corta en loop (sin sonido): muestra lo que hace la función */}
+              <video
+                className="pf-ed-funcion-anim"
+                autoPlay
+                muted
+                loop
+                playsInline
+                preload="metadata"
+                poster={`/after-raw/funciones/${f.a}.jpg`}
+                aria-label={`Animación: ${f.t}`}
+              >
+                <source src={`/after-raw/funciones/${f.a}.webm`} type="video/webm" />
+                <source src={`/after-raw/funciones/${f.a}.mp4`} type="video/mp4" />
+              </video>
               <h3>{f.t}</h3>
               <p>{f.d}</p>
             </article>
