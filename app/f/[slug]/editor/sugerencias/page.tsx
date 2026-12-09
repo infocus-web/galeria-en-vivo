@@ -6,6 +6,7 @@ import { enviarSugerencia } from './acciones';
 import { FormSugerencia } from './Formulario';
 import '../../portfolio.css';
 import '../../editorial.css';
+import '../../afterraw.css';
 
 export const metadata: Metadata = { title: 'Sugerencias' };
 export const dynamic = 'force-dynamic';
@@ -18,7 +19,7 @@ export default async function Sugerencias({ params, searchParams }: { params: Pr
   const base = await baseDe(slug);
 
   return (
-    <div className="pf" data-theme="oscuro" data-estilo="editorial">
+    <div className="pf" data-theme="oscuro" data-estilo="editorial" data-marca="afterraw">
       <section className="pf-sec pf-ed-listo">
         <div className="pf-sec-cab">
           <p className="pf-kicker">{editor.nombre}</p>

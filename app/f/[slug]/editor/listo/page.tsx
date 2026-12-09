@@ -11,6 +11,7 @@ import FormPrueba from '../FormPrueba';
 import { entrarParaDescargar } from '../actions';
 import '../../portfolio.css';
 import '../../editorial.css';
+import '../../afterraw.css';
 
 export const metadata: Metadata = { title: 'Tu editor', robots: { index: false, follow: false } };
 export const dynamic = 'force-dynamic';
@@ -63,7 +64,7 @@ export default async function Listo({
   const wa = e.whatsapp ? waLink(e.whatsapp, `¡Hola! Tengo una consulta sobre ${editor.nombre}.`) : null;
 
   return (
-    <div className="pf" data-theme="oscuro" data-estilo="editorial">
+    <div className="pf" data-theme="oscuro" data-estilo="editorial" data-marca="afterraw">
       <Barra>
         <a href={`${base}/editor`} className="pf-logo pf-ar-logo">
           <img src="/after-raw/simbolo-96.png" alt="" width={32} height={32} />

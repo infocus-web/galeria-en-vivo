@@ -5,6 +5,7 @@ import { estiloDe } from '@/lib/estilos';
 import { estudioPorSlug } from '../../datos';
 import '../../portfolio.css';
 import '../../editorial.css';
+import '../../afterraw.css';
 
 export const metadata: Metadata = { title: 'Confirmar cuenta', robots: { index: false, follow: false } };
 export const dynamic = 'force-dynamic';
@@ -23,7 +24,7 @@ export default async function Confirmar({ params, searchParams }: { params: Prom
   }
 
   return (
-    <div className="pf" data-theme="oscuro" data-estilo="editorial">
+    <div className="pf" data-theme="oscuro" data-estilo="editorial" data-marca="afterraw">
       <section className="pf-sec pf-ed-listo">
         <div className="pf-sec-cab">
           <p className="pf-kicker">{editor.nombre}</p>

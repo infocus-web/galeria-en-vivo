@@ -7,18 +7,18 @@ const esc = (t: string) => t.replaceAll('&', '&amp;').replaceAll('<', '&lt;').re
 
 export function emailAfterRaw(o: { kicker: string; titulo: string; texto: string; boton: string; link: string; pie: string }) {
   const l = esc(o.link);
-  return `<!doctype html><html><body style="margin:0;background:#0e0d0c;font-family:Helvetica,Arial,sans-serif;color:#f2efe9">
-<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#0e0d0c;padding:40px 16px"><tr><td align="center">
+  return `<!doctype html><html><body style="margin:0;background:#070706;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Helvetica,Arial,sans-serif;color:#f2efe9">
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#070706;padding:40px 16px"><tr><td align="center">
 <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:520px">
-<tr><td style="padding:0 0 28px;font-family:Georgia,serif;font-size:30px;letter-spacing:4px;color:#f2efe9">AFTER&nbsp;RAW</td></tr>
+<tr><td align="center" style="padding:0 0 28px"><a href="${SITIO}"><img src="${SITIO}/after-raw/logo-email.jpg" width="164" height="188" alt="After RAW" style="display:block;border:0;width:164px;height:188px;color:#f2efe9;font-size:28px;font-weight:bold"></a></td></tr>
 <tr><td style="background:#1a1816;border:1px solid #2c2925;border-radius:14px;padding:36px 32px">
-<p style="margin:0 0 10px;font-size:13px;letter-spacing:2px;text-transform:uppercase;color:#7cc4e8">${esc(o.kicker)}</p>
-<h1 style="margin:0 0 18px;font-family:Georgia,serif;font-weight:normal;font-size:28px;line-height:1.25;color:#f2efe9">${esc(o.titulo)}</h1>
+<p style="margin:0 0 10px;font-size:14px;font-weight:600;color:#3fd9ec">${esc(o.kicker)}</p>
+<h1 style="margin:0 0 18px;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Helvetica,Arial,sans-serif;font-weight:bold;font-size:30px;line-height:1.15;letter-spacing:-0.5px;color:#f2efe9">${esc(o.titulo)}</h1>
 <p style="margin:0 0 28px;font-size:16px;line-height:1.6;color:#cfc9bf">${esc(o.texto)}</p>
-<table role="presentation" cellpadding="0" cellspacing="0"><tr><td style="border-radius:999px;background:#f2efe9">
-<a href="${l}" style="display:inline-block;padding:15px 34px;font-size:16px;font-weight:bold;color:#0e0d0c;text-decoration:none;border-radius:999px">${esc(o.boton)}</a>
+<table role="presentation" cellpadding="0" cellspacing="0"><tr><td style="border-radius:8px;background:#f2efe9">
+<a href="${l}" style="display:inline-block;padding:13px 28px;font-size:15px;font-weight:bold;color:#0e0d0c;text-decoration:none;border-radius:8px">${esc(o.boton)}</a>
 </td></tr></table>
-<p style="margin:28px 0 0;font-size:13px;line-height:1.6;color:#8a847b">Si el botón no anda, copiá este enlace en el navegador:<br><a href="${l}" style="color:#7cc4e8;word-break:break-all">${l}</a></p>
+<p style="margin:28px 0 0;font-size:13px;line-height:1.6;color:#8a847b">Si el botón no anda, copiá este enlace en el navegador:<br><a href="${l}" style="color:#3fd9ec;word-break:break-all">${l}</a></p>
 </td></tr>
 <tr><td style="padding:22px 4px 0;font-size:12px;line-height:1.6;color:#6f6a62">${esc(o.pie)}<br><a href="${SITIO}" style="color:#8a847b">afterraw.app</a></td></tr>
 </table></td></tr></table></body></html>`;

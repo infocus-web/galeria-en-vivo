@@ -1,0 +1,39 @@
+/* After RAW (afterraw.app): letra limpia tipo Apple en toda la página.
+   En Mac y iPhone se ve la letra del sistema (SF); en Windows y Android, Inter.
+   Solo afecta a las páginas con data-marca="afterraw", no al portfolio. */
+.pf[data-estilo][data-marca='afterraw'] {
+  --ar-letra: -apple-system, BlinkMacSystemFont, 'SF Pro Text', 'Inter', 'Helvetica Neue', Arial, sans-serif;
+  --ar-titulos: -apple-system, BlinkMacSystemFont, 'SF Pro Display', 'Inter', 'Helvetica Neue', Arial, sans-serif;
+  font-family: var(--ar-letra);
+  -webkit-font-smoothing: antialiased;
+}
+.pf[data-estilo][data-marca='afterraw'] :is(h1, h2, h3, h4, .pf-logo, .pf-monto, .pf-ed-hoy-monto, .pf-banda h2, .pf-estilo h3) {
+  font-family: var(--ar-titulos);
+  font-style: normal;
+}
+
+/* Títulos: sin mayúsculas forzadas, letras juntas y en negrita media */
+.pf[data-estilo][data-marca='afterraw'] :is(h1, h2, .pf-banda h2) {
+  text-transform: none; letter-spacing: -.025em; font-weight: 700; line-height: 1.05; margin-right: 0;
+}
+.pf[data-estilo][data-marca='afterraw'] .pf-sec-cab h2 { font-size: clamp(36px, 5.2vw, 72px); }
+.pf[data-estilo][data-marca='afterraw'] .pf-hero h1 { font-size: clamp(48px, 8.5vw, 112px); letter-spacing: -.035em; }
+.pf[data-estilo][data-marca='afterraw'] h3 { font-weight: 600; letter-spacing: -.01em; text-transform: none; font-size: 22px; line-height: 1.2; }
+.pf[data-estilo][data-marca='afterraw'] .pf-sec-cab h2 + * { margin-top: 18px; }
+
+/* Precio */
+.pf[data-estilo][data-marca='afterraw'] .pf-ed-precio .pf-monto { font-weight: 700; letter-spacing: -.035em; font-size: clamp(56px, 8vw, 96px); }
+.pf[data-estilo][data-marca='afterraw'] .pf-periodo { font-family: var(--ar-letra); text-transform: none; letter-spacing: 0; font-size: 17px; }
+.pf[data-estilo][data-marca='afterraw'] .pf-ed-hoy-monto { font-weight: 600; letter-spacing: -.01em; font-size: 24px; }
+
+/* Textos chicos: sin el espaciado ancho */
+.pf[data-estilo][data-marca='afterraw'] .pf-kicker { text-transform: none; letter-spacing: 0; font-size: 15px; font-weight: 600; }
+.pf[data-estilo][data-marca='afterraw'] .pf-hero-sub { text-transform: none; letter-spacing: 0; font-size: clamp(17px, 2vw, 22px); font-weight: 400; }
+.pf[data-estilo][data-marca='afterraw'] .pf-logo { text-transform: none; letter-spacing: -.01em; font-weight: 600; font-size: 19px; }
+.pf[data-estilo][data-marca='afterraw'] :is(.pf-nav nav, .pf-btn, .pf-filtros button, .pf-form label, .pf-ed-paso span, .pf-ed-video figcaption, .pf-pie, .pf-ad-et) {
+  text-transform: none; letter-spacing: 0;
+}
+.pf[data-estilo][data-marca='afterraw'] .pf-nav nav { font-size: 13px; }
+.pf[data-estilo][data-marca='afterraw'] .pf-btn { font-size: 14px; font-weight: 500; border-radius: 8px; padding: 11px 22px; }
+.pf[data-estilo][data-marca='afterraw'] .pf-pie { font-size: 12px; }
+.pf[data-estilo][data-marca='afterraw'] p, .pf[data-estilo][data-marca='afterraw'] li { font-size: 17px; line-height: 1.5; letter-spacing: -.005em; }

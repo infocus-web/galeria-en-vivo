@@ -17,7 +17,7 @@ export default async function AdminEditor({ params }: { params: Promise<{ slug: 
   const admin = await adminPorCuenta();
 
   return (
-    <main className="pn" data-theme="oscuro">
+    <main className="pn ar-admin" data-theme="oscuro">
       <div className="pn-top">
         <div>
           <h1>{editor.nombre}</h1>

@@ -6,6 +6,7 @@ import { guardarClave, pedirClave } from './acciones';
 import { FormNueva, FormPedir } from './Formularios';
 import '../../portfolio.css';
 import '../../editorial.css';
+import '../../afterraw.css';
 
 export const metadata: Metadata = { title: 'Contraseña', robots: { index: false, follow: false } };
 export const dynamic = 'force-dynamic';
@@ -18,7 +19,7 @@ export default async function Clave({ params, searchParams }: { params: Promise<
   const base = await baseDe(slug);
 
   return (
-    <div className="pf" data-theme="oscuro" data-estilo="editorial">
+    <div className="pf" data-theme="oscuro" data-estilo="editorial" data-marca="afterraw">
       <section className="pf-sec pf-ed-listo">
         <div className="pf-sec-cab">
           <p className="pf-kicker">{editor.nombre}</p>

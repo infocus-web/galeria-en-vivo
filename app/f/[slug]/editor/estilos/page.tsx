@@ -6,6 +6,7 @@ import { baseDe, estudioPorSlug, inicioDe } from '../../datos';
 import Barra from '../../Barra';
 import '../../portfolio.css';
 import '../../editorial.css';
+import '../../afterraw.css';
 
 export const revalidate = 300;
 
@@ -39,7 +40,7 @@ export default async function Estilos({ params }: { params: Promise<{ slug: stri
   const n = (x: number | null) => (x ?? 0).toLocaleString('es-AR');
 
   return (
-    <div className="pf" data-theme="oscuro" data-estilo="editorial">
+    <div className="pf" data-theme="oscuro" data-estilo="editorial" data-marca="afterraw">
       <Barra>
         <a href={`${base}/editor`} className="pf-logo pf-ar-logo">
           <img src="/after-raw/simbolo-96.png" alt="" width={32} height={32} />
