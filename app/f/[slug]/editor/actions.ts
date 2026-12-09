@@ -6,7 +6,7 @@ import { createClient } from '@supabase/supabase-js';
 import { db } from '@/lib/server';
 import { cuentaPorMail } from '@/lib/editor-email';
 import { estiloDe } from '@/lib/estilos';
-import { COOKIE, anotarAlta, planEditor } from '@/lib/editor-venta';
+import { COOKIE, anotarAlta, licenciaVigente, planEditor } from '@/lib/editor-venta';
 import { baseDe } from '../datos';
 import { crearState, leerState, origen } from '@/lib/mp';
 
@@ -25,7 +25,7 @@ async function ingresar(email: string, password: string) {
 
 /** Recuerda la cuenta por 30 minutos (cookie firmada), para la vuelta de Mercado Pago y la descarga. */
 async function recordar(uid: string) {
-  (await cookies()).set(COOKIE, crearState(uid), { httpOnly: true, secure: true, sameSite: 'lax', maxAge: 30 * 60, path: '/' });
+  (await cookies()).set(COOKIE, crearState(uid), { httpOnly: true, secure: true, sameSite: 'lax', maxAge: 7 * 24 * 60 * 60, path: '/' }); // 7 días: alcanza para pagar con calma en Mercado Pago y volver
 }
 
 /** Crea la cuenta (o entra con una existente) y manda a Mercado Pago a activar la prueba gratis. */
@@ -58,6 +58,8 @@ export async function empezarPrueba(slug: string, _: EstadoPrueba, f: FormData):
   }
   if (creada?.user?.id) await anotarAlta(creada.user.id, await headers(), 'web');
   await recordar(uid!);
+  // Ya tiene la licencia al día (por ejemplo, se suscribió y vuelve a entrar): a descargar, no a pagar de nuevo
+  if ((await licenciaVigente(uid!))?.ok) redirect(`${await baseDe(slug)}/editor/listo`);
 
   const base = (await origen()) + (await baseDe(slug));
   let url: string;
@@ -82,11 +84,13 @@ export async function suscribirSinPrueba(slug: string) {
 }
 
 /** Para volver a descargar: entra con la cuenta y vuelve a la página de descarga. */
-export async function entrarParaDescargar(slug: string, _: EstadoPrueba, f: FormData): Promise<EstadoPrueba> {
+export async function entrarParaDescargar(slug: string, preapprovalId: string | null, _: EstadoPrueba, f: FormData): Promise<EstadoPrueba> {
   const email = t(f, 'email', 120).toLowerCase();
   const password = String(f.get('password') ?? '');
   const uid = email && password ? await ingresar(email, password) : null;
   if (!uid) return { error: 'El correo o la contraseña no coinciden. Si no te acordás, tocá «¿Olvidaste tu contraseña?».' };
   await recordar(uid);
-  redirect(`${await baseDe(slug)}/editor/listo`);
+  // Volvió de Mercado Pago sin la sesión (otro navegador o la app): al entrar se engancha la suscripción
+  const pre = preapprovalId && /^[\w-]{6,64}$/.test(preapprovalId) ? `?preapproval_id=${encodeURIComponent(preapprovalId)}` : '';
+  redirect(`${await baseDe(slug)}/editor/listo${pre}`);
 }
