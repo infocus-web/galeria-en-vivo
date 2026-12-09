@@ -179,7 +179,7 @@ def cerrar(carpeta):
         cuenta = _leer_cuenta(carpeta) or cuenta
         try:  # avisa a Supabase (si no hay internet, igual se cierra aca)
             c = config()
-            _http("POST", c["supabase_url"].rstrip("/") + "/auth/v1/logout", {},
+            _http("POST", c["supabase_url"].rstrip("/") + "/auth/v1/logout?scope=local", {},
                   {"apikey": c["supabase_anon"], "Authorization": "Bearer " + cuenta["access_token"]}, timeout=10)
         except Problema:
             pass
