@@ -165,13 +165,14 @@ function Cuenta.licencia()
 end
 
 -- antes de cualquier comando del menu: sesion iniciada y licencia vigente (si no, avisa y no deja seguir)
--- Mira en afterraw.app si hay una versión nueva (una vez por día) y, si la hay, ofrece descargarla.
--- Nunca frena el comando: sin internet o con cualquier problema, sigue de largo.
+-- Mira en afterraw.app si hay una versión nueva y, si la hay, ofrece instalarla.
+-- alAbrir = true: al abrir Lightroom (pregunta cada vez que se abre, hasta que la instale).
+-- Si no, al usar un comando: como mucho una vez por día. Nunca frena nada: sin internet, sigue de largo.
 local URL_VERSION = 'https://afterraw.app/after-raw/version.json'
-function Cuenta.avisarVersion()
+function Cuenta.avisarVersion(alAbrir)
 	local prefs = cargarPrefs()
 	local ahora = os.time()
-	if prefs.versionControlada and ahora - prefs.versionControlada < 24 * 3600 then return end
+	if not alAbrir and prefs.versionControlada and ahora - prefs.versionControlada < 24 * 3600 then return end
 	prefs.versionControlada = ahora
 	local ok, cuerpo = pcall(LrHttp.get, URL_VERSION, nil, 8)
 	if not ok or type(cuerpo) ~= 'string' then return end
@@ -181,9 +182,10 @@ function Cuenta.avisarVersion()
 	mayor, menor = tonumber(mayor), tonumber(menor)
 	local v = Comun.VERSION
 	if mayor < v[1] or (mayor == v[1] and menor <= v[2]) then return end
-	local r = LrDialogs.confirm('Hay una versión nueva de After RAW (' .. mayor .. '.' .. menor .. ')',
-		'Tenés la ' .. v[1] .. '.' .. v[2] .. '. Descargá el instalador nuevo y ejecutalo: reemplaza al anterior y no perdés tu cuenta, '
-		.. 'lo aprendido ni tus ajustes. Después cerrá y abrí Lightroom.', 'Descargar', 'Ahora no')
+	local r = LrDialogs.confirm('Hay una actualización de After RAW (' .. mayor .. '.' .. menor .. '). ¿Deseás instalarla?',
+		'Tenés la ' .. v[1] .. '.' .. v[2] .. '. Con «Aceptar» se abre la página de descarga: bajá el instalador y abrilo. '
+		.. 'Reemplaza al anterior y no perdés tu cuenta, lo aprendido ni tus ajustes. Después cerrá y abrí Lightroom.',
+		'Aceptar', 'Después')
 	if r == 'ok' then LrHttp.openUrlInBrowser(descargar) end
 end
 

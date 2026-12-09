@@ -32,5 +32,6 @@ return {
 	},
 
 	LrPluginInfoProvider = 'Ajustes.lua',
-	VERSION = { major = 1, minor = 15, revision = 0, build = 0 },
+	LrInitPlugin = 'Inicio.lua', -- al abrir Lightroom: avisa si hay una version nueva
+	VERSION = { major = 1, minor = 16, revision = 0, build = 0 },
 }
