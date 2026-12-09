@@ -43,7 +43,7 @@ export async function planEditor(p: Plan): Promise<{ id: string; url: string }> 
     p.diasPrueba > 0
       ? `${p.nombre}: ${p.diasPrueba} días gratis, después $ ${p.precio.toLocaleString('es-AR')} por mes`
       : p.nombre;
-  const clave = `plan:${p.precio}:${p.diasPrueba}:${p.volver}:${motivo}`;
+  const clave = `plan:${p.precio}:${p.diasPrueba}:${p.volver}:${motivo}:tarjeta`;
   const { data } = await sb.from('editor_ajustes').select('valor').eq('clave', clave).maybeSingle();
   if (data?.valor) {
     const guardado = JSON.parse(data.valor) as { id: string; url: string };
@@ -60,6 +60,8 @@ export async function planEditor(p: Plan): Promise<{ id: string; url: string }> 
         currency_id: 'ARS',
         ...(p.diasPrueba > 0 ? { free_trial: { frequency: p.diasPrueba, frequency_type: 'days' } } : {}),
       },
+      // Solo tarjeta: si paga con dinero de la cuenta, Mercado Pago cobra al instante y no respeta la prueba gratis.
+      payment_methods_allowed: { payment_types: [{ id: 'credit_card' }, { id: 'debit_card' }] },
       back_url: p.volver,
     }),
   });
@@ -91,7 +93,7 @@ export type Cobro = { id: string; fecha: string; monto: number; estado: string }
 
 /** Cobros de una suscripción en Mercado Pago (los más nuevos primero). */
 export async function cobrosDe(preapprovalId: string): Promise<Cobro[]> {
-  const r = (await mp(`/authorized_payments/search?preapproval_id=${encodeURIComponent(preapprovalId)}&limit=50`)) as {
+  const r = (await mp(`/authorized_payments/search?preapproval_id=${encodeURIComponent(preapprovalId)}`)) as {
     results?: {
       id: number | string;
       transaction_amount?: number;
