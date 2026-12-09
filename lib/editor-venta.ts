@@ -75,6 +75,8 @@ type Preapproval = {
   date_created: string;
   next_payment_date?: string;
   auto_recurring?: { free_trial?: { frequency: number; frequency_type: string } };
+  payer_id?: number | string;
+  card_id?: number | string;
 };
 
 export const leerSuscripcion = (id: string) => mp(`/preapproval/${encodeURIComponent(id)}`) as Promise<Preapproval>;
@@ -110,14 +112,32 @@ export async function cobrosDe(preapprovalId: string): Promise<Cobro[]> {
 }
 
 /**
+ * La prueba gratis se da una sola vez por cuenta de Mercado Pago y por tarjeta.
+ * Devuelve true si esa cuenta o tarjeta ya activó una prueba con otra cuenta de After RAW;
+ * si no, la anota para esta cuenta.
+ */
+async function pruebaRepetida(uid: string, s: Preapproval) {
+  const claves = [s.payer_id && `mp:cuenta:${s.payer_id}`, s.card_id && `mp:tarjeta:${s.card_id}`].filter(Boolean) as string[];
+  if (!claves.length) return false;
+  const sb = db();
+  const { data } = await sb.from('editor_pruebas_usadas').select('clave,user_id').in('clave', claves);
+  if ((data ?? []).some((f) => f.user_id !== uid)) return true;
+  await sb.from('editor_pruebas_usadas').upsert(
+    claves.map((clave) => ({ clave, user_id: uid })),
+    { onConflict: 'clave', ignoreDuplicates: true },
+  );
+  return false;
+}
+
+/**
  * Vuelve a leer la suscripción en Mercado Pago y deja la licencia al día.
  * - authorized dentro de la prueba: «prueba» hasta el fin de la prueba.
  * - authorized después: «activa» hasta el próximo cobro + unos días de margen.
  * - pausada o cancelada: no se toca el vencimiento (lo ya pagado se respeta) y vence sola.
  * userId solo hace falta la primera vez (desde la página de vuelta); después se busca por la suscripción.
  */
-export async function sincronizar(preapprovalId: string, userId?: string) {
-  const s = await leerSuscripcion(preapprovalId);
+export async function sincronizar(preapprovalId: string, userId?: string): Promise<(Preapproval & { pruebaRepetida?: boolean }) | null> {
+  let s: Preapproval & { pruebaRepetida?: boolean } = await leerSuscripcion(preapprovalId);
   const sb = db();
   let uid = userId;
   if (!uid) {
@@ -125,6 +145,20 @@ export async function sincronizar(preapprovalId: string, userId?: string) {
     uid = data?.user_id;
   }
   if (!uid) return null; // todavía no volvió de Mercado Pago: lo engancha la página de vuelta
+
+  // Prueba gratis repetida (misma cuenta de Mercado Pago o misma tarjeta): se cancela esta suscripción
+  // antes de dar la licencia; la página de vuelta ofrece suscribirse sin prueba.
+  const prueba0 = s.auto_recurring?.free_trial;
+  const enPrueba0 = prueba0?.frequency_type === 'days' && new Date(s.date_created).getTime() + prueba0.frequency * DIA > Date.now();
+  if (s.status === 'authorized' && enPrueba0 && (await pruebaRepetida(uid, s))) {
+    try {
+      await mp(`/preapproval/${encodeURIComponent(preapprovalId)}`, { method: 'PUT', body: JSON.stringify({ status: 'cancelled' }) });
+      s = { ...(await leerSuscripcion(preapprovalId)), pruebaRepetida: true };
+    } catch (e) {
+      console.error('cancelar prueba repetida', e);
+      s = { ...s, status: 'cancelled', pruebaRepetida: true };
+    }
+  }
 
   await sb.from('editor_suscripciones').upsert({
     mp_preapproval_id: preapprovalId,
@@ -154,4 +188,15 @@ export async function licenciaVigente(userId: string) {
   if (!data) return null;
   const ok = !data.vence || new Date(data.vence).getTime() > Date.now();
   return { ...data, ok } as { estado: string; vence: string | null; ok: boolean };
+}
+
+/** Anota desde qué conexión (IP) se creó una cuenta: en el admin avisa si salen varias de la misma. No bloquea nada. */
+export async function anotarAlta(uid: string, h: Headers, origen: 'web' | 'programa') {
+  const ip = (h.get('x-forwarded-for') ?? '').split(',')[0].trim() || h.get('x-real-ip') || '';
+  if (!ip) return;
+  try {
+    await db().from('editor_altas').upsert({ user_id: uid, ip: ip.slice(0, 64), origen }, { onConflict: 'user_id', ignoreDuplicates: true });
+  } catch (e) {
+    console.error('anotar alta', e);
+  }
 }

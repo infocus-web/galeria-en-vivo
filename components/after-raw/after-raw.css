@@ -20,3 +20,6 @@
 .ar-admin .ar-saltos a { border-radius: 7px; }
 .ar-equipo { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; font-size: 13px; opacity: .85; }
 .ar-equipo .btn { padding: 4px 10px; font-size: 12px; }
+.ar-alerta { margin: 0 0 18px; padding: 14px 16px; border-radius: 8px; border: 1px solid color-mix(in srgb, #d29922 55%, transparent); background: color-mix(in srgb, #d29922 10%, transparent); line-height: 1.5; }
+.ar-alerta p { margin: 6px 0; opacity: .85; font-size: 14px; }
+.ar-alerta ul { margin: 6px 0 0; padding-left: 18px; font-size: 14px; }
