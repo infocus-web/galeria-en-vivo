@@ -15,8 +15,8 @@ export function emailAfterRaw(o: { kicker: string; titulo: string; texto: string
 <p style="margin:0 0 10px;font-size:14px;font-weight:600;color:#3fd9ec">${esc(o.kicker)}</p>
 <h1 style="margin:0 0 18px;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Helvetica,Arial,sans-serif;font-weight:bold;font-size:30px;line-height:1.15;letter-spacing:-0.5px;color:#f2efe9">${esc(o.titulo)}</h1>
 <p style="margin:0 0 28px;font-size:16px;line-height:1.6;color:#cfc9bf">${esc(o.texto)}</p>
-<table role="presentation" cellpadding="0" cellspacing="0"><tr><td style="border-radius:999px;background:#f2efe9">
-<a href="${l}" style="display:inline-block;padding:15px 34px;font-size:16px;font-weight:bold;color:#0e0d0c;text-decoration:none;border-radius:999px">${esc(o.boton)}</a>
+<table role="presentation" cellpadding="0" cellspacing="0"><tr><td style="border-radius:8px;background:#f2efe9">
+<a href="${l}" style="display:inline-block;padding:13px 28px;font-size:15px;font-weight:bold;color:#0e0d0c;text-decoration:none;border-radius:8px">${esc(o.boton)}</a>
 </td></tr></table>
 <p style="margin:28px 0 0;font-size:13px;line-height:1.6;color:#8a847b">Si el botón no anda, copiá este enlace en el navegador:<br><a href="${l}" style="color:#3fd9ec;word-break:break-all">${l}</a></p>
 </td></tr>

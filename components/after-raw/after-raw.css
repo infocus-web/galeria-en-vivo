@@ -14,3 +14,7 @@
 .ar-nota { opacity: .7; font-size: 13px; }
 .ar-sugerencia { margin: 8px 0 0; white-space: pre-wrap; line-height: 1.6; max-width: 70ch; }
 .ar-leida { opacity: .6; }
+
+/* Admin de After RAW: botones más chicos y con esquinas suaves (pedido de Pablo) */
+.ar-admin .btn { padding: 7px 14px; font-size: 13px; min-height: 0; line-height: 1.3; border-radius: 7px; }
+.ar-admin .ar-saltos a { border-radius: 7px; }

@@ -34,6 +34,6 @@
   text-transform: none; letter-spacing: 0;
 }
 .pf[data-marca='afterraw'] .pf-nav nav { font-size: 13px; }
-.pf[data-marca='afterraw'] .pf-btn { font-size: 15px; font-weight: 500; border-radius: 980px; padding: 13px 26px; }
+.pf[data-marca='afterraw'] .pf-btn { font-size: 14px; font-weight: 500; border-radius: 8px; padding: 11px 22px; }
 .pf[data-marca='afterraw'] .pf-pie { font-size: 12px; }
 .pf[data-marca='afterraw'] p, .pf[data-marca='afterraw'] li { font-size: 17px; line-height: 1.5; letter-spacing: -.005em; }
