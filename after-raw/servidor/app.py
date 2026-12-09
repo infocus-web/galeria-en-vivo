@@ -103,6 +103,11 @@ def equipo_permitido(u: Usuario = Depends(usuario),
         raise HTTPException(409, {"codigo": "equipos", "max": almacen.MAX_EQUIPOS,
                                   "mensaje": f"Tu cuenta ya se usa en {almacen.MAX_EQUIPOS} computadoras.",
                                   "equipos": ALM.equipos(u.id)})
+    # la prueba gratis es una sola vez por computadora
+    lic = ALM.licencia(u.id)
+    if lic["estado"] == "prueba" and ALM.prueba_repetida(u.id, "equipo:" + x_equipo):
+        raise HTTPException(402, "Esta computadora ya usó la prueba gratis de After RAW con otra cuenta. "
+                                 "Para seguir usándolo, suscribite en afterraw.app.")
     return u
 
 

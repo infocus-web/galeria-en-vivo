@@ -4,6 +4,7 @@ Postgres (Supabase) en produccion; una carpeta para probar en la PC sin base de 
 Las dos clases tienen los mismos metodos; app.py no sabe cual esta usando.
 """
 import datetime
+import json
 import os
 import pickle
 import re
@@ -227,6 +228,22 @@ class Carpeta:
         return len(quedan) < len(todos)
 
 
+    def prueba_repetida(self, uid, clave):
+        """True si esta clave (ej. equipo:<id>) ya dio una prueba gratis a otra cuenta; si no, la anota."""
+        ruta = os.path.join(self.base, "pruebas_usadas.json")
+        try:
+            with open(ruta, encoding="utf-8") as fh:
+                todas = json.load(fh)
+        except (OSError, ValueError):
+            todas = {}
+        if clave not in todas:
+            todas[clave] = uid
+            os.makedirs(self.base, exist_ok=True)
+            with open(ruta, "w", encoding="utf-8") as fh:
+                json.dump(todas, fh)
+        return todas[clave] != uid
+
+
 class Postgres:
     def __init__(self, url):
         import psycopg  # solo en el servidor
@@ -407,6 +424,21 @@ class Postgres:
         with self._con() as con:
             return con.execute("delete from editor_equipos where user_id = %s and equipo = %s returning 1",
                                (uid, equipo)).fetchone() is not None
+
+
+    def prueba_repetida(self, uid, clave):
+        """True si esta clave (ej. equipo:<id>) ya dio una prueba gratis a otra cuenta que no se
+        suscribio por Mercado Pago; si no, la anota. Quien tiene suscripcion en Mercado Pago ya paso
+        por el control de la tarjeta en la web."""
+        with self._con() as con:
+            con.execute("insert into editor_pruebas_usadas (clave, user_id) values (%s, %s) on conflict do nothing",
+                        (clave, uid))
+            dueno = con.execute("select user_id from editor_pruebas_usadas where clave = %s", (clave,)).fetchone()
+            if not dueno or str(dueno[0]) == str(uid):
+                return False
+            sub = con.execute("select 1 from editor_suscripciones where user_id = %s and estado = 'authorized' limit 1",
+                              (uid,)).fetchone()
+        return sub is None
 
 
 def abrir():
