@@ -46,6 +46,8 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - run: bash after-raw/instalador/mac/construir-mac.sh "${{ needs.version.outputs.v }}.0"
+        env:
+          GH_TOKEN: ${{ github.token }}
       - uses: actions/upload-artifact@v4
         with: { name: mac, path: after-raw/instalador/mac/salida/AfterRAW-Instalador.pkg, retention-days: 7 }
   publicar:
