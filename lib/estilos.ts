@@ -49,6 +49,9 @@ export const ESTILOS: Record<string, EstiloEditorial> = {
         { src: '/portfolio/pablo-alderete/after-raw-hero-6-2560.jpg', chico: '/portfolio/pablo-alderete/after-raw-hero-6-1280.jpg', pos: '55% 45%', brillo: 0.78 },
       ],
       ejemplos: [],
+      videos: [
+        { titulo: 'After RAW de principio a fin: instalación y uso en Lightroom', url: '/videos/after-raw-completo.mp4' },
+      ],
       precio: '$ 25.000',
       periodo: 'por mes',
       venta: { precio: 25000, diasPrueba: 7 },
