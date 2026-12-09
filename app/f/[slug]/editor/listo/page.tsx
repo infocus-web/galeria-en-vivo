@@ -140,8 +140,12 @@ export default async function Listo({
           </p>
         ) : (
           <div className="pf-ed-entrar">
-            <p className="pf-bajada pf-centro">Entrá con tu cuenta para descargar el instalador.</p>
-            <FormPrueba accion={entrarParaDescargar.bind(null, slug)} boton="Entrar" conNombre={false} olvide={`${base}/editor/clave`} />
+            <p className="pf-bajada pf-centro">
+              {preapproval_id
+                ? 'Entrá con tu cuenta de After RAW para terminar de activar tu suscripción y descargar el instalador.'
+                : 'Entrá con tu cuenta para descargar el instalador.'}
+            </p>
+            <FormPrueba accion={entrarParaDescargar.bind(null, slug, preapproval_id ?? null)} boton="Entrar" conNombre={false} olvide={`${base}/editor/clave`} />
           </div>
         )}
 
