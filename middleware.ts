@@ -160,4 +160,4 @@ async function fotografos(req: NextRequest) {
 
 // Todo menos archivos internos y estáticos: hace falta para reconocer los dominios de portfolio.
 // Las rutas que no necesitan sesión salen enseguida (ver CON_SESION).
-export const config = { matcher: ['/((?!_next/|api/|favicon|robots|sitemap|.*\\.(?:png|jpg|jpeg|webp|svg|ico|css|js|txt|xml|pdf|html|json)$).*)'] };
+export const config = { matcher: ['/((?!_next/|api/|favicon|robots|sitemap|.*\\.(?:png|jpg|jpeg|webp|svg|ico|css|js|txt|xml|pdf|html|json|mp4|webm)$).*)'] };
