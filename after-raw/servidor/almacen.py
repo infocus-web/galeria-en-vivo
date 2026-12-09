@@ -110,6 +110,11 @@ class Carpeta:
     def ejemplos(self, uid):
         return _armar_df(list(self._leer(uid, "ejemplos.pkl", {}).values()))
 
+    def ejemplos_para_exportar(self, uid):
+        return [{"clave": f["clave"], "evento": f["evento"], "captura": f.get("captura"),
+                 "WhiteBalance": f.get("WhiteBalance"), "ajustes": f["ajustes"], "datos": f["datos"]}
+                for f in self._leer(uid, "ejemplos.pkl", {}).values()]
+
     def eventos(self, uid):
         cuenta = {}
         for f in self._leer(uid, "ejemplos.pkl", {}).values():
@@ -258,6 +263,15 @@ class Postgres:
         return _armar_df([{"clave": f[0], "evento": f[1], "archivo": f[2], "captura": f[3],
                            "agregado": f[4].isoformat(timespec="seconds"), "WhiteBalance": f[5],
                            "ajustes": f[6], "datos": f[7]} for f in filas])
+
+    def ejemplos_para_exportar(self, uid):
+        """Lo que va en el archivo de perfil: sin ruta del archivo ni fecha de carga."""
+        with self._con() as con:
+            filas = con.execute(
+                """select clave, evento, captura, white_balance, ajustes, datos
+                   from ejemplos where user_id = %s order by evento, clave""", (uid,)).fetchall()
+        return [{"clave": f[0], "evento": f[1], "captura": f[2], "WhiteBalance": f[3],
+                 "ajustes": f[4], "datos": f[5]} for f in filas]
 
     def eventos(self, uid):
         with self._con() as con:

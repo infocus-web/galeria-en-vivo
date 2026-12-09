@@ -262,6 +262,19 @@ def olvidar(p: PedidoOlvidar, u: Usuario = Depends(usuario)):
     return {"modelo": A is not None, "resumen": texto}
 
 
+@app.get("/v1/perfil")
+def perfil(u: Usuario = Depends(con_licencia)):
+    """Todo lo aprendido de este usuario, para guardarlo en un archivo (Exportar mi perfil)."""
+    A = ALM.modelo(u.id)
+    ej = ALM.ejemplos_para_exportar(u.id)
+    eventos = {}
+    for f in ej:
+        eventos[f["evento"]] = eventos.get(f["evento"], 0) + 1
+    return {"formato": "after-raw-perfil", "version": 1, "creado": almacen._ahora().isoformat(timespec="seconds"),
+            "base": A["base"] if A else "janos4", "fotos": len(ej),
+            "eventos": [{"evento": e, "fotos": n} for e, n in sorted(eventos.items())], "ejemplos": ej}
+
+
 # ---------------------------------------------------------------- estilos compartidos
 
 MINIMO_FOTOS_PARA_COMPARTIR = 200
