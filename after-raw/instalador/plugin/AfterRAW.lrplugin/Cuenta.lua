@@ -27,6 +27,13 @@ function Cuenta.entrar(email, clave, accionPython)
 	local _, salida = Comun.python(cargarPrefs(), { Comun.script('remoto.py'), accionPython, Comun.carpetaAprendido(), archivo })
 	LrFileUtils.delete(archivo)
 	local creada = Comun.linea(salida, 'CREADA')
+	if Comun.linea(salida, 'EQUIPOS') then
+		if not Cuenta.elegirEquipo(salida) then
+			Comun.python(cargarPrefs(), { Comun.script('remoto.py'), 'cerrar', Comun.carpetaAprendido() })
+			return salida, 'Tu cuenta ya se usa en otras computadoras. Para entrar en esta, cerrá la sesión en una de ellas.'
+		end
+		_, salida = Comun.python(cargarPrefs(), { Comun.script('remoto.py'), 'estado', Comun.carpetaAprendido() })
+	end
 	if Comun.linea(salida, 'ERROR') then return salida, Comun.problema(salida) end
 	if creada and creada[1] == 'confirmar' then
 		return salida, nil, 'Te mandamos un email a ' .. email .. ' para confirmar la cuenta. '
@@ -34,6 +41,53 @@ function Cuenta.entrar(email, clave, accionPython)
 	end
 	if not Comun.linea(salida, 'CUENTA') then return salida, Comun.problema(salida) end
 	return salida
+end
+
+-- La cuenta se usa en 2 computadoras como mucho. Si esta es la tercera, Python imprime EQUIPOS y una linea
+-- EQUIPO<tab>id<tab>nombre<tab>ultimo uso por cada una: se muestra la lista para cerrar la sesion en una.
+-- Devuelve true si libero una (hay que volver a probar), false si cancelo o fallo.
+function Cuenta.elegirEquipo(salida)
+	local cabeza = Comun.linea(salida or '', 'EQUIPOS')
+	if not cabeza then return false end
+	local equipos = Comun.lineas(salida, 'EQUIPO')
+	if #equipos == 0 then return false end
+	local elegido
+	LrFunctionContext.callWithContext('equipos', function(context)
+		local f = LrView.osFactory()
+		local p = LrBinding.makePropertyTable(context)
+		p.equipo = equipos[1][1]
+		local filas = {
+			bind_to_object = p, spacing = f:control_spacing(),
+			f:static_text {
+				title = 'Tu cuenta ya se usa en ' .. (cabeza[1] or '2') .. ' computadoras',
+				font = '<system/bold>',
+			},
+			f:static_text {
+				title = 'Cada cuenta de After RAW se puede usar en ' .. (cabeza[1] or '2') .. ' computadoras. '
+					.. 'Para usarla en esta, elegí en cuál cerrar la sesión. Lo aprendido y tus ajustes no se pierden.',
+				width_in_chars = 50, height_in_lines = 3,
+			},
+		}
+		for _, e in ipairs(equipos) do
+			filas[#filas + 1] = f:radio_button {
+				title = (e[2] ~= '' and e[2] or 'Computadora') .. '   (la usaste por última vez el ' .. (e[3] or '-') .. ')',
+				value = LrView.bind 'equipo', checked_value = e[1],
+			}
+		end
+		local r = LrDialogs.presentModalDialog {
+			title = TITULO, contents = f:column(filas),
+			actionVerb = 'Cerrar sesión en esa y seguir', cancelVerb = 'Cancelar',
+		}
+		if r == 'ok' then elegido = p.equipo end
+	end)
+	if not elegido then return false end
+	local _, r = Comun.python(cargarPrefs(), { Comun.script('remoto.py'), 'liberar', Comun.carpetaAprendido(), elegido })
+	if not (r or ''):find('LIBERADO', 1, true) then
+		LrDialogs.message('After RAW', Comun.problema(r, 'No se pudo cerrar la sesión en esa computadora'), 'critical')
+		return false
+	end
+	LrDialogs.showBezel('Listo: se cerró la sesión en esa computadora')
+	return true
 end
 
 -- el texto de Python dice que falta la sesion o que se vencio
@@ -160,6 +214,9 @@ end
 -- desde el ultimo control, si el reloj de la PC no fue para atras. Devuelve true o false + mensaje.
 function Cuenta.licencia()
 	local _, salida = Comun.python(cargarPrefs(), { Comun.script('remoto.py'), 'licencia', Comun.carpetaAprendido() })
+	if Comun.linea(salida, 'EQUIPOS') and Cuenta.elegirEquipo(salida) then
+		_, salida = Comun.python(cargarPrefs(), { Comun.script('remoto.py'), 'licencia', Comun.carpetaAprendido() })
+	end
 	if Comun.linea(salida, 'LICENCIA') then return true end
 	return false, Comun.problema(salida, 'No se pudo controlar tu licencia')
 end

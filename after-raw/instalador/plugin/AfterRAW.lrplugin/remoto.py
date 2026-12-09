@@ -13,6 +13,9 @@ Uso desde el plugin:
   python remoto.py cerrar  <carpeta>
   python remoto.py estado  <carpeta>             escribe resumen.txt y eventos.txt; imprime CUENTA ...
   python remoto.py licencia <carpeta>            controla la licencia con la fecha del servidor; imprime LICENCIA ...
+  python remoto.py liberar <carpeta> <equipo>    cierra la sesion de la cuenta en otra computadora
+Cada cuenta se usa en 2 computadoras como mucho: si esta es la tercera, imprime EQUIPOS<tab>max y una linea
+EQUIPO<tab>id<tab>nombre<tab>ultimo uso por cada computadora, para elegir cual liberar.
 Para pasar a tu cuenta lo que ya aprendiste en esta PC (sin volver a leer los RAW):
   python remoto.py subir   <carpeta> <carpeta_con_lo_aprendido_local>
 Para llevar lo aprendido a otra cuenta o pasarselo a otra persona (archivo .afterraw = JSON con gzip):
@@ -37,6 +40,14 @@ SIN_SESION = ("Falta iniciar sesión: Archivo > Gestor de plugins > After RAW > 
 
 class Problema(Exception):
     pass
+
+
+class EquiposLlenos(Problema):
+    """La cuenta ya se usa en el maximo de computadoras."""
+    def __init__(self, detalle):
+        super().__init__(detalle.get("mensaje") or "Tu cuenta ya se usa en otras computadoras.")
+        self.maximo = detalle.get("max", 2)
+        self.equipos = detalle.get("equipos") or []
 
 
 class SinConexion(Problema):
@@ -161,6 +172,11 @@ def crear(carpeta, email, clave):
 def cerrar(carpeta):
     cuenta = _leer_cuenta(carpeta)
     if cuenta:
+        try:  # deja libre el lugar de esta computadora (si no hay internet, se libera desde otra o el admin)
+            pedir(carpeta, "POST", "/v1/equipos/liberar", {"equipo": _equipo(carpeta)[0]}, timeout=15)
+        except Problema:
+            pass
+        cuenta = _leer_cuenta(carpeta) or cuenta
         try:  # avisa a Supabase (si no hay internet, igual se cierra aca)
             c = config()
             _http("POST", c["supabase_url"].rstrip("/") + "/auth/v1/logout", {},
@@ -170,6 +186,40 @@ def cerrar(carpeta):
     for nombre in ("cuenta.json", "resumen.txt", "eventos.txt", "licencia.json"):
         if os.path.exists(os.path.join(carpeta, nombre)):
             os.remove(os.path.join(carpeta, nombre))
+
+
+def _equipo(carpeta):
+    """Id de esta computadora (se crea una vez y queda en la carpeta de After RAW) y su nombre."""
+    import platform
+    import socket
+    import unicodedata
+    import uuid
+    ruta = os.path.join(carpeta, "equipo.txt")
+    eid = ""
+    try:
+        with open(ruta, encoding="utf-8") as fh:
+            eid = fh.read().strip()
+    except OSError:
+        pass
+    if not (8 <= len(eid) <= 64) or not all(ch.isalnum() or ch == "-" for ch in eid):
+        eid = str(uuid.uuid4())
+        os.makedirs(carpeta, exist_ok=True)
+        with open(ruta, "w", encoding="utf-8") as fh:
+            fh.write(eid)
+    sistema = {"Darwin": "Mac", "Windows": "Windows"}.get(platform.system(), platform.system())
+    try:
+        host = socket.gethostname().split(".")[0]
+    except OSError:
+        host = ""
+    nombre = f"{host} ({sistema})" if host else sistema
+    # los encabezados HTTP van en ASCII: "Estudio-Pablo" en lugar de "Estudio-Pabló"
+    nombre = unicodedata.normalize("NFKD", nombre).encode("ascii", "ignore").decode()[:60]
+    return eid, nombre or "Computadora"
+
+
+def _encabezados_equipo(carpeta):
+    eid, nombre = _equipo(carpeta)
+    return {"X-Equipo": eid, "X-Equipo-Nombre": nombre}
 
 
 def _token(carpeta, renovar=False):
@@ -191,12 +241,14 @@ def pedir(carpeta, metodo, ruta, cuerpo=None, timeout=120):
     c = config()
     for renovar in (False, True):
         s, j = _http(metodo, c["api"].rstrip("/") + ruta, cuerpo,
-                     {"Authorization": "Bearer " + _token(carpeta, renovar)}, timeout)
+                     {"Authorization": "Bearer " + _token(carpeta, renovar), **_encabezados_equipo(carpeta)}, timeout)
         if s != 401:
             break
     if s == 200:
         return j
     detalle = j.get("detail") if isinstance(j, dict) else None
+    if s == 409 and isinstance(detalle, dict) and detalle.get("codigo") == "equipos":
+        raise EquiposLlenos(detalle)
     if s == 401:
         if os.path.exists(_ruta_cuenta(carpeta)):
             os.remove(_ruta_cuenta(carpeta))
@@ -467,6 +519,19 @@ def licencia(carpeta):
     print(f"LICENCIA\tsi\t{_dia(control['alta'])}\t{_dia(control['vence'])}\t{_dia(servidor)}\t{e.get('licencia', '')}")
 
 
+def liberar(carpeta, equipo):
+    pedir(carpeta, "POST", "/v1/equipos/liberar", {"equipo": equipo}, timeout=20)
+    print("LIBERADO")
+
+
+def _imprimir_equipos(e):
+    print(f"EQUIPOS\t{e.maximo}")
+    for q in e.equipos:
+        visto = _dia(_fecha(q.get("visto")))
+        nombre = (q.get("nombre") or "Computadora").replace("\t", " ")
+        print(f"EQUIPO\t{q.get('equipo')}\t{nombre}\t{visto}")
+
+
 # ---------------------------------------------------------------- linea de comandos
 
 def _leer_credenciales(archivo):
@@ -507,6 +572,8 @@ def main():
             estado(carpeta)
         elif accion == "licencia":
             licencia(carpeta)
+        elif accion == "liberar":
+            liberar(carpeta, sys.argv[3])
         elif accion == "estilos":
             estilos(carpeta)
         elif accion == "publicar":
@@ -521,6 +588,10 @@ def main():
             importar(carpeta, sys.argv[3])
         else:
             raise Problema(f"Acción desconocida: {accion}")
+    except EquiposLlenos as e:
+        _imprimir_equipos(e)
+        print(f"ERROR\t{e}")
+        sys.exit(3)
     except Problema as e:
         print(f"ERROR\t{e}")
         sys.exit(3)
