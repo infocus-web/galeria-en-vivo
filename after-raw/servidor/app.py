@@ -83,7 +83,30 @@ def usuario(authorization: Optional[str] = Header(None)) -> Usuario:
     return u
 
 
-def con_licencia(u: Usuario = Depends(usuario)) -> Usuario:
+EQUIPO = re.compile(r"^[0-9A-Za-z-]{8,64}$")
+
+
+def equipo_permitido(u: Usuario = Depends(usuario),
+                     x_equipo: Optional[str] = Header(None),
+                     x_equipo_nombre: Optional[str] = Header(None)) -> Usuario:
+    """Cada cuenta se usa en MAX_EQUIPOS computadoras como mucho.
+
+    El plugin manda X-Equipo (un id que genera una vez por computadora) y X-Equipo-Nombre.
+    Los plugins viejos no lo mandan: siguen andando como antes (nadie queda bloqueado de golpe).
+    """
+    if not x_equipo:
+        return u
+    if not EQUIPO.match(x_equipo):
+        raise HTTPException(400, "Id de computadora inválido.")
+    nombre = (x_equipo_nombre or "").strip()[:60] or None
+    if not ALM.usar_equipo(u.id, x_equipo, nombre):
+        raise HTTPException(409, {"codigo": "equipos", "max": almacen.MAX_EQUIPOS,
+                                  "mensaje": f"Tu cuenta ya se usa en {almacen.MAX_EQUIPOS} computadoras.",
+                                  "equipos": ALM.equipos(u.id)})
+    return u
+
+
+def con_licencia(u: Usuario = Depends(equipo_permitido)) -> Usuario:
     lic = ALM.licencia(u.id)
     if not almacen.licencia_vigente(lic):
         raise HTTPException(402, "Tu licencia venció. Renovala para seguir usando el plugin.")
@@ -146,6 +169,10 @@ class PedidoOlvidar(BaseModel):
     evento: str = Field(max_length=200)
 
 
+class PedidoLiberar(BaseModel):
+    equipo: str = Field(min_length=8, max_length=64)
+
+
 class PedidoPublicar(BaseModel):
     nombre: str = Field(min_length=2, max_length=60)
     autor: str = Field(min_length=2, max_length=60)
@@ -160,7 +187,7 @@ def salud():
 
 
 @app.get("/v1/estado")
-def estado(u: Usuario = Depends(usuario)):
+def estado(u: Usuario = Depends(equipo_permitido)):
     lic = ALM.licencia(u.id)
     A = ALM.modelo(u.id)
     eventos = ALM.eventos(u.id)
@@ -301,3 +328,16 @@ def publicar(p: PedidoPublicar, u: Usuario = Depends(con_licencia)):
 @app.post("/v1/estilos/quitar")
 def quitar(u: Usuario = Depends(usuario)):
     return {"quitado": ALM.despublicar_estilo(u.id)}
+
+
+# ---------------------------------------------------------------- computadoras de la cuenta
+
+@app.get("/v1/equipos")
+def equipos(u: Usuario = Depends(usuario)):
+    return {"max": almacen.MAX_EQUIPOS, "equipos": ALM.equipos(u.id)}
+
+
+@app.post("/v1/equipos/liberar")
+def liberar_equipo(p: PedidoLiberar, u: Usuario = Depends(usuario)):
+    """Cierra la sesión de After RAW en una de tus computadoras (para entrar desde otra)."""
+    return {"ok": ALM.liberar_equipo(u.id, p.equipo), "equipos": ALM.equipos(u.id)}

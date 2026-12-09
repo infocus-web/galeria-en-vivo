@@ -12,6 +12,7 @@ import numpy as np
 import pandas as pd
 
 DIAS_PRUEBA = int(os.environ.get("DIAS_PRUEBA", "7"))
+MAX_EQUIPOS = int(os.environ.get("MAX_EQUIPOS", "2"))
 COLUMNAS_META = ["clave", "evento", "archivo", "captura", "agregado", "WhiteBalance"]
 
 
@@ -198,6 +199,34 @@ class Carpeta:
 
 # ---------------------------------------------------------------- Postgres (Supabase)
 
+    # ------------------------------------------------ computadoras (equipos) de cada cuenta
+    def equipos(self, uid):
+        return self._leer(uid, "equipos.json", [])
+
+    def usar_equipo(self, uid, equipo, nombre):
+        """True si esta computadora puede usar la cuenta (la registra si hay lugar)."""
+        todos = self.equipos(uid)
+        ahora = _ahora().isoformat()
+        for e in todos:
+            if e["equipo"] == equipo:
+                e["visto"] = ahora
+                if nombre:
+                    e["nombre"] = nombre
+                self._escribir(uid, "equipos.json", todos)
+                return True
+        if len(todos) >= MAX_EQUIPOS:
+            return False
+        todos.append({"equipo": equipo, "nombre": nombre or "Computadora", "creado": ahora, "visto": ahora})
+        self._escribir(uid, "equipos.json", todos)
+        return True
+
+    def liberar_equipo(self, uid, equipo):
+        todos = self.equipos(uid)
+        quedan = [e for e in todos if e["equipo"] != equipo]
+        self._escribir(uid, "equipos.json", quedan)
+        return len(quedan) < len(todos)
+
+
 class Postgres:
     def __init__(self, url):
         import psycopg  # solo en el servidor
@@ -349,6 +378,35 @@ class Postgres:
                 con.execute("update estilos set usos = usos + 1 where id = %s", (eid,))
         # el pickle lo escribio este mismo servidor (copia del modelo del autor)
         return pickle.loads(fila[0]) if fila else None
+
+
+    # ------------------------------------------------ computadoras (equipos) de cada cuenta
+    def equipos(self, uid):
+        with self._con() as con:
+            filas = con.execute("select equipo, nombre, creado, visto from editor_equipos where user_id = %s order by creado",
+                                (uid,)).fetchall()
+        return [{"equipo": f[0], "nombre": f[1], "creado": f[2].isoformat(), "visto": f[3].isoformat()} for f in filas]
+
+    def usar_equipo(self, uid, equipo, nombre):
+        with self._con() as con:
+            fila = con.execute(
+                "update editor_equipos set visto = now(), nombre = coalesce(%s, nombre) where user_id = %s and equipo = %s returning 1",
+                (nombre, uid, equipo)).fetchone()
+            if fila:
+                return True
+            # un candado por cuenta para que dos computadoras nuevas a la vez no pasen el limite
+            con.execute("select pg_advisory_xact_lock(hashtext(%s))", (str(uid),))
+            n = con.execute("select count(*) from editor_equipos where user_id = %s", (uid,)).fetchone()[0]
+            if n >= MAX_EQUIPOS:
+                return False
+            con.execute("insert into editor_equipos (user_id, equipo, nombre) values (%s, %s, %s) on conflict do nothing",
+                        (uid, equipo, nombre or "Computadora"))
+        return True
+
+    def liberar_equipo(self, uid, equipo):
+        with self._con() as con:
+            return con.execute("delete from editor_equipos where user_id = %s and equipo = %s returning 1",
+                               (uid, equipo)).fetchone() is not None
 
 
 def abrir():

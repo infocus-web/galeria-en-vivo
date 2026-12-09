@@ -65,3 +65,15 @@ create table if not exists public.estilos (
 create index if not exists estilos_publicados on public.estilos (publicado, actualizado desc);
 alter table public.estilos enable row level security;
 revoke all on public.estilos from anon, authenticated;
+
+-- Computadoras de cada cuenta (máximo 2, MAX_EQUIPOS). El plugin manda un id por computadora.
+create table if not exists public.editor_equipos (
+  user_id uuid not null references auth.users(id) on delete cascade,
+  equipo text not null,
+  nombre text not null default 'Computadora',
+  creado timestamptz not null default now(),
+  visto timestamptz not null default now(),
+  primary key (user_id, equipo)
+);
+alter table public.editor_equipos enable row level security;
+revoke all on public.editor_equipos from anon, authenticated;
