@@ -76,7 +76,7 @@ export async function ingresar(_: EstadoCuenta, f: FormData): Promise<EstadoCuen
 }
 
 export async function salir() {
-  await (await supabaseSesion()).auth.signOut();
+  await (await supabaseSesion()).auth.signOut({ scope: 'local' }); // solo esta sesión: no cierra el programa en Lightroom
   redirect('/ingresar');
 }
 
