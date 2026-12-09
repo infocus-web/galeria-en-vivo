@@ -12,7 +12,7 @@ local LrTasks = import 'LrTasks'
 local Comun = require 'Comun'
 
 local Rescate = {}
-Rescate.COLECCION = 'Claude - Imagen dentro de la imagen'
+Rescate.COLECCION = 'After RAW - Imagen dentro de la imagen'
 -- nitidez minima de la cara (percentil) segun la "Exigencia" del deslizador; 3 = lo del plugin suelto
 Rescate.NITIDA = { 0.30, 0.35, 0.40, 0.47, 0.55 }
 
@@ -49,6 +49,11 @@ function Rescate.analizar(python, script, rutas, orient, nitida)
 	for linea in fs:lines() do
 		local c = partir(linea)
 		local n, cara = tonumber(c[1]), tonumber(c[2])
+		-- fotos que rescatar.py no pudo mirar (cuentan para avisar si fallaron todas)
+		if n and cara == 0 and (c[9] or ''):find('^error') then
+			Rescate.errores.n = Rescate.errores.n + 1
+			Rescate.errores.ultimo = c[9]
+		end
 		if n and cara and cara > 0 and tonumber(c[3]) then
 			res[n] = res[n] or {}
 			table.insert(res[n], { CropLeft = tonumber(c[3]), CropTop = tonumber(c[4]),
@@ -74,6 +79,9 @@ local function esCopiaDe(c, foto)
 	local m = c:getRawMetadata('masterPhoto')
 	return m and m.localIdentifier == foto.localIdentifier
 end
+
+-- fotos que rescatar.py no pudo leer en la ultima busqueda (se reinicia con Rescate.errores = { n = 0 })
+Rescate.errores = { n = 0 }
 
 Rescate.ultimoError = nil
 function Rescate.copiaVirtual(catalogo, foto, nombre)

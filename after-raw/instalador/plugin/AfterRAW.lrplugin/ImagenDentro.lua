@@ -2,7 +2,7 @@
 Sobre las fotos elegidas (o todas las de la vista), incluso las ya rechazadas: busca caras nitidas aunque el
 sujeto principal este movido o fuera de foco (rescatar.py, Rescate.lua). Con una cara nitida, la foto se recorta
 a esa cara y se le saca el rechazo; con 2 o mas, la original va a la mas nitida y cada otra cara es una copia
-virtual "Rescate 2", "Rescate 3". Todas van a la coleccion "Claude - Imagen dentro de la imagen".
+virtual "Rescate 2", "Rescate 3". Todas van a la coleccion "After RAW - Imagen dentro de la imagen".
 Muestra un resumen con un deslizador de exigencia (el mismo de Todo en un clic) y pide una confirmacion.
 ]]
 local LrApplication = import 'LrApplication'
@@ -75,6 +75,7 @@ local function rescatar(context)
 	for _, ruta in ipairs(rutas) do orient[ruta] = datos[ruta].orientacion end
 	local candidatos = {}
 	local progreso = LrProgressScope { title = TITULO, functionContext = context }
+	Rescate.errores = { n = 0 }
 	for inicio = 1, #rutas, TANDA do
 		if progreso:isCanceled() then progreso:done(); return end
 		local tanda = {}
@@ -91,6 +92,11 @@ local function rescatar(context)
 	end
 	progreso:done()
 	if next(candidatos) == nil then
+		if Rescate.errores.n > 0 and Rescate.errores.n >= #rutas / 2 then
+			LrDialogs.message(TITULO, string.format('No pude mirar %d de %d fotos:\n%s', Rescate.errores.n, #rutas,
+				string.sub(Rescate.errores.ultimo or '', 1, 400)), nil, 'critical')
+			return
+		end
 		LrDialogs.message(TITULO, string.format('Miré %d fotos y no encontré caras nítidas para recortar.', #rutas), nil, 'info')
 		return
 	end

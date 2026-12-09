@@ -36,8 +36,8 @@ local Cuenta = require 'Cuenta'
 local TITULO = 'Todo en un clic' -- cambia segun el modo
 local FORMATOS = Comun.FORMATOS_EDITAR
 local TANDA_CALIDAD, TANDA_PREDECIR, TANDA_RECORTE = 120, 60, 80
-local COL_RECHAZADAS = 'Claude - Rechazadas'
-local COL_DUDOSAS = 'Claude - Dudosas (revisar)'
+local COL_RECHAZADAS = 'After RAW - Rechazadas'
+local COL_DUDOSAS = 'After RAW - Dudosas (revisar)'
 local COL_ENCUADRE = 'Encuadre automático'
 local COL_BYN = 'Blanco y negro (repetidas)'
 
@@ -304,6 +304,7 @@ local function todo(context, modo)
 	elseif #aRescatar > 0 then
 		local orient = {}
 		for _, ruta in ipairs(aRescatar) do orient[ruta] = datos[ruta].orientacion end
+		Rescate.errores = { n = 0 }
 		ok, problema = enTandas(aRescatar, TANDA_PREDECIR, progreso, 0.9, 1, 'Buscando caras nítidas en las malas', function(tanda)
 			local res, p = Rescate.analizar(pyCalidad or prefs.python, scriptRescate, tanda, orient, Rescate.NITIDA[1])
 			if not res then return nil, p end
@@ -314,6 +315,9 @@ local function todo(context, modo)
 		if not ok then
 			candidatos = {}
 			avisos[#avisos + 1] = 'No se pudo buscar caras nítidas en las malas:\n' .. string.sub(problema or '', 1, 400)
+		elseif Rescate.errores.n > 0 and Rescate.errores.n >= #aRescatar / 2 then
+			avisos[#avisos + 1] = string.format('«La imagen dentro de la imagen» no pudo mirar %d de %d fotos:\n%s',
+				Rescate.errores.n, #aRescatar, string.sub(Rescate.errores.ultimo or '', 1, 300))
 		end
 	end
 	progreso:done()
