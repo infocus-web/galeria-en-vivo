@@ -6,7 +6,7 @@ import { createClient } from '@supabase/supabase-js';
 import { db } from '@/lib/server';
 import { cuentaPorMail } from '@/lib/editor-email';
 import { estiloDe } from '@/lib/estilos';
-import { COOKIE, anotarAlta, licenciaVigente, planEditor } from '@/lib/editor-venta';
+import { COOKIE, anotarAlta, darPrueba, planEditor } from '@/lib/editor-venta';
 import { baseDe } from '../datos';
 import { crearState, leerState, origen } from '@/lib/mp';
 
@@ -28,7 +28,7 @@ async function recordar(uid: string) {
   (await cookies()).set(COOKIE, crearState(uid), { httpOnly: true, secure: true, sameSite: 'lax', maxAge: 7 * 24 * 60 * 60, path: '/' }); // 7 días: alcanza para pagar con calma en Mercado Pago y volver
 }
 
-/** Crea la cuenta (o entra con una existente) y manda a Mercado Pago a activar la prueba gratis. */
+/** Crea la cuenta (o entra con una existente), le da la prueba gratis (sin tarjeta) y lleva a la descarga. */
 export async function empezarPrueba(slug: string, _: EstadoPrueba, f: FormData): Promise<EstadoPrueba> {
   if (t(f, 'web')) return null; // trampa para robots
   const editor = estiloDe(slug)?.editor;
@@ -58,34 +58,38 @@ export async function empezarPrueba(slug: string, _: EstadoPrueba, f: FormData):
   }
   if (creada?.user?.id) await anotarAlta(creada.user.id, await headers(), 'web');
   await recordar(uid!);
-  // Ya tiene la licencia al día (por ejemplo, se suscribió y vuelve a entrar): a descargar, no a pagar de nuevo
-  if ((await licenciaVigente(uid!))?.ok) redirect(`${await baseDe(slug)}/editor/listo`);
-  // Ya tiene una suscripción en curso: otra suscripción en Mercado Pago se cobraría en el acto (la prueba es una sola vez).
-  // No se lo manda a pagar de nuevo: en la página de descarga ve el estado de su cuenta.
+  // Nunca tuvo licencia: los días gratis empiezan ya, sin pasar por Mercado Pago (su prueba gratis a veces
+  // cobraba en el acto). Si ya la tuvo, en la página de descarga ve su estado y el botón para suscribirse.
+  await darPrueba(uid!, editor.venta.diasPrueba);
+  redirect(`${await baseDe(slug)}/editor/listo`);
+}
+
+/** Lleva a pagar si no hay ya una suscripción en curso (otra suscripción se cobraría dos veces). */
+async function sinSuscripcionEnCurso(uid: string) {
   const { count } = await db()
     .from('editor_suscripciones')
     .select('mp_preapproval_id', { count: 'exact', head: true })
-    .eq('user_id', uid!)
+    .eq('user_id', uid)
     .in('estado', ['authorized', 'pending']);
-  if (count) redirect(`${await baseDe(slug)}/editor/listo`);
-
-  const base = (await origen()) + (await baseDe(slug));
-  let url: string;
-  try {
-    const plan = await planEditor({ nombre: editor.nombre, precio: editor.venta.precio, diasPrueba: editor.venta.diasPrueba, volver: `${base}/editor/listo` });
-    url = plan.url;
-  } catch (e) {
-    console.error('plan editor', e);
-    return { error: 'No pudimos conectar con Mercado Pago. Probá de nuevo en un rato.' };
-  }
-  redirect(url);
+  return !count;
 }
 
-/** Suscripción sin prueba gratis (para quien ya usó la prueba con otra cuenta o la misma tarjeta). */
+/** Empieza la prueba gratis de una cuenta que nunca la tuvo (por ejemplo, creada desde el programa). */
+export async function activarPrueba(slug: string) {
+  const editor = estiloDe(slug)?.editor;
+  const cookie = (await cookies()).get(COOKIE)?.value;
+  const uid = cookie ? leerState(cookie) : null;
+  if (editor?.venta && uid) await darPrueba(uid, editor.venta.diasPrueba);
+  redirect(`${await baseDe(slug)}/editor/listo`);
+}
+
+/** Suscripción mensual (sin prueba de Mercado Pago: la prueba gratis ya se da sin tarjeta). El primer cobro es al suscribirse. */
 export async function suscribirSinPrueba(slug: string) {
   const editor = estiloDe(slug)?.editor;
   const cookie = (await cookies()).get(COOKIE)?.value;
-  if (!editor?.venta || !cookie || !leerState(cookie)) redirect(`${await baseDe(slug)}/editor#precio`);
+  const uid = cookie ? leerState(cookie) : null;
+  if (!editor?.venta || !uid) redirect(`${await baseDe(slug)}/editor#precio`);
+  if (!(await sinSuscripcionEnCurso(uid))) redirect(`${await baseDe(slug)}/editor/listo`);
   const base = (await origen()) + (await baseDe(slug));
   const plan = await planEditor({ nombre: editor.nombre, precio: editor.venta.precio, diasPrueba: 0, volver: `${base}/editor/listo` });
   redirect(plan.url);

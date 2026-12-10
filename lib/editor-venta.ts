@@ -182,7 +182,10 @@ export async function sincronizar(preapprovalId: string, userId?: string): Promi
   // Prueba gratis repetida (misma cuenta de Mercado Pago o misma tarjeta): se cancela esta suscripción
   // antes de dar la licencia; la página de vuelta ofrece suscribirse sin prueba.
   const prueba0 = s.auto_recurring?.free_trial;
-  const enPrueba0 = prueba0?.frequency_type === 'days' && new Date(s.date_created).getTime() + prueba0.frequency * DIA > Date.now();
+  const finPrueba0 = prueba0?.frequency_type === 'days' ? new Date(s.date_created).getTime() + prueba0.frequency * DIA : 0;
+  // Mercado Pago a veces no respeta la prueba y cobra en el acto: entonces el próximo cobro queda a un mes, no al fin de la prueba
+  const sinCobrar = (fin: number) => !s.next_payment_date || new Date(s.next_payment_date).getTime() <= fin + DIA;
+  const enPrueba0 = finPrueba0 > Date.now() && sinCobrar(finPrueba0);
   if (s.status === 'authorized' && enPrueba0 && (await pruebaRepetida(uid, s))) {
     try {
       await mp(`/preapproval/${encodeURIComponent(preapprovalId)}`, { method: 'PUT', body: JSON.stringify({ status: 'cancelled' }) });
@@ -204,7 +207,7 @@ export async function sincronizar(preapprovalId: string, userId?: string): Promi
   if (s.status === 'authorized') {
     const prueba = s.auto_recurring?.free_trial;
     const finPrueba = prueba?.frequency_type === 'days' ? new Date(s.date_created).getTime() + prueba.frequency * DIA : 0;
-    const enPrueba = finPrueba > Date.now();
+    const enPrueba = finPrueba > Date.now() && sinCobrar(finPrueba);
     const hasta = enPrueba ? finPrueba : (s.next_payment_date ? new Date(s.next_payment_date).getTime() : Date.now()) + GRACIA * DIA;
     const { data: actual } = await sb.from('licencias').select('estado,vence').eq('user_id', uid).maybeSingle();
     // Licencia para siempre (regalo): no se toca
@@ -214,6 +217,21 @@ export async function sincronizar(preapprovalId: string, userId?: string): Promi
     await sb.from('licencias').upsert({ user_id: uid, estado: enPrueba ? 'prueba' : 'activa', vence: new Date(vence).toISOString() });
   }
   return s;
+}
+
+/**
+ * Prueba gratis sin tarjeta: crea la licencia «prueba» por unos días solo si la cuenta nunca tuvo licencia.
+ * Devuelve true si la creó. (El servidor del programa hace lo mismo al iniciar sesión, y además controla
+ * que cada computadora use la prueba una sola vez.)
+ */
+export async function darPrueba(uid: string, dias: number) {
+  const vence = new Date(Date.now() + dias * DIA).toISOString();
+  const { data, error } = await db()
+    .from('licencias')
+    .upsert({ user_id: uid, estado: 'prueba', vence }, { onConflict: 'user_id', ignoreDuplicates: true })
+    .select('user_id');
+  if (error) console.error('dar prueba', error);
+  return !!data?.length;
 }
 
 export async function licenciaVigente(userId: string) {

@@ -60,12 +60,6 @@ const FUNCIONES = [
   { a: 'estilo-cine', t: 'Estilo cine', d: 'Suma un look de cine encima de tu edición: sombras verdeazuladas suaves, luces apenas cálidas y piel cuidada. Se adapta solo a las fotos con luces de colores de fiesta.' },
 ];
 
-/** Fecha del primer cobro (hoy + días de prueba), en palabras: "15 de diciembre". */
-function primerCobro(dias: number) {
-  const d = new Date(Date.now() + dias * 86400000);
-  return d.toLocaleDateString('es-AR', { day: 'numeric', month: 'long', timeZone: 'America/Argentina/Buenos_Aires' });
-}
-
 export default async function EditorPublico({ params }: { params: Promise<{ slug: string }> }) {
   const { slug } = await params;
   const [d, base] = await Promise.all([cargar(slug), baseDe(slug)]);
@@ -238,17 +232,10 @@ export default async function EditorPublico({ params }: { params: Promise<{ slug
                 Hoy pagás <strong>$ 0</strong>
               </p>
               <ul>
-                <li>Los primeros {editor.venta.diasPrueba} días son gratis.</li>
-                <li>
-                  El primer cobro de {editor.precio} se hace el <strong>{primerCobro(editor.venta.diasPrueba)}</strong>, y después
-                  uno por mes.
-                </li>
-                <li>Si cancelás antes de esa fecha, no pagás nada.</li>
+                <li>Los primeros {editor.venta.diasPrueba} días son gratis, sin tarjeta.</li>
+                <li>Cuando termine la prueba, si querés seguir, te suscribís por {editor.precio} al mes con Mercado Pago.</li>
+                <li>Si no te suscribís, no pagás nada.</li>
               </ul>
-              <p className="pf-ed-hoy-nota">
-                Mercado Pago te va a pedir una tarjeta para el cobro de después de la prueba. Ahí vas a ver el precio por mes y la fecha:
-                hoy no se cobra.
-              </p>
             </div>
             <FormPrueba accion={empezarPrueba.bind(null, slug)} boton={`Probar ${editor.venta.diasPrueba} días gratis`} olvide={`${base}/editor/clave`} />
             <p className="pf-bajada pf-centro">

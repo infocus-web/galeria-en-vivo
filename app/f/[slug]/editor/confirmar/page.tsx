@@ -32,7 +32,7 @@ export default async function Confirmar({ params, searchParams }: { params: Prom
         </div>
         <p style={{ maxWidth: 560, margin: '0 auto', textAlign: 'center', lineHeight: 1.7 }}>
           {ok
-            ? 'Listo. Volvé a Lightroom, tocá «Ya tengo cuenta» e iniciá sesión con tu email y tu contraseña. Tus primeros 7 días son gratis.'
+            ? 'Listo. Volvé a Lightroom, tocá «Ya tengo cuenta» e iniciá sesión con tu email y tu contraseña. Tus primeros 30 días son gratis.'
             : 'Puede que ya hayas confirmado la cuenta (probá iniciar sesión en Lightroom) o que el enlace haya vencido. Si no podés entrar, creá la cuenta de nuevo desde el programa.'}
         </p>
       </section>
