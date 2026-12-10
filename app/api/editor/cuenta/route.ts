@@ -52,7 +52,7 @@ export async function POST(req: Request) {
     await enviarAfterRaw(email, 'Confirmá tu cuenta de After RAW', emailAfterRaw({
       kicker: 'Último paso',
       titulo: 'Confirmá tu cuenta',
-      texto: 'Tocá el botón para activar tu cuenta de After RAW. Después volvé a Lightroom e iniciá sesión con tu email y tu contraseña. Tus primeros 14 días son gratis.',
+      texto: 'Tocá el botón para activar tu cuenta de After RAW. Después volvé a Lightroom e iniciá sesión con tu email y tu contraseña. Tus primeros 30 días son gratis.',
       boton: 'Confirmar mi cuenta',
       link,
       pie: 'Si no creaste una cuenta en After RAW, ignorá este email.',
