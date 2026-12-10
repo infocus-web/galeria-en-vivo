@@ -31,8 +31,9 @@ jobs:
         run: |
           I=after-raw/instalador/plugin/AfterRAW.lrplugin/Info.lua
           MA=$(grep -o 'major = [0-9]*' $I | grep -o '[0-9]*'); MI=$(grep -o 'minor = [0-9]*' $I | grep -o '[0-9]*')
-          C=$(grep -o 'Comun.VERSION = { [0-9]*, [0-9]* }' after-raw/instalador/plugin/AfterRAW.lrplugin/Comun.lua | grep -o '[0-9]*' | paste -sd.)
-          [ "$C" = "$MA.$MI" ] || { echo "Info.lua dice $MA.$MI y Comun.lua dice $C: tienen que coincidir"; exit 1; }
+          # la version vive solo en Info.lua: Comun.lua la lee de ahi (no tiene que tener un numero escrito a mano)
+          ! grep -q 'Comun.VERSION = { [0-9]' after-raw/instalador/plugin/AfterRAW.lrplugin/Comun.lua || { echo "Comun.lua tiene la version escrita a mano: tiene que leerla de Info.lua"; exit 1; }
+          [ -n "$MA" ] && [ -n "$MI" ] || { echo "No pude leer la version de Info.lua"; exit 1; }
           echo "v=$MA.$MI" >> "$GITHUB_OUTPUT"
           # solo se publica si la version es mas nueva que la publicada (un cambio de menu sin subir el numero no sale)
           # la version publicada se lee de Supabase; si no se puede leer, no se publica (se puede forzar a mano)

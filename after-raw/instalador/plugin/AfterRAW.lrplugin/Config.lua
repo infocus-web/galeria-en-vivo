@@ -28,6 +28,7 @@ return function()
 	end
 	if prefs.preset == nil then prefs.preset = '' end -- cada usuario elige el suyo en el Gestor de plugins
 	if prefs.perfil == nil then prefs.perfil = 'janos4' end
+	if tonumber(prefs.intensidad) == nil then prefs.intensidad = 100 end -- Intensidad (0-100), en el Gestor de plugins
 	-- perfil de fabrica contra el que se compara lo aprendido (el ultimo elegido antes de aprender)
 	if prefs.perfilBase == nil then
 		prefs.perfilBase = (prefs.perfil == 'janos4' or prefs.perfil == 'graicard') and prefs.perfil or 'janos4'

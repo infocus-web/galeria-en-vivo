@@ -105,7 +105,8 @@ local function editar(context)
 	end
 
 	local total = #fotos - salteadas
-	local detalle = 'Pisa Temperatura, Tinte, Exposicion y el tono base'
+	local detalle = (Comun.MODELO_PONE_BALANCE and 'Pisa Temperatura, Tinte, Exposicion y el tono base'
+			or 'Pisa Exposicion y el tono base (el balance de blancos lo pone tu ajuste final)')
 		.. (prefs.perfil == 'aprendido' and ' (con lo que aprendio de tus ediciones)' or '')
 		.. ((prefs.perfil == 'comunidad' and prefs.estiloNombre) and (' (con el estilo "' .. prefs.estiloNombre .. '")') or '')
 		.. (preset and (' y aplica "' .. prefs.preset .. '" encima.') or ' (sin preset).')
@@ -137,7 +138,8 @@ local function editar(context)
 		local estado = catalogo:withWriteAccessDo(NOMBRE, function()
 			for i, ruta in ipairs(tanda) do
 				local a = ajustes[i]
-				if a and esJPG[ruta] then -- en JPG la Temperatura va de -100 a 100, no en Kelvin: no se toca
+				-- en JPG la Temperatura va de -100 a 100, no en Kelvin; y el balance del modelo esta apagado (Comun)
+				if a and (esJPG[ruta] or not Comun.MODELO_PONE_BALANCE) then
 					a.WhiteBalance, a.Temperature, a.Tint = nil, nil, nil
 				end
 				if a then

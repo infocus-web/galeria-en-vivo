@@ -238,6 +238,7 @@ function Cuenta.avisarVersion(alAbrir)
 	if not mayor then return end
 	mayor, menor = tonumber(mayor), tonumber(menor)
 	local v = Comun.VERSION
+	if v[1] == 0 then return end -- no se pudo leer Info.lua: mejor no avisar que avisar de mas
 	if mayor < v[1] or (mayor == v[1] and menor <= v[2]) then return end
 	local r = LrDialogs.confirm('Hay una actualización de After RAW (' .. mayor .. '.' .. menor .. '). ¿Deseás instalarla?',
 		'Tenés la ' .. v[1] .. '.' .. v[2] .. '. Con «Aceptar» se abre la página de descarga: bajá el instalador y abrilo. '

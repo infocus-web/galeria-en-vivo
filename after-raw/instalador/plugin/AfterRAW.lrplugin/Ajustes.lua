@@ -392,6 +392,17 @@ return {
 				f:static_text { title = '', width = share 'etiqueta' },
 				f:static_text { title = '«' .. Comun.PRESET_RETOQUE .. '» es el retoque de After RAW. También podés elegir uno de tus ajustes.' },
 			},
+			f:row {
+				f:static_text { title = 'Intensidad:', width = share 'etiqueta' },
+				f:slider { value = bind 'intensidad', min = 0, max = 100, integral = true, width = 200 },
+				f:static_text { title = LrView.bind { key = 'intensidad', transform = function(v)
+					return string.format('%d %%', math.floor((tonumber(v) or 100) + 0.5)) end }, width_in_chars = 6 },
+			},
+			f:row {
+				f:static_text { title = '', width = share 'etiqueta' },
+				f:static_text { title = 'Cuánto cambia After RAW cada foto en «Todo en un clic» (exposición, tono y balance por la piel). '
+					.. 'Tu ajuste final se aplica siempre entero.', width_in_chars = 60, height_in_lines = 2 },
+			},
 		}
 
 		local aprendido = {

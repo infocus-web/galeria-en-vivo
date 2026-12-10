@@ -24,6 +24,7 @@ local LrFileUtils = import 'LrFileUtils'
 local LrFunctionContext = import 'LrFunctionContext'
 local LrPathUtils = import 'LrPathUtils'
 local LrProgressScope = import 'LrProgressScope'
+local LrTasks = import 'LrTasks'
 local LrView = import 'LrView'
 
 local cargarPrefs = require 'Config'
@@ -99,8 +100,16 @@ end
 local function revelarAjustes(fila, esJPG)
 	local a = { WhiteBalance = 'Custom' }
 	for k, v in pairs(fila) do a[k] = tonumber(v) end
-	if esJPG then a.WhiteBalance, a.Temperature, a.Tint = nil, nil, nil end
+	if esJPG or not Comun.MODELO_PONE_BALANCE then a.WhiteBalance, a.Temperature, a.Tint = nil, nil, nil end
 	return a
+end
+
+-- lo que el Ajuste final no puede pisar: la exposicion que el modelo calculo para cada foto (y el balance,
+-- solo si Comun.MODELO_PONE_BALANCE; si no, revelarAjustes ya lo saco y el balance lo pone el Ajuste final)
+local function luzDeLaFoto(a)
+	local luz = {}
+	for _, k in ipairs({ 'WhiteBalance', 'Temperature', 'Tint', 'Exposure2012' }) do luz[k] = a[k] end
+	return luz
 end
 
 local function enTandas(lista, tamano, progreso, desde, hasta, texto, fn)
@@ -114,6 +123,87 @@ local function enTandas(lista, tamano, progreso, desde, hasta, texto, fn)
 		progreso:setPortionComplete(desde + (hasta - desde) * math.min(inicio + tamano - 1, #lista) / #lista, 1)
 	end
 	return true
+end
+
+-- Balance por la piel (2026-12-10): segunda pasada despues de escribir el revelado y el Ajuste final.
+-- Agrupa las fotos en escenas (cortes de mas de 15 minutos), exporta hasta MUESTRAS_ESCENA JPG chicos por escena
+-- con lo ya revelado, piel_balance.py mide la piel y devuelve la temperatura de cada escena, y se escribe en
+-- todas las fotos de la escena. Es un paso aparte del historial. Devuelve cuantas fotos cambio, o nil y el problema.
+local MUESTRAS_ESCENA, CORTE_ESCENA = 12, 15 * 60
+local function balancePorPiel(context, catalogo, prefs, fotos, progreso)
+	local LrExportSession = import 'LrExportSession'
+	local lista = {}
+	for _, foto in ipairs(fotos) do
+		local ok, ds = pcall(function() return foto:getDevelopSettings() end)
+		local hora = foto:getRawMetadata('dateTimeOriginal') or foto:getRawMetadata('dateTime') or 0
+		if ok and ds and tonumber(ds.Temperature) then lista[#lista + 1] = { foto = foto, hora = hora, temp = tonumber(ds.Temperature) } end
+	end
+	if #lista == 0 then return 0 end
+	table.sort(lista, function(x, y) return x.hora < y.hora end)
+	local escenas, escena = {}, nil
+	for i, f in ipairs(lista) do
+		if not escena or f.hora - lista[i - 1].hora > CORTE_ESCENA then escena = {}; escenas[#escenas + 1] = escena end
+		f.escena = #escenas
+		escena[#escena + 1] = f
+	end
+	local muestra = {}
+	for _, e in ipairs(escenas) do
+		local paso = math.max(1, #e / MUESTRAS_ESCENA)
+		local k = 1
+		while k <= #e and #muestra < 100000 do muestra[#muestra + 1] = e[math.floor(k)]; k = k + paso end
+	end
+	local carpeta = Comun.temporal('after_raw_piel')
+	LrFileUtils.createAllDirectories(carpeta)
+	local fotosMuestra, deFoto = {}, {}
+	for _, f in ipairs(muestra) do fotosMuestra[#fotosMuestra + 1] = f.foto; deFoto[f.foto] = f end
+	local sesion = LrExportSession {
+		photosToExport = fotosMuestra,
+		exportSettings = {
+			LR_export_destinationType = 'specificFolder', LR_export_destinationPathPrefix = carpeta,
+			LR_export_useSubfolder = false, LR_collisionHandling = 'rename', LR_reimportExportedPhoto = false,
+			LR_format = 'JPEG', LR_jpeg_quality = 0.8, LR_export_colorSpace = 'sRGB',
+			LR_size_doConstrain = true, LR_size_resizeType = 'longEdge', LR_size_maxWidth = 1000, LR_size_maxHeight = 1000,
+			LR_size_units = 'pixels', LR_size_doNotEnlarge = true, LR_outputSharpeningOn = false,
+			LR_useWatermark = false, LR_minimizeEmbeddedMetadata = true, LR_export_postProcessing = 'doNothing',
+		},
+	}
+	local lineas, filas, hechas = {}, {}, 0
+	for _, rendicion in sesion:renditions() do
+		if progreso:isCanceled() then break end
+		local ok, ruta = rendicion:waitForRender()
+		hechas = hechas + 1
+		progreso:setCaption(string.format('Balance por la piel: mirando %d de %d fotos', hechas, #fotosMuestra))
+		local f = deFoto[rendicion.photo]
+		if ok and ruta and f then
+			lineas[#lineas + 1] = ruta .. '\t' .. f.escena .. '\t' .. f.temp
+			filas[#filas + 1] = f
+		end
+	end
+	if progreso:isCanceled() then LrFileUtils.delete(carpeta); return 0 end
+	if #lineas == 0 then LrFileUtils.delete(carpeta); return nil, 'Lightroom no pudo exportar las fotos para medir la piel.' end
+	progreso:setCaption('Balance por la piel: midiendo las caras')
+	local res, problema = correrTsv(prefs.python, { Comun.script('piel_balance.py') }, lineas)
+	LrFileUtils.delete(carpeta)
+	if not res then return nil, problema end
+	local tempEscena = {}
+	for i, f in ipairs(filas) do
+		local t = res[i] and tonumber(res[i].Temperature)
+		if t then tempEscena[f.escena] = t end
+	end
+	if not next(tempEscena) then return 0 end -- sin caras en todo el evento: queda el balance del Ajuste final
+	local k = Comun.intensidad(prefs) -- Mi estilo > Intensidad: parte de la correccion, en mired
+	local cambiadas = 0
+	catalogo:withWriteAccessDo(TITULO .. ': balance por la piel', function()
+		for _, f in ipairs(lista) do
+			local t = tempEscena[f.escena]
+			if t and k < 1 then t = math.floor(1e6 / (1e6 / f.temp + k * (1e6 / t - 1e6 / f.temp)) / 10 + 0.5) * 10 end
+			if t and math.abs(t - f.temp) >= 10 then
+				f.foto:applyDevelopSettings({ WhiteBalance = 'Custom', Temperature = t }, 'After RAW: balance por la piel')
+				cambiadas = cambiadas + 1
+			end
+		end
+	end, { timeout = 300 })
+	return cambiadas
 end
 
 local function todo(context, modo)
@@ -235,7 +325,9 @@ local function todo(context, modo)
 			{ '--perfil', Comun.perfilArg(prefs), '--aprendido', Comun.carpetaAprendido() })
 		if not res then return nil, p end
 		for i, ruta in ipairs(tanda) do
-			if res[i] then revelar[ruta] = revelarAjustes(res[i], datos[ruta].esJPG) end
+			if res[i] then
+				revelar[ruta] = Comun.mezclarIntensidad(revelarAjustes(res[i], datos[ruta].esJPG), datos[ruta].ds, Comun.intensidad(prefs))
+			end
 		end
 		return true
 	end)
@@ -399,6 +491,9 @@ local function todo(context, modo)
 	if suave.elegidasMalas > 0 then notas[#notas + 1] = 'Las que salen malas pero tienen bandera blanca van a dudosas, no se rechazan.' end
 	if #recortadas > 0 and not soloRechazar then notas[#notas + 1] = #recortadas .. ' ya tenían recorte y no se encuadran.' end
 	if otras > 0 then notas[#notas + 1] = otras .. ' videos u otros formatos se saltean.' end
+	if not soloRechazar and Comun.intensidad(prefs) < 1 then
+		notas[#notas + 1] = string.format('Intensidad del revelado: %d %% (se cambia en Archivo > Gestor de plugins > After RAW).', math.floor(Comun.intensidad(prefs) * 100 + 0.5))
+	end
 	if not presetByN and #bynTodas > 0 then notas[#notas + 1] = 'No encontré tu preset "' .. E.PRESET_BYN .. '": el B&N usa el de Lightroom con tono automático.' end
 	for _, a in ipairs(avisos) do notas[#notas + 1] = a end
 
@@ -482,6 +577,7 @@ local function todo(context, modo)
 	local listas = { rechazadas = {}, dudosas = {}, encuadre = {}, byn = {}, rescate = {} }
 	local editadas = 0
 	local copiasPendientes = {} -- { foto, ruta, r, base }: copias virtuales del paso 5, se crean despues
+	local paraBalance = {} -- RAW revelados con color (sin las que pasan a B&N): balance por la piel despues
 	local estado = catalogo:withWriteAccessDo(TITULO, function()
 		if p.rechazar then
 			for _, foto in ipairs(rechazar) do
@@ -500,8 +596,16 @@ local function todo(context, modo)
 					local a = revelar[ruta]
 					if p.revelar and a then
 						foto:applyDevelopSettings(a, 'After RAW')
-						if preset then preset(foto) end -- el ajuste del usuario va despues del revelado
+						if preset then
+							preset(foto) -- el ajuste del usuario va despues del revelado
+							-- el ajuste final suele traer exposicion (y balance) fijos: se vuelve a poner la del modelo
+							local luz = luzDeLaFoto(a)
+							if next(luz) then foto:applyDevelopSettings(luz, 'After RAW: exposición de cada foto') end
+						end
 						editadas = editadas + 1
+						if not datos[ruta].esJPG and not (esByN[ruta] and foto == original[ruta]) then
+							paraBalance[#paraBalance + 1] = foto
+						end
 					end
 					if rescata[foto] then -- recorte a la cara (en lugar del encuadre automatico)
 						local base = p.revelar and a and E.exposicionValida(a.Exposure2012)
@@ -540,6 +644,17 @@ local function todo(context, modo)
 		return
 	end
 
+	-- 2 (segunda pasada): balance de blancos por la piel de las caras
+	local balanceadas, problemaBalance = 0, nil
+	if Comun.BALANCE_POR_PIEL and not Comun.MODELO_PONE_BALANCE and #paraBalance > 0 and Comun.intensidad(prefs) > 0 then
+		local progresoPiel = LrProgressScope { title = TITULO, functionContext = context }
+		progresoPiel:setCaption('Balance por la piel: preparando')
+		progresoPiel:setIndeterminate()
+		local ok, n, p2 = LrTasks.pcall(balancePorPiel, context, catalogo, prefs, paraBalance, progresoPiel)
+		progresoPiel:done()
+		if ok then balanceadas, problemaBalance = n or 0, p2 else problemaBalance = tostring(n) end
+	end
+
 	-- 5 (segunda parte): copias virtuales para la segunda o tercera cara nitida de una foto. Se crean de la
 	-- original ya editada y recortada, y despues se les pone su propio recorte.
 	local copias, fallidas = {}, 0
@@ -574,6 +689,11 @@ local function todo(context, modo)
 	end
 	local msg = string.format('%d rechazadas, %d editadas, %d B&N, %d encuadradas, %d rescatadas (+%d copias)',
 		#listas.rechazadas, editadas, #listas.byn, #listas.encuadre, #listas.rescate, #copias)
+	if balanceadas > 0 then msg = msg .. string.format(', %d con balance por la piel', balanceadas) end
+	if problemaBalance then
+		LrDialogs.message(TITULO, 'No se pudo ajustar el balance por la piel (quedó el de tu ajuste final):\n\n'
+			.. string.sub(problemaBalance, 1, 600), 'warning')
+	end
 	if fallidas > 0 then
 		LrDialogs.message(TITULO, msg .. '.\n\n' .. fallidas .. ' copias virtuales no se pudieron crear (las originales sí quedaron recortadas).'
 			.. (Rescate.ultimoError and ('\n\nError de Lightroom: ' .. Rescate.ultimoError) or ''), 'warning')

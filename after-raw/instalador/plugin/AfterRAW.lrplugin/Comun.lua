@@ -8,12 +8,55 @@ local LrTasks = import 'LrTasks'
 local Comun = {}
 
 Comun.NOMBRE = 'After RAW'
--- la misma versión que Info.lua (VERSION): si se cambia una, cambiar la otra
-Comun.VERSION = { 1, 17 }
+-- La versión sale de un solo lugar: VERSION de Info.lua (la misma que usa el instalador, preparar.ps1).
+-- Antes estaba repetida aca y quedo en 1.15 con Info.lua en 1.16: el aviso de version nueva comparaba mal.
+-- Si no se puede leer queda { 0, 0 } y el aviso de version no se muestra.
+local function versionDeInfo()
+	local ok, texto = pcall(LrFileUtils.readFile, LrPathUtils.child(_PLUGIN.path, 'Info.lua'))
+	local mayor, menor = (ok and texto or ''):match('major%s*=%s*(%d+)%s*,%s*minor%s*=%s*(%d+)')
+	if not mayor then return { 0, 0 } end
+	return { tonumber(mayor), tonumber(menor) }
+end
+Comun.VERSION = versionDeInfo()
 Comun.FORMATOS = { RAW = true, DNG = true }
 -- Editar tambien acepta JPG (exposicion y tono; el WB de un JPG ya viene aplicado y se deja como esta).
 -- Aprender sigue solo con RAW: en un JPG la Temperatura no esta en Kelvin.
 Comun.FORMATOS_EDITAR = { RAW = true, DNG = true, JPG = true }
+-- El balance de blancos del modelo (aprendido de Aftershoot JANOS) sale muy calido y magenta: en la prueba
+-- de Cintia y Alex (2026-12-10) ponia 5600-6750 K / +12..+34 y Pablo lo llevaba a ~4650 K / +5. Mientras sea
+-- false el modelo solo pone exposicion y tono; el balance queda como estaba o lo pone el Ajuste final.
+Comun.MODELO_PONE_BALANCE = false
+-- En su lugar, Todo en un clic hace una segunda pasada: exporta JPG chicos ya revelados, mide la piel de las
+-- caras (piel_balance.py) y pone, por escena, la temperatura que deja la piel como en las ediciones de Pablo
+-- 2023-2025. false = no se hace (el balance queda el del Ajuste final).
+Comun.BALANCE_POR_PIEL = true
+
+-- Intensidad (Mi estilo, Pablo 2026-12-10): cuanto del cambio de After RAW se aplica en Todo en un clic.
+-- 100 = todo; 50 = la mitad del camino entre como estaba la foto y lo que calculo el modelo (exposicion y tono)
+-- y la mitad de la correccion del balance por la piel; 0 = la foto queda como estaba y solo entra el Ajuste final.
+function Comun.intensidad(prefs)
+	local v = tonumber(prefs and prefs.intensidad) or 100
+	return math.max(0, math.min(100, v)) / 100
+end
+
+local EMPIEZA_EN_CERO = { Exposure2012 = true, Contrast2012 = true, Highlights2012 = true, Shadows2012 = true,
+	Whites2012 = true, Blacks2012 = true }
+-- a: ajustes del modelo (se cambian en el lugar); antes: getDevelopSettings de la foto antes de editar
+function Comun.mezclarIntensidad(a, antes, k)
+	if not a or k >= 1 then return a end
+	antes = antes or {}
+	for clave, v in pairs(a) do
+		if type(v) == 'number' then
+			local b = tonumber(antes[clave])
+			if b == nil and EMPIEZA_EN_CERO[clave] then b = 0 end
+			if b then
+				local m = b + k * (v - b)
+				a[clave] = clave == 'Exposure2012' and math.floor(m * 100 + 0.5) / 100 or math.floor(m + 0.5)
+			end
+		end
+	end
+	return a
+end
 
 -- instalado con el instalador: los .py y el modelo viajan dentro del plugin; en el proyecto: al lado
 function Comun.script(nombre)
