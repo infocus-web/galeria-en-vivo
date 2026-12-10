@@ -8,7 +8,7 @@ import { COOKIE, licenciaVigente, sincronizar } from '@/lib/editor-venta';
 import { baseDe, estudioPorSlug, inicioDe, waLink } from '../../datos';
 import Barra from '../../Barra';
 import FormPrueba from '../FormPrueba';
-import { entrarParaDescargar, suscribirSinPrueba } from '../actions';
+import { activarPrueba, entrarParaDescargar, suscribirSinPrueba } from '../actions';
 import '../../portfolio.css';
 import '../../editorial.css';
 import '../../afterraw.css';
@@ -63,6 +63,11 @@ export default async function Listo({
     }
   }
   const vence = lic?.vence ? new Date(lic.vence).toLocaleDateString('es-AR', { day: 'numeric', month: 'long' }) : null;
+  const suscribirse = (
+    <form action={suscribirSinPrueba.bind(null, slug)} className="pf-ctas pf-centro">
+      <button className="pf-btn">Suscribirme por {editor.precio} al mes</button>
+    </form>
+  );
   const wa = e.whatsapp ? waLink(e.whatsapp, `¡Hola! Tengo una consulta sobre ${editor.nombre}.`) : null;
 
   return (
@@ -92,9 +97,7 @@ export default async function Listo({
               vez por persona, así que no te cobramos nada y cancelamos esa suscripción.
             </p>
             <p className="pf-bajada pf-centro">Si querés seguir usándolo, suscribite directamente: el primer cobro de {editor.precio} se hace hoy.</p>
-            <form action={suscribirSinPrueba.bind(null, slug)} className="pf-ctas pf-centro">
-              <button className="pf-btn">Suscribirme por {editor.precio} al mes</button>
-            </form>
+            {suscribirse}
           </div>
         ) : lic?.ok ? (
           <div className="pf-ed-pasos">
@@ -129,15 +132,36 @@ export default async function Listo({
               <h3>Entrá con tu cuenta</h3>
               <p>Abrí Lightroom y, la primera vez, ingresá con el mismo correo y contraseña que usaste acá.</p>
             </article>
+            {lic.estado === 'prueba' && (
+              <article className="pf-ed-paso">
+                <span>04</span>
+                <h3>Cuando termine la prueba</h3>
+                <p>
+                  Si querés seguir usándolo, suscribite por {editor.precio} al mes con Mercado Pago. El primer cobro se hace el día que te
+                  suscribís, así que conviene hacerlo cuando termine la prueba. Si no te suscribís, no pagás nada.
+                </p>
+                {suscribirse}
+              </article>
+            )}
           </div>
         ) : uid && lic ? (
-          <p className="pf-bajada pf-centro">
-            Tu licencia venció. <a href={`${base}/editor#precio`}>Renovala desde acá</a>.
-          </p>
+          <div className="pf-ed-entrar">
+            <p className="pf-bajada pf-centro">
+              {lic.estado === 'prueba'
+                ? `Terminó tu prueba gratis. Para seguir usando ${editor.nombre}, suscribite: el primer cobro de ${editor.precio} se hace hoy y después uno por mes.`
+                : 'Tu suscripción venció. Para seguir usando el programa, volvé a suscribirte: el primer cobro se hace hoy.'}
+            </p>
+            {suscribirse}
+          </div>
         ) : uid ? (
-          <p className="pf-bajada pf-centro">
-            Todavía no vemos tu suscripción. Si recién la hiciste, recargá esta página en un minuto. Si no, <a href={`${base}/editor#precio`}>empezá la prueba gratis</a>.
-          </p>
+          <div className="pf-ed-entrar">
+            <p className="pf-bajada pf-centro">
+              Tu cuenta todavía no empezó la prueba gratis. Son {editor.venta.diasPrueba} días sin pagar nada y sin tarjeta.
+            </p>
+            <form action={activarPrueba.bind(null, slug)} className="pf-ctas pf-centro">
+              <button className="pf-btn">Empezar mis {editor.venta.diasPrueba} días gratis</button>
+            </form>
+          </div>
         ) : (
           <div className="pf-ed-entrar">
             <p className="pf-bajada pf-centro">
