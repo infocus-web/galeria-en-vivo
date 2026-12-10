@@ -54,7 +54,7 @@ export const ESTILOS: Record<string, EstiloEditorial> = {
       ],
       precio: '$ 25.000',
       periodo: 'por mes',
-      venta: { precio: 25000, diasPrueba: 7 },
+      venta: { precio: 25000, diasPrueba: 14 },
     },
   },
 };
