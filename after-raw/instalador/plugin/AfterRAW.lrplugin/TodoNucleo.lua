@@ -812,8 +812,19 @@ local function todo(context, modo)
 
 	local progreso2 = Ganchos.progresoScope { title = TITULO, functionContext = context }
 	progreso2:setCaption('Aplicando los cambios')
-	progreso2:setIndeterminate()
-	local listas = { rechazadas = {}, dudosas = {}, encuadre = {}, byn = {}, rescate = {}, ojos = {}, estrellas = {}, piel = {}, luz = {} }
+	-- avance real de "Aplicar" (2026-12-11, pedido de Pablo: porcentaje en la ventana): una unidad por foto y una
+	-- mas por las colecciones del final. Solo se avisa cuando cambia el porcentaje entero (como mucho 100 avisos)
+	local totalAplicar, hechasAplicar, pctAplicar = 1, 0, -1
+	for _, ruta in ipairs(rutas) do totalAplicar = totalAplicar + #fotosDe[ruta] end
+	local function avanceAplicar()
+		local pct = math.floor(hechasAplicar * 100 / totalAplicar)
+		if pct ~= pctAplicar then
+			pctAplicar = pct
+			progreso2:setPortionComplete(hechasAplicar, totalAplicar)
+		end
+	end
+	avanceAplicar()
+	local listas ={ rechazadas = {}, dudosas = {}, encuadre = {}, byn = {}, rescate = {}, ojos = {}, estrellas = {}, piel = {}, luz = {} }
 	local editadas = 0
 	local editadasFotos, jpgDe = {}, {} -- para anotar lo que quedo y aprender de lo que corrijas despues
 	local copiasPendientes = {} -- { foto, ruta, r, base }: copias virtuales del paso 5, se crean despues
@@ -897,6 +908,8 @@ local function todo(context, modo)
 						listas.encuadre[#listas.encuadre + 1] = foto
 					end
 				end
+				hechasAplicar = hechasAplicar + 1
+				avanceAplicar()
 			end
 		end
 		for _, foto in ipairs(estrellas) do
@@ -914,6 +927,8 @@ local function todo(context, modo)
 				if col then col:addPhotos(lista) end
 			end
 		end
+		hechasAplicar = totalAplicar
+		avanceAplicar()
 	end, { timeout = 300 })
 	progreso2:done()
 	if estado == 'aborted' then

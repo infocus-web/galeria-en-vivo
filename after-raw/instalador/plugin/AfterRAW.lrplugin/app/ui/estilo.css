@@ -67,7 +67,11 @@ input[type=range] { flex: 1; max-width: 240px; accent-color: var(--acento); }
 .etapa .nom { color: #888; }
 .etapa .desc { color: #777; font-size: 12.5px; margin-left: 6px; }
 .etapa .det { color: var(--tenue); font-size: 13px; margin-top: 3px; }
-.etapa .barraProg { margin-top: 6px; max-width: 420px; }
+.etapa .barraFila { display: flex; align-items: center; gap: 10px; margin-top: 6px; max-width: 470px; }
+.etapa .barraFila .barraProg { flex: 1; }
+.etapa .pct { flex: none; min-width: 40px; text-align: right; font-size: 12.5px; font-weight: 600;
+  color: var(--acento); font-variant-numeric: tabular-nums; }
+.etapa .pct:empty { display: none; }
 .etapa .est { flex: none; font-size: 12.5px; color: #777; margin-top: 2px; }
 .etapa.actual .num { border-color: var(--acento); background: var(--acento); color: #fff; }
 .etapa.actual .nom { color: var(--texto); font-weight: 600; }
@@ -78,7 +82,7 @@ input[type=range] { flex: 1; max-width: 240px; accent-color: var(--acento); }
 .etapa.salteada .nom { text-decoration: line-through; text-decoration-color: #555; }
 .etapa.cortada .num { border-color: #b36b6b; color: #b36b6b; }
 .etapa.cortada .est { color: #c98a8a; }
-.etapa .det:empty, .etapa .barraProg[hidden] { display: none; }
+.etapa .det:empty, .etapa .barraFila[hidden] { display: none; }
 
 .pie { display: flex; align-items: center; gap: 10px; padding: 12px 18px; background: var(--barra); border-top: 1px solid var(--borde); }
 .pie .nota { flex: 1; margin: 0; }

@@ -203,7 +203,9 @@ function pintarEtapas(pr) {
         clase = 'actual'; est = 'en curso';
         det = pr.texto || '';
         if (i === 1) { est = 'esperándote'; det = 'Revisá el resumen de arriba y tocá «Hacer todo» o «Cancelar».'; }
-        else if (i === 2) barra = -1; // Lightroom no dice cuánto falta mientras escribe en el catálogo
+        // aplicar: avance real foto por foto (lo escribe el plugin mientras tiene el catálogo tomado); antes de
+        // empezar a escribir (o en Estilo cine, que mide sin saber cuánto falta) queda la barra que va y viene
+        else if (i === 2) barra = pr.indeterminado === false && /^Aplicando/.test(det) ? (pr.fraccion || 0) : -1;
         else if (i === 3) {
           const m = /(\d+) de (\d+)/.exec(det);
           barra = m ? +m[1] / +m[2] : -1;
@@ -218,7 +220,8 @@ function pintarEtapas(pr) {
     const li = document.createElement('li');
     li.className = 'etapa ' + clase;
     li.innerHTML = '<span class="num"></span><div class="cuerpo"><div class="nom"></div><div class="det"></div>'
-      + '<div class="barraProg" hidden><div></div></div></div><span class="est"></span>';
+      + '<div class="barraFila" hidden><div class="barraProg"><div></div></div><span class="pct"></span></div></div>'
+      + '<span class="est"></span>';
     li.querySelector('.num').textContent = clase === 'hecha' ? '✓' : String(n + 1);
     li.querySelector('.nom').textContent = x.nom;
     const d = document.createElement('span'); d.className = 'desc'; d.textContent = x.desc;
@@ -226,10 +229,14 @@ function pintarEtapas(pr) {
     li.querySelector('.det').textContent = det;
     li.querySelector('.est').textContent = est;
     if (barra !== null) {
+      li.querySelector('.barraFila').hidden = false;
       const b = li.querySelector('.barraProg');
-      b.hidden = false;
       b.classList.toggle('sinFin', barra < 0);
-      if (barra >= 0) b.firstChild.style.width = Math.round(barra * 100) + '%';
+      if (barra >= 0) {
+        const pct = Math.max(0, Math.min(100, Math.floor(barra * 100))); // 100 % recién cuando terminó de verdad
+        b.firstChild.style.width = pct + '%';
+        li.querySelector('.pct').textContent = pct + ' %';
+      }
     }
     ol.appendChild(li);
   });

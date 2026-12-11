@@ -38,6 +38,8 @@ class Estado:
         self.contexto = {}          # lo último que mandó Lightroom
         self.respuestas = {}        # id -> respuesta del plugin
         self.ultimo_contacto = 0.0  # hora del último pedido del plugin
+        self.hora_contexto = 0.0    # hora en que llegó ese contexto
+        self.archivo_avance = None  # <sesion>.prog: avance que el plugin escribe mientras tiene el catálogo tomado
         self.siguiente_id = 1
 
     def encolar(self, accion, **datos):
@@ -104,10 +106,25 @@ class Manejador(BaseHTTPRequestHandler):
         if ruta == '/plugin/estado':
             with ESTADO.bloqueo:
                 ESTADO.contexto = datos
+                ESTADO.hora_contexto = time.time()
         elif ruta == '/plugin/respuesta':
             with ESTADO.bloqueo:
                 ESTADO.respuestas[str(datos.get('id'))] = datos
         self._responder('ok')
+
+
+def _leer_avance():
+    """(datos, hora) del archivo de avance del plugin, o (None, 0) si no está o quedó a medio escribir."""
+    archivo = ESTADO.archivo_avance
+    if not archivo:
+        return None, 0
+    try:
+        hora = os.path.getmtime(archivo)
+        with open(archivo, encoding='utf-8') as fh:
+            datos = json.load(fh)
+    except (OSError, ValueError):
+        return None, 0
+    return (datos, hora) if isinstance(datos, dict) else (None, 0)
 
 
 AL_FRENTE = threading.Lock()
@@ -159,7 +176,16 @@ class Api:
         with ESTADO.bloqueo:
             ctx = dict(ESTADO.contexto)
             resp = dict(ESTADO.respuestas)
+            hora_contexto = ESTADO.hora_contexto
         conectado = self.demo or (time.time() - ESTADO.ultimo_contacto) < 3
+        # mientras Lightroom escribe en el catálogo el plugin no manda el contexto: si su archivo de avance es más
+        # nuevo, manda ese (porcentaje de "Aplicar en Lightroom") y la ventana no muestra "Sin conexión"
+        avance, hora_avance = _leer_avance()
+        prog = ctx.get('progreso')
+        if avance and hora_avance > hora_contexto and isinstance(prog, dict) and prog.get('activo'):
+            ctx['progreso'] = dict(prog, **{k: avance[k] for k in ('texto', 'fraccion', 'indeterminado') if k in avance})
+            if time.time() - hora_avance < 15:
+                conectado = True
         if self.demo and not ctx:
             ctx = DEMO
         return {'conectado': conectado, 'demo': self.demo, 'contexto': ctx, 'respuestas': resp}
@@ -222,6 +248,7 @@ def main():
     servidor = ThreadingHTTPServer(('127.0.0.1', 0), Manejador)
     threading.Thread(target=servidor.serve_forever, daemon=True).start()
     if a.sesion:
+        ESTADO.archivo_avance = a.sesion + '.prog'  # el mismo nombre que arma Puente.lua
         tmp = a.sesion + '.tmp'
         with open(tmp, 'w', encoding='utf-8') as fh:
             json.dump({'puerto': servidor.server_address[1], 'token': TOKEN, 'pid': os.getpid()}, fh)
@@ -235,10 +262,11 @@ def main():
     finally:
         servidor.shutdown()
         if a.sesion:
-            try:
-                os.remove(a.sesion)
-            except OSError:
-                pass
+            for archivo in (a.sesion, ESTADO.archivo_avance):
+                try:
+                    os.remove(archivo)
+                except OSError:
+                    pass
 
 
 if __name__ == '__main__':

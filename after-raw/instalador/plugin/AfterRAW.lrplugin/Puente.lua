@@ -166,6 +166,19 @@ local function correr(context)
 	local pendiente, respConfirmacion = nil, nil -- resumen que espera confirmación en la ventana / lo que contestó
 	local ESPERA_MAXIMA = 600 -- segundos: sin respuesta, se cancela
 	local cambioProg = true
+	-- mientras TodoNucleo escribe en el catálogo (withWriteAccessDo no deja ceder) este bucle no corre y la ventana no
+	-- recibe nada: el avance va además a este archivo, que app.py lee solo (porcentaje de "Aplicar", 2026-12-11)
+	local archivoAvance = sesion .. '.prog'
+	local function escribirAvance()
+		local fh = io.open(archivoAvance, 'w')
+		if fh then
+			fh:write(json { texto = prog.texto, fraccion = prog.fraccion, indeterminado = prog.indeterminado == true })
+			fh:close()
+		end
+	end
+	local function borrarAvance()
+		if LrFileUtils.exists(archivoAvance) then LrFileUtils.delete(archivoAvance) end
+	end
 	local catalogo = LrApplication.activeCatalog()
 	local colecciones = conteoColecciones(catalogo)
 
@@ -252,13 +265,19 @@ local function correr(context)
 					bynCuantas = tonumber(r.bynCuantas), bynDe = tonumber(r.bynDe) }
 			end
 			Ganchos.progreso = function(tipo, a, b)
-				if tipo == 'caption' then prog.texto = a
-				elseif tipo == 'portion' then prog.fraccion = (tonumber(b) or 1) > 0 and (tonumber(a) or 0) / tonumber(b) or 0
-				elseif tipo == 'indeterminado' then prog.fraccion = 0.5 end
+				if tipo == 'titulo' then prog.indeterminado = true -- barra nueva: no se sabe cuánto falta hasta el primer avance
+				elseif tipo == 'caption' then prog.texto = a
+				elseif tipo == 'portion' then
+					prog.fraccion = (tonumber(b) or 1) > 0 and (tonumber(a) or 0) / tonumber(b) or 0
+					prog.indeterminado = false
+				elseif tipo == 'indeterminado' then prog.fraccion, prog.indeterminado = 0.5, true end
 				cambioProg = true
+				pcall(escribirAvance)
 			end
 			local ok, res = LrTasks.pcall(require 'TodoNucleo', ctx2, 'todo')
 			Ganchos.progreso, Ganchos.confirmar = nil, nil
+			prog.indeterminado = nil
+			pcall(borrarAvance)
 			pendiente = nil
 			-- 1.19: primero la respuesta (con los conteos) y recien despues "activo = false". Al reves, la ventana
 			-- podia ver el progreso terminado antes que la respuesta y mostraba "0 editadas" (caso cintia y alex)
@@ -385,6 +404,7 @@ local function correr(context)
 	end
 	Puente.abierto = false
 	if LrFileUtils.exists(sesion) then LrFileUtils.delete(sesion) end
+	pcall(borrarAvance)
 end
 
 function Puente.abrir()
