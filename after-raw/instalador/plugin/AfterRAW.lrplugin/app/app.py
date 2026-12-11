@@ -110,6 +110,10 @@ class Manejador(BaseHTTPRequestHandler):
         self._responder('ok')
 
 
+AL_FRENTE = threading.Lock()
+MINIMIZADA = {}  # id(ventana) -> True mientras esta minimizada
+
+
 class Api:
     """Lo que llama el JavaScript de la ventana (window.pywebview.api.*)."""
 
@@ -149,18 +153,30 @@ class Api:
 
     def al_frente(self):
         """Trae la ventana adelante (la usa el resumen para confirmar: si estaba minimizada o tapada por
-        Lightroom, nadie lo veia y a los 10 minutos se cancelaba sin aplicar nada)."""
-        for w in webview.windows:
-            for paso in (w.restore, w.show):
-                try:
-                    paso()
-                except Exception:
-                    pass
+        Lightroom, nadie lo veia y a los 10 minutos se cancelaba sin aplicar nada).
+        1.19: en un hilo aparte y de a una vez. Dos llamadas seguidas (restore/show/on_top esperan al hilo de la
+        ventana) la dejaban "No responde" al terminar Todo en un clic. Restore solo si estaba minimizada."""
+        if not AL_FRENTE.acquire(blocking=False):
+            return False  # ya hay una en curso
+
+        def traer():
             try:
-                w.on_top = True
-                threading.Timer(1.5, lambda w=w: setattr(w, 'on_top', False)).start()
-            except Exception:
-                pass
+                for w in webview.windows:
+                    if MINIMIZADA.get(id(w)):
+                        try:
+                            w.restore()
+                        except Exception:
+                            pass
+                    try:
+                        w.on_top = True
+                        time.sleep(1.5)
+                        w.on_top = False
+                    except Exception:
+                        pass
+            finally:
+                AL_FRENTE.release()
+
+        threading.Thread(target=traer, daemon=True).start()
         return True
 
     def cerrar(self):
@@ -197,6 +213,9 @@ def main():
     ventana = webview.create_window(
         'After RAW', os.path.join(AQUI, 'ui', 'index.html'), js_api=Api(demo),
         width=760, height=840, min_size=(680, 600), background_color='#353535')
+    ventana.events.minimized += lambda *x: MINIMIZADA.__setitem__(id(ventana), True)
+    ventana.events.restored += lambda *x: MINIMIZADA.__setitem__(id(ventana), False)
+    ventana.events.maximized += lambda *x: MINIMIZADA.__setitem__(id(ventana), False)
     try:
         webview.start(private_mode=True)
     finally:

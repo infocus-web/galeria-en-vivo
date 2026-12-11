@@ -83,7 +83,7 @@ function pintar(e) {
     pingId = null;
   }
   if (ejecutando && r[ejecutando] && r[ejecutando].estado !== 'empezado') {
-    const x = r[ejecutando];
+    const x = Object.assign({ id: ejecutando }, r[ejecutando]);
     $('pieNota').classList.toggle('ok', x.estado === 'terminado');
     $('pieNota').textContent = x.estado === 'terminado' ? '✓ Terminado. Todo quedó aplicado en Lightroom.'
       : x.estado === 'cancelado' ? 'Cancelado: no se cambió nada.' : 'Error: ' + (x.mensaje || '');
@@ -129,6 +129,7 @@ function cerrarCorrida(estado, x) {
   if (!corrida) return;
   corrida.fin = estado === 'terminado' ? 'terminado' : estado === 'cancelado' ? 'cancelado' : 'error';
   corrida.resultado = (x && x.resultado) || null;
+  if (x && x.id) corridasCerradas.add(String(x.id));
   corrida.mensaje = (x && x.mensaje) || '';
   corrida.hora = new Date();
   mostrarFinal();
@@ -162,10 +163,16 @@ function mostrarFinal() {
   $('finNota').textContent = ok ? 'Si algo no te gusta: Ctrl+Z en Lightroom deshace todo en un paso (las copias virtuales, en otro).' : '';
   $('avisoListo').hidden = !ok;
   irA('progreso');
-  try { window.pywebview.api.al_frente(); } catch (e) { /* demo en navegador */ }
+  if (!c.alFrente) {
+    c.alFrente = true;
+    try { window.pywebview.api.al_frente(); } catch (e) { /* demo en navegador */ }
+  }
 }
 
+const corridasCerradas = new Set(); // ids que ya terminaron con su respuesta (no se reabren con un estado atrasado)
 function pintarEtapas(pr) {
+  // aprender usa la misma barra de progreso, pero no es una corrida de Todo en un clic
+  if (pr.tipo === 'aprender' || (pr.corrida && corridasCerradas.has(pr.corrida))) pr = { activo: false, texto: '' };
   if (pr.activo) {
     if (!corrida || corrida.fin) nuevaCorrida();
     corrida.etapa = Math.max(corrida.etapa, etapaDe(pr.texto));

@@ -221,6 +221,7 @@ local function correr(context)
 		if tonumber(c.intensidad) then prefs.intensidad = math.max(0, math.min(100, math.floor(tonumber(c.intensidad) + 0.5))) end
 		post('respuesta', { id = c.id, estado = 'empezado' })
 		prog.activo, prog.texto, prog.fraccion, cambioProg = true, 'Analizando las fotos…', 0, true
+		prog.tipo, prog.corrida = 'todo', tostring(c.id)
 		LrFunctionContext.postAsyncTaskWithContext('Todo en un clic', function(ctx2)
 			-- el resumen va a la ventana noche; se espera la respuesta (nunca se aplica sin "Hacer todo")
 			Ganchos.confirmar = function(resumen)
@@ -253,7 +254,9 @@ local function correr(context)
 			local ok, res = LrTasks.pcall(require 'TodoNucleo', ctx2, 'todo')
 			Ganchos.progreso, Ganchos.confirmar = nil, nil
 			pendiente = nil
-			prog.activo, prog.fraccion, cambioProg = false, ok and type(res) == 'table' and 1 or 0, true
+			-- 1.19: primero la respuesta (con los conteos) y recien despues "activo = false". Al reves, la ventana
+			-- podia ver el progreso terminado antes que la respuesta y mostraba "0 editadas" (caso cintia y alex)
+			prog.fraccion = ok and type(res) == 'table' and 1 or 0
 			if not ok then
 				prog.texto = 'Error: ' .. tostring(res)
 				post('respuesta', { id = c.id, estado = 'error', mensaje = tostring(res) })
@@ -270,6 +273,7 @@ local function correr(context)
 				colecciones = conteoColecciones(catalogo)
 				post('respuesta', { id = c.id, estado = 'terminado', resultado = res })
 			end
+			prog.activo, cambioProg = false, true
 		end)
 	end
 
@@ -277,6 +281,7 @@ local function correr(context)
 	local function aprender(c)
 		post('respuesta', { id = c.id, estado = 'empezado' })
 		prog.activo, prog.texto, prog.fraccion, cambioProg = true, 'Aprender: preparando…', 0, true
+		prog.tipo, prog.corrida = 'aprender', tostring(c.id)
 		LrFunctionContext.postAsyncTaskWithContext('Aprender', function(ctx2)
 			Ganchos.progreso = function(tipo, a, b)
 				if tipo == 'caption' then prog.texto = a
