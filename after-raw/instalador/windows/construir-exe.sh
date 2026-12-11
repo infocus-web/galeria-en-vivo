@@ -13,6 +13,10 @@ P="pip download -q --only-binary=:all: --platform win_amd64 --python-version 3.1
 $P -r ../requirements.txt matplotlib
 $P --no-deps mediapipe==1.3.0 absl-py flatbuffers sounddevice
 $P cffi pycparser
+# ventana noche (app/app.py): pywebview + pythonnet (WebView2 de Windows). proxy_tools solo sale como .tar.gz:
+# se arma la rueda aparte (es Python puro).
+$P --no-deps pywebview==6.2.1 pythonnet==3.2.1 clr_loader==0.3.1 bottle typing_extensions
+pip wheel -q --no-deps proxy_tools==0.1.0 -w "$T/whl"
 pip install -q --no-deps --no-compile --target "$T/site" --platform win_amd64 --python-version 3.12 --implementation cp --only-binary=:all: "$T"/whl/*.whl
 rm -rf "$T/site/bin" "$T/site/share"; find "$T/site" -maxdepth 1 -name '*.whl' -delete
 find "$T/site" -type d \( -name tests -o -name test \) -prune -exec rm -rf {} +

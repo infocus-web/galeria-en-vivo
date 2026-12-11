@@ -99,6 +99,9 @@ end
 function Comun.python(prefs, argumentos)
 	-- -X utf8: Python lee y escribe en UTF-8 como Lightroom (si no, en Windows los acentos salen rotos)
 	local partes = { '"' .. prefs.python .. '"', '-X', 'utf8' }
+	-- el Python que trae el plugin usa solo sus paquetes (-s: ignora los de %APPDATA%\Python del usuario,
+	-- de donde vino el cierre de cv2.pyd)
+	if prefs.python:sub(1, #_PLUGIN.path):lower() == _PLUGIN.path:lower() then table.insert(partes, 2, '-s') end
 	for _, a in ipairs(argumentos) do partes[#partes + 1] = '"' .. a .. '"' end
 	local log = Comun.temporal('after_raw_log') .. '.txt'
 	local cmd = table.concat(partes, ' ') .. ' > "' .. log .. '" 2>&1'
@@ -203,12 +206,22 @@ end
 
 -- El retoque final que trae After RAW (lo instala el instalador). Es opcional: se elige en «Ajuste final».
 Comun.PRESET_RETOQUE = 'Retoque AfterRAW Final'
+-- "Estilo cine" como ajuste final: no es un preset de Lightroom, lo aplica CineNucleo.lua
+Comun.AJUSTE_CINE = ':estilo-cine'
+
+-- nombre para mostrar del ajuste final guardado en prefs.preset
+function Comun.nombreAjuste(valor)
+	if valor == nil or valor == '' then return 'ninguno' end
+	if valor == Comun.AJUSTE_CINE then return 'Estilo cine' end
+	return valor
+end
 
 -- Ajustes preestablecidos de Revelado del usuario, para elegir cuál aplicar encima (o ninguno).
 function Comun.opcionesPreset(actual)
-	local items = { { title = Comun.PRESET_RETOQUE, value = Comun.PRESET_RETOQUE },
-		{ title = 'Ninguno', value = '' } }
-	local vistos = { [''] = true, [Comun.PRESET_RETOQUE] = true }
+	local items = { { title = 'Ninguno (solo After RAW)', value = '' },
+		{ title = 'After RAW › ' .. Comun.PRESET_RETOQUE, value = Comun.PRESET_RETOQUE },
+		{ title = 'After RAW › Estilo cine', value = Comun.AJUSTE_CINE } }
+	local vistos = { [''] = true, [Comun.PRESET_RETOQUE] = true, [Comun.AJUSTE_CINE] = true }
 	local ok = pcall(function()
 		for _, carpeta in ipairs(LrApplication.developPresetFolders()) do
 			for _, preset in ipairs(carpeta:getDevelopPresets()) do
@@ -303,5 +316,23 @@ function Comun.ajusteFinal(nombre)
 	return nil
 end
 
+
+-- (lo usa la ventana gris, Ventana.lua)
+-- Casilla "Aplicar el Retoque AfterRAW Final": queda sincronizada con el menú del ajuste final.
+-- casilla: objeto y clave del checkbox; valor: objeto y clave del menú (nombre del preset o '').
+function Comun.enlazarRetoque(objCasilla, claveCasilla, objValor, claveValor)
+	objCasilla[claveCasilla] = (objValor[claveValor] == Comun.PRESET_RETOQUE)
+	objCasilla:addObserver(claveCasilla, function()
+		if objCasilla[claveCasilla] then
+			objValor[claveValor] = Comun.PRESET_RETOQUE
+		elseif objValor[claveValor] == Comun.PRESET_RETOQUE then
+			objValor[claveValor] = ''
+		end
+	end)
+	objValor:addObserver(claveValor, function()
+		local si = (objValor[claveValor] == Comun.PRESET_RETOQUE)
+		if objCasilla[claveCasilla] ~= si then objCasilla[claveCasilla] = si end
+	end)
+end
 
 return Comun

@@ -60,7 +60,7 @@ local function correr(prefs, modo, rutas, datos)
 	local fh = assert(io.open(lista, 'w'))
 	for i, ruta in ipairs(rutas) do
 		local d = datos[ruta]
-		fh:write(i, '\t', ruta, '\t', d.orientacion, '\t', d.hora, '\t', d.bandera, '\n')
+		fh:write(i, '\t', ruta, '\t', d.orientacion, '\t', d.hora, '\t', d.bandera, '\t', d.gesto or '', '\n')
 	end
 	fh:close()
 	local codigo, log = Comun.python(prefs, { SCRIPT, modo, lista, salida })
@@ -176,6 +176,14 @@ local function coleccion(catalogo, nombre)
 end
 
 -- ya tiene un recorte, enderezado o Upright hecho (a mano o por otra herramienta)
+-- lo que se aplica de una fila de encuadre.py recortar: el recorte, o (fotos con verticales que se juntan,
+-- 2026-12-11) el Upright "Vertical" de Lightroom (4), que rehace solo el recorte
+local function ajustesRecorte(r)
+	if tonumber(r.upright) == 4 then return { PerspectiveUpright = 4 } end
+	return { CropLeft = r.CropLeft, CropTop = r.CropTop, CropRight = r.CropRight,
+		CropBottom = r.CropBottom, CropAngle = r.CropAngle, CropConstrainAspectRatio = true }
+end
+
 local function yaRecortada(ds)
 	if not ds then return false end
 	local function n(v, d) return tonumber(v) or d end
@@ -222,10 +230,9 @@ function Encuadre.encuadrar(context)
 		for i, ruta in ipairs(tanda) do
 			local r = res[i]
 			if r and r.CropLeft then
-				propuestas[ruta] = { CropLeft = r.CropLeft, CropTop = r.CropTop, CropRight = r.CropRight,
-					CropBottom = r.CropBottom, CropAngle = r.CropAngle, CropConstrainAspectRatio = true }
+				propuestas[ruta] = ajustesRecorte(r)
 				cuantas = cuantas + 1
-				if math.abs(r.CropAngle or 0) > 0 then enderezar = enderezar + 1 end
+				if math.abs(tonumber(r.CropAngle) or 0) > 0 or tonumber(r.upright) == 4 then enderezar = enderezar + 1 end
 			end
 		end
 		progreso:setPortionComplete(math.min(inicio + TANDA - 1, #libres), #libres)
@@ -279,8 +286,10 @@ function Encuadre.blancoYNegro(context)
 	end
 	local elegidas, grupos = {}, {}
 	for i, fila in pairs(res) do
-		elegidas[#elegidas + 1] = fotosDe[rutas[i]][1]
-		grupos[fila.grupo] = true
+		if fila.mejor ~= '1' then -- las filas mejor=1 son para las estrellas de Todo en un clic
+			elegidas[#elegidas + 1] = fotosDe[rutas[i]][1]
+			grupos[fila.grupo] = true
+		end
 	end
 	local nGrupos = 0
 	for _ in pairs(grupos) do nGrupos = nGrupos + 1 end
@@ -339,7 +348,7 @@ end
 
 -- piezas que reusa "Todo en un clic" (TodoEnUnClic.lua), para no duplicar la logica
 Encuadre.interno = {
-	correr = correr, yaRecortada = yaRecortada, buscarPreset = buscarPreset, coleccion = coleccion,
+	correr = correr, yaRecortada = yaRecortada, ajustesRecorte = ajustesRecorte, buscarPreset = buscarPreset, coleccion = coleccion,
 	exposicionValida = exposicionValida, PRESET_BYN = PRESET_BYN,
 }
 

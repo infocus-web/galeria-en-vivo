@@ -1,7 +1,6 @@
 --[[ Editar como JANOS
 Para las fotos seleccionadas: corre el modelo de Python (predecir.py, en el plugin o en la carpeta
-que lo contiene), aplica el preset elegido y escribe encima Temperatura, Tinte, Exposicion y el tono
-base del perfil (de fabrica o lo aprendido de las ediciones del usuario, ver Aprender.lua).
+que lo contiene), escribe Temperatura, Tinte, Exposicion y el tono base del perfil (de fabrica o lo aprendido de las ediciones del usuario, ver Aprender.lua).
 Todo queda en el historial y se deshace con Ctrl+Z.
 ]]
 local LrApplication = import 'LrApplication'
@@ -94,22 +93,16 @@ local function editar(context)
 		return
 	end
 
-	local preset
-	if prefs.preset and prefs.preset ~= '' then
-		preset = Comun.ajusteFinal(prefs.preset)
-		if not preset then
-			LrDialogs.message(NOMBRE, 'No encontre el preset "' .. prefs.preset .. '".',
-				'Revisa el nombre en Archivo > Gestor de plugins > ' .. NOMBRE .. '.', 'critical')
-			return
-		end
-	end
+	-- Edicion basica: nunca aplica el Ajuste final (el preset del usuario), aunque haya uno elegido;
+	-- el valor guardado en prefs.preset no se toca (lo sigue usando Todo en un clic)
+	local preset = nil
 
 	local total = #fotos - salteadas
 	local detalle = (Comun.MODELO_PONE_BALANCE and 'Pisa Temperatura, Tinte, Exposicion y el tono base'
-			or 'Pisa Exposicion y el tono base (el balance de blancos lo pone tu ajuste final)')
+			or 'Pisa Exposicion y el tono base (el balance de blancos no se toca)')
 		.. (prefs.perfil == 'aprendido' and ' (con lo que aprendio de tus ediciones)' or '')
 		.. ((prefs.perfil == 'comunidad' and prefs.estiloNombre) and (' (con el estilo "' .. prefs.estiloNombre .. '")') or '')
-		.. (preset and (' y aplica "' .. prefs.preset .. '" encima.') or ' (sin preset).')
+		.. ' (sin preset).'
 		.. (jpgs > 0 and ('\n' .. jpgs .. ' son JPG: en esas el balance de blancos queda como lo saco la camara.') or '')
 		.. (salteadas > 0 and ('\n' .. salteadas .. ' fotos (videos u otros formatos) se saltean.') or '')
 		.. '\nSe puede deshacer desde el historial.'
@@ -128,7 +121,7 @@ local function editar(context)
 		local ajustes, problema = predecirTanda(prefs, tanda, base)
 		if not ajustes then
 			if Cuenta.faltaSesion(problema) then
-				Cuenta.pedir('Tu sesión venció. Entrá de nuevo y volvé a tocar «Editar con After RAW».', 'entrar')
+				Cuenta.pedir('Tu sesión venció. Entrá de nuevo y volvé a tocar «Edición básica (sin mi preset)».', 'entrar')
 			else
 				LrDialogs.message(NOMBRE, problema, nil, 'critical')
 			end

@@ -26,9 +26,19 @@ return function()
 	if prefs.python == nil or prefs.python == '' or ((generico or perdido) and instalado) then
 		prefs.python = instalado or porDefecto
 	end
+	-- una sola vez: pasar al Python que trae el plugin (probado igual que el del sistema y sin el cierre de cv2);
+	-- la ruta anterior queda en prefs.pythonAnterior por si hay que volver
+	if not prefs.pythonEmbebidoMigrado and WIN_ENV then
+		local adentro = LrPathUtils.child(LrPathUtils.child(_PLUGIN.path, 'python'), 'python.exe')
+		if instalado == adentro and prefs.python ~= adentro then
+			prefs.pythonAnterior = prefs.python
+			prefs.python = adentro
+		end
+		prefs.pythonEmbebidoMigrado = true
+	end
 	if prefs.preset == nil then prefs.preset = '' end -- cada usuario elige el suyo en el Gestor de plugins
 	if prefs.perfil == nil then prefs.perfil = 'janos4' end
-	if tonumber(prefs.intensidad) == nil then prefs.intensidad = 100 end -- Intensidad (0-100), en el Gestor de plugins
+	if tonumber(prefs.intensidad) == nil then prefs.intensidad = 100 end -- Mi estilo > Intensidad (0-100)
 	-- perfil de fabrica contra el que se compara lo aprendido (el ultimo elegido antes de aprender)
 	if prefs.perfilBase == nil then
 		prefs.perfilBase = (prefs.perfil == 'janos4' or prefs.perfil == 'graicard') and prefs.perfil or 'janos4'

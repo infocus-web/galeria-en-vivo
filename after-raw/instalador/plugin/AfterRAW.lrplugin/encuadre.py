@@ -138,6 +138,120 @@ def caras(img):
     return [c for c in salida if c[3] >= lado * 0.035]
 
 
+# ---------------------------------------------------------------- pose (que no corte pies, manos ni cabeza)
+# 2026-12-10: Pablo mostro recortes que dejaban las sandalias afuera y manos cortadas en el borde.
+# MediaPipe Pose (modelos/pose_landmarker_full.task, Apache 2.0, viene en el instalador; mediapipe ya
+# esta en el Python del plugin) marca 33 puntos por persona. Regla: todo punto clave visible de las
+# personas importantes (cabeza, codos, manos, rodillas, pies) queda adentro del recorte, con aire.
+# Si no entra ni abriendo ni enderezando menos, la foto queda sin recortar.
+_POSE = None
+CABEZA = tuple(range(0, 11))
+CODOS, MANOS = (13, 14), (15, 16, 17, 18, 19, 20, 21, 22)
+RODILLAS, PIES = (25, 26), (27, 28, 29, 30, 31, 32)
+
+
+def _detector_pose():
+    global _POSE
+    if _POSE is None:
+        _POSE = False
+        modelo = os.path.join(AQUI, "modelos", "pose_landmarker_full.task")
+        if os.path.exists(modelo):
+            try:
+                os.environ.setdefault("GLOG_minloglevel", "2")
+                os.environ.setdefault("TF_CPP_MIN_LOG_LEVEL", "3")
+                import mediapipe as mp
+                from mediapipe.tasks.python import BaseOptions, vision
+                op = vision.PoseLandmarkerOptions(
+                    base_options=BaseOptions(model_asset_path=modelo),
+                    running_mode=vision.RunningMode.IMAGE, num_poses=8,
+                    min_pose_detection_confidence=0.4, min_pose_presence_confidence=0.4)
+                _POSE = (mp, vision.PoseLandmarker.create_from_options(op))
+            except Exception:
+                _POSE = False
+    return _POSE
+
+
+def poses(img):
+    """Lista de personas; cada una es una lista de 33 (x, y, visibilidad) en pixeles de la imagen que se ve."""
+    det = _detector_pose()
+    if not det:
+        return []
+    mp, lm = det
+    H, W = img.shape[:2]
+    try:
+        r = lm.detect(mp.Image(image_format=mp.ImageFormat.SRGB, data=cv2.cvtColor(img, cv2.COLOR_BGR2RGB)))
+    except Exception:
+        return []
+    return [[(q.x * W, q.y * H, q.visibility) for q in p] for p in r.pose_landmarks]
+
+
+def puntos_clave(img, cs, ps=None):
+    """Cajas (x0, y0, x1, y1) que el recorte no puede cortar: cabeza, codos, manos, rodillas y pies de las
+    personas importantes (las que tienen una cara detectada, o grandes si no hay caras)."""
+    H, W = img.shape[:2]
+    ps = poses(img) if ps is None else ps
+    cajas = []
+    for p in ps:
+        hx, hy = p[11][0] - p[12][0], p[11][1] - p[12][1]
+        s = math.hypot(hx, hy)  # ancho de hombros: la escala de la persona
+        cara = [(x, y) for x, y, v in (p[i] for i in CABEZA) if v > 0.5]
+        if cs and cara:
+            mx, my = np.mean(cara, axis=0)
+            if not any(fx - 0.5 * fw <= mx <= fx + 1.5 * fw and fy - 0.5 * fh <= my <= fy + 1.5 * fh
+                       for fx, fy, fw, fh, _, _ in cs):
+                continue
+            fw_cara = max(fw for fx, fy, fw, fh, _, _ in cs
+                          if fx - 0.5 * fw <= mx <= fx + 1.5 * fw and fy - 0.5 * fh <= my <= fy + 1.5 * fh)
+            s = max(s, 1.6 * fw_cara)
+        elif cs or s < 0.06 * min(W, H):
+            continue
+        s = max(s, 0.04 * min(W, H))
+
+        def caja(idx, izq, der, arr, aba):
+            for i in idx:
+                x, y, v = p[i]
+                if v < 0.5 or not (0 <= x <= W and 0 <= y <= H):
+                    continue  # no se ve, o ya lo dejo afuera la toma: no hay nada que cuidar
+                cajas.append((max(0.0, x - izq * s), max(0.0, y - arr * s),
+                              min(float(W), x + der * s), min(float(H), y + aba * s)))
+        caja(CABEZA, 0.35, 0.35, 0.75, 0.2)   # arriba de los ojos queda la frente y el pelo
+        caja(CODOS, 0.15, 0.15, 0.15, 0.15)
+        caja(MANOS, 0.25, 0.25, 0.25, 0.25)
+        caja(RODILLAS, 0.15, 0.15, 0.15, 0.15)
+        caja(PIES, 0.25, 0.25, 0.15, 0.3)     # aire abajo de los pies
+    return cajas
+
+
+def _encerrar(cx, cy, w, prop, ang, W, H, cajas, w_max):
+    """Mueve y agranda (hasta w_max) el recorte para que contenga todas las cajas y entre en la foto
+    girada. Devuelve (cx, cy, w) o None si no se puede."""
+    if not cajas:
+        return cx, cy, w
+    a = math.radians(ang)
+    Rm = _rot(-a)
+    pts = []
+    for x0, y0, x1, y1 in cajas:
+        pts += [(x0, y0), (x1, y0), (x0, y1), (x1, y1)]
+    q = (Rm @ np.array(pts, float).T).T  # puntos en el sistema del recorte girado
+    d0 = Rm @ np.array([cx, cy])
+    for w2 in np.unique(np.clip(np.concatenate([[w], np.linspace(w, w_max, 13)]), 0, w_max)):
+        h2 = w2 / prop
+        lo = q.max(0) - np.array([w2 / 2, h2 / 2])
+        hi = q.min(0) + np.array([w2 / 2, h2 / 2])
+        if np.any(lo > hi + 1e-6):
+            continue
+        cands = [np.clip(d0, lo, hi)]
+        for tx in np.linspace(0, 1, 7):
+            for ty in np.linspace(0, 1, 7):
+                cands.append(lo + (hi - lo) * np.array([tx, ty]))
+        cands.sort(key=lambda d: float(np.hypot(*(d - d0))))
+        for d in cands:
+            c = _rot(a) @ d
+            if _cabe(c[0], c[1], w2, h2, ang, W, H):
+                return float(c[0]), float(c[1]), float(w2)
+    return None
+
+
 # ---------------------------------------------------------------- enderezar
 def inclinacion(img):
     """Grados que esta torcida la escena (horario positivo) segun sus lineas horizontales y verticales,
@@ -214,20 +328,153 @@ def _mas_grande(cx, cy, prop, ang, W, H):
     return lo
 
 
-def calcular_recorte(img):
-    """(cx, cy, w, h, ang, motivo) en pixeles de la imagen que se ve, o None si no hace falta tocarla."""
+def _piel(img):
+    """Mascara de piel (YCrCb), sin puntitos sueltos."""
+    ycc = cv2.cvtColor(img, cv2.COLOR_BGR2YCrCb)
+    m = cv2.inRange(ycc, (40, 135, 85), (250, 180, 128))
+    k = np.ones((3, 3), np.uint8)
+    return cv2.morphologyEx(m, cv2.MORPH_OPEN, k) > 0
+
+
+def _no_cortar_manos(img, cx, cy, w, prop, fw, w_max, ang, cs):
+    """Si el borde del recorte parte al medio una mancha de piel del tamano de una mano o un brazo,
+    abre el recorte para que entre entera. Solo cuentan manchas cerca de una cara (donde puede haber
+    una mano): las grandes (paredes, luces calidas) o lejanas (zapatos, piso de madera) no.
+    Devuelve (cx, cy, w) o None si no entra ni abriendo hasta el maximo."""
+    H, W = img.shape[:2]
+    piel = _piel(img).astype(np.uint8)
+    n, _, est, _ = cv2.connectedComponentsWithStats(piel, connectivity=8)
+    chico, grande = 0.06 * fw * fw, 3.0 * fw * fw
+    h = w / prop
+    izq, der, arr, aba = cx - w / 2, cx + w / 2, cy - h / 2, cy + h / 2
+    for i in range(1, n):
+        x, y, bw, bh, area = est[i]
+        if not (chico <= area <= grande) or bw > 2.5 * fw or bh > 4 * fw:
+            continue
+        mx, my = x + bw / 2, y + bh / 2
+        if not any(fx - 2.5 * ff <= mx <= fx + 3.5 * ff and fy <= my <= fy + 5.5 * fh
+                   for fx, fy, ff, fh, _, _ in cs):
+            continue
+        x1, y1 = x + bw, y + bh
+        if y1 < arr or y > aba or x1 < izq or x > der:
+            continue  # afuera del todo: no se ve cortada
+        if x < izq < x1 and (izq - x) < 0.95 * bw:
+            izq = min(izq, x - 0.15 * fw)
+        if x < der < x1 and (x1 - der) < 0.95 * bw:
+            der = max(der, x1 + 0.15 * fw)
+        if y < aba < y1 and (y1 - aba) < 0.95 * bh:
+            aba = max(aba, y1 + 0.15 * fw)
+    izq, der, aba = max(0.0, izq), min(float(W), der), min(float(H), aba)
+    w2 = max(der - izq, (aba - arr) * prop)
+    if w2 <= w + 1 and der - izq <= w + 1:
+        return cx, cy, w
+    if w2 > w_max:
+        return None
+    cx2 = min(max((izq + der) / 2, der - w2 / 2), izq + w2 / 2)
+    cy2 = arr + w2 / prop / 2
+    for t in np.linspace(0, 1, 41):
+        px, py = cx2 + (W / 2 - cx2) * t, cy2 + (H / 2 - cy2) * t
+        if (_cabe(px, py, w2, w2 / prop, ang, W, H) and px - w2 / 2 <= izq + 1 and px + w2 / 2 >= der - 1
+                and py + w2 / prop / 2 >= aba - 1):
+            return px, py, w2
+    return None
+
+
+# ---------------------------------------------------------------- verticales (Upright de Lightroom)
+# Pablo, 2026-12-11: "enderezar por horizonte y lineas verticales (paredes, columnas)". El giro ya lo hace
+# inclinacion(); lo nuevo son las verticales que se juntan (camara mirando para arriba o para abajo). Eso lo
+# corrige Lightroom con Upright "Vertical" (PerspectiveUpright = 4), que tambien nivela. Solo en fotos con mucha
+# arquitectura y sin gente grande (el gran angular a 16 mm en grupos da -10 grados y no hay que tocarlo: la
+# gente se estira). Probado en Nathali y Roman (380 fotos): JPH07688-90 (puerta del salon), JPH07627, JPH07680.
+UPRIGHT_MIN, UPRIGHT_MAX = 1.5, 5.0   # grados de convergencia en los bordes
+UPRIGHT_APOYO = 3.0                   # largo de las verticales que coinciden / diagonal
+UPRIGHT_EXTENSION = 0.85              # las verticales tienen que cubrir casi todo el ancho
+UPRIGHT_GIRO = 3.5                    # si ademas esta muy girada, es una escena rara: no se toca
+UPRIGHT_CARA = 0.12                   # cara mas ancha que esto (fraccion del ancho): retrato, no se toca
+
+
+def perspectiva(img):
+    """Convergencia de las verticales (keystone). Devuelve (grados, apoyo): grados = cuanto se inclinan hacia
+    adentro las verticales de los bordes respecto de las del centro (positivo: se juntan arriba, camara mirando
+    hacia arriba). None si no hay suficientes verticales."""
+    gris = cv2.cvtColor(img, cv2.COLOR_BGR2GRAY)
+    H, W = gris.shape
+    diag = math.hypot(W, H)
+    lineas = cv2.createLineSegmentDetector(cv2.LSD_REFINE_STD).detect(cv2.GaussianBlur(gris, (3, 3), 0))[0]
+    if lineas is None: return None
+    xs, ts, ps = [], [], []
+    for x1, y1, x2, y2 in lineas[:, 0]:
+        largo = math.hypot(x2 - x1, y2 - y1)
+        if largo < diag * 0.03: continue
+        if y2 < y1: x1, y1, x2, y2 = x2, y2, x1, y1   # de arriba (y1) hacia abajo (y2)
+        a = math.degrees(math.atan2(x2 - x1, y2 - y1))  # 0 = vertical; + = baja hacia la derecha
+        if abs(a) > 15: continue
+        xs.append(((x1 + x2) / 2 / W) - 0.5); ts.append(a); ps.append(largo)
+    if len(xs) < 6: return None
+    xs, ts, ps = map(np.array, (xs, ts, ps))
+    # ajuste robusto t = r + k*x (r: giro comun, k: convergencia)
+    w = ps.copy()
+    for _ in range(5):
+        A = np.stack([np.ones_like(xs), xs], 1) * np.sqrt(w)[:, None]
+        r, k = np.linalg.lstsq(A, ts * np.sqrt(w), rcond=None)[0]
+        res = ts - (r + k * xs)
+        w = ps / (1 + (res / 0.7) ** 2)
+    buenos = np.abs(ts - (r + k * xs)) < 0.8
+    apoyo = ps[buenos].sum() / diag
+    extension = xs[buenos].max() - xs[buenos].min() if buenos.any() else 0
+    return float(k * 0.5), float(r), float(apoyo), float(extension)
+def pide_upright(img):
+    """Convergencia (grados) si la foto pide Upright vertical; None si no."""
+    p = perspectiva(img)
+    if p is None:
+        return None
+    conv, giro, apoyo, extension = p
+    if not (UPRIGHT_MIN <= abs(conv) <= UPRIGHT_MAX and apoyo >= UPRIGHT_APOYO and extension >= UPRIGHT_EXTENSION
+            and abs(giro) <= UPRIGHT_GIRO):
+        return None
+    W = img.shape[1]
+    if any(c[2] / W > UPRIGHT_CARA for c in caras(img)):
+        return None
+    return conv
+
+
+def calcular_recorte(img, ps=None):
+    """(cx, cy, w, h, ang, motivo) en pixeles de la imagen que se ve, o None si no hace falta tocarla.
+    ps: poses ya calculadas (para pruebas); si es None las calcula."""
     H, W = img.shape[:2]
     prop = W / H
-    ang = inclinacion(img)
-    if ang is None or abs(ang) < 0.4 or abs(ang) > 5.5:
-        ang = 0.0
-    motivos = [f"enderezar {ang:+.1f}" if ang else ""]
+    ang0 = inclinacion(img)
+    if ang0 is None or abs(ang0) < 0.4 or abs(ang0) > 5.5:
+        ang0 = 0.0
+    cs = [c for c in caras(img) if c[5] >= 0.75]
+    cajas = puntos_clave(img, cs, ps)
+    # si al enderezar se pierden pies o manos, se endereza menos (y si ni derecha entra, no se toca)
+    for ang in dict.fromkeys([ang0, ang0 * 2 / 3, ang0 / 3, 0.0]):
+        if ang and abs(ang) < 0.4:
+            continue
+        r = _recorte_con_angulo(img, ang, cs, cajas)
+        if r is None:
+            continue
+        cx, cy, w = r
+        motivos = []
+        if ang:
+            motivos.append(f"enderezar {ang:+.1f}" + (" (menos, por la pose)" if abs(ang - ang0) > 0.05 else ""))
+        if w < W * 0.985 or abs(cx - W / 2) > W * 0.015 or abs(cy - H / 2) > H * 0.015:
+            motivos.append(f"encuadre {100 * w / W:.0f}%")
+        if not motivos:
+            return None
+        return cx, cy, w, w / prop, ang, " ".join(motivos)
+    return None
 
+
+def _recorte_con_angulo(img, ang, cs, cajas):
+    """(cx, cy, w) con ese giro, o None si con ese giro no entran los puntos clave."""
+    H, W = img.shape[:2]
+    prop = W / H
     # tamano maximo con el giro, centrado
     w_max = _mas_grande(W / 2, H / 2, prop, ang, W, H)
     cx, cy, w = W / 2, H / 2, w_max
 
-    cs = [c for c in caras(img) if c[5] >= 0.75]
     if cs:
         # caja de las personas: cada cara con lugar para hombros y algo de cuerpo
         x0 = min(x - 0.9 * fw for x, y, fw, fh, _, _ in cs)
@@ -263,13 +510,16 @@ def calcular_recorte(img):
                 break
         else:
             cx, cy, w = W / 2, H / 2, w_max
-        if w < w_max * 0.985 or abs(cx - W / 2) > W * 0.015 or abs(cy - H / 2) > H * 0.015:
-            motivos.append(f"encuadre {100 * w / W:.0f}%")
-
-    motivo = " ".join(m for m in motivos if m)
-    if not motivo:
-        return None
-    return cx, cy, w, w / prop, ang, motivo
+        # que no deje afuera manos o brazos que quedan justo en el borde
+        if w < w_max * 0.999:
+            fw = float(np.mean([c[2] for c in cs]))
+            r = _no_cortar_manos(img, cx, cy, w, prop, fw, w_max, ang, cs)
+            if r is None:
+                cx, cy, w = W / 2, H / 2, w_max
+            else:
+                cx, cy, w = r
+    # pose: cabeza, manos, codos, rodillas y pies enteros
+    return _encerrar(cx, cy, w, prop, ang, W, H, cajas, w_max)
 
 
 def a_lightroom(cx, cy, w, h, ang, giros, Wv, Hv):
@@ -340,8 +590,18 @@ def distancia(a, b):
 CORRIMIENTO = 2
 
 
+def la_mejor(grupo):
+    """La mejor de una tanda de casi iguales: primero la gente (gesto de calidad.py: ojos abiertos, mirando,
+    sonriendo; Pablo 2026-12-11), y entre gestos parecidos la mas nitida. Sin gestos: la mas nitida."""
+    orden = sorted(grupo, key=lambda x: x[3])
+    rango = {x[0]: k / max(1, len(grupo) - 1) for k, x in enumerate(orden)}
+    return max(grupo, key=lambda x: (x[4] if len(x) > 4 and x[4] is not None else 0) + 0.12 * rango[x[0]])[0]
+
+
 def grupos_byn(items, umbral=13.0, max_seg=30.0):
-    """items: lista de (numero, hora, huella, nitidez) en orden de toma. Devuelve [(numero, grupo, tam)]."""
+    """items: lista de (numero, hora, huella, nitidez[, gesto]) en orden de toma.
+    Devuelve [(numero, grupo, tam, mejor)]: las que pasan a B&N (mejor=0) y, si vinieron gestos, la mejor
+    de cada tanda de 2 o mas (mejor=1), para las estrellas."""
     grupos, actual = [], []
     for it in items:
         if actual:
@@ -355,20 +615,25 @@ def grupos_byn(items, umbral=13.0, max_seg=30.0):
     if actual:
         grupos.append(actual)
     salida, g = [], 0
+    hay_gestos = any(len(it) > 4 and it[4] is not None for it in items)
     for grupo in grupos:
         n = len(grupo)
-        if n < 3:
+        if n < 2:
             continue
         g += 1
-        # una de cada 3, repartidas en la rafaga, nunca la mas nitida
-        mejor = max(grupo, key=lambda x: x[3])[0]
+        mejor = la_mejor(grupo)
+        if hay_gestos and any(x[4] is not None for x in grupo):
+            salida.append((mejor, g, n, 1))
+        if n < 3:
+            continue
+        # una de cada 3, repartidas en la rafaga, nunca la mejor
         cuantas = n // 3
         for k in range(cuantas):
             tramo = grupo[k * 3:(k + 1) * 3] if k < cuantas - 1 else grupo[k * 3:]
             opciones = [x for x in tramo if x[0] != mejor] or tramo
             # la del medio del tramo (la que menos cambia la historia)
             elegida = opciones[len(opciones) // 2]
-            salida.append((elegida[0], g, n))
+            salida.append((elegida[0], g, n, 0))
     return salida
 
 
@@ -380,9 +645,13 @@ def leer_lista(ruta):
             p = linea.rstrip("\r\n").split("\t")
             if len(p) < 2:
                 continue
-            p += [""] * (5 - len(p))
+            p += [""] * (6 - len(p))
             hora = float(p[3]) if p[3] else None
-            filas.append((p[0], p[1], p[2], hora, p[4]))
+            try:  # 6a columna opcional: gesto de calidad.py (Todo en un clic), para elegir la mejor de cada tanda
+                gesto = float(p[5])
+            except ValueError:
+                gesto = None
+            filas.append((p[0], p[1], p[2], hora, p[4], gesto))
     return filas
 
 
@@ -390,12 +659,15 @@ def _trabajo_recorte(fila):
     numero, ruta, ori = fila[0], fila[1], fila[2]
     try:
         img, giros, _, _ = leer(ruta, ori)
+        conv = pide_upright(img)
+        if conv is not None:  # Upright rehace el recorte en Lightroom: no se manda uno propio
+            return numero, (0.0, 0.0, 1.0, 1.0, 0.0, f"verticales {conv:+.1f} (Upright vertical)", 4)
         r = calcular_recorte(img)
         if r is None:
             return numero, None
         cx, cy, w, h, ang, motivo = r
         Hv, Wv = img.shape[:2]
-        return numero, (*a_lightroom(cx, cy, w, h, ang, giros, Wv, Hv), motivo)
+        return numero, (*a_lightroom(cx, cy, w, h, ang, giros, Wv, Hv), motivo, 0)
     except Exception as e:  # una foto rara no frena las demas
         return numero, ("error", str(e))
 
@@ -429,13 +701,13 @@ def main():
     if modo == "recortar":
         res = _mapa(_trabajo_recorte, filas)
         with open(tmp, "w", encoding="utf-8", newline="\n") as fh:
-            fh.write("numero\tCropLeft\tCropTop\tCropRight\tCropBottom\tCropAngle\tmotivo\n")
+            fh.write("numero\tCropLeft\tCropTop\tCropRight\tCropBottom\tCropAngle\tmotivo\tupright\n")
             n = 0
             for numero, r in res:
                 if r is None or r[0] == "error":
                     continue
-                L, T, R_, B, ang, motivo = r
-                fh.write(f"{numero}\t{L:.6f}\t{T:.6f}\t{R_:.6f}\t{B:.6f}\t{ang:.2f}\t{motivo}\n")
+                L, T, R_, B, ang, motivo, upright = r
+                fh.write(f"{numero}\t{L:.6f}\t{T:.6f}\t{R_:.6f}\t{B:.6f}\t{ang:.2f}\t{motivo}\t{upright}\n")
                 n += 1
         os.replace(tmp, salida)
         print(f"{n} de {len(filas)} fotos con recorte")
@@ -443,14 +715,15 @@ def main():
         candidatas = [f for f in filas if f[4] != "-1"]
         candidatas.sort(key=lambda f: (f[3] is None, f[3] or 0, f[1]))
         hs = {n: (h, nit) for n, h, nit in _mapa(_trabajo_huella, candidatas)}
-        items = [(f[0], f[3], hs[f[0]][0], hs[f[0]][1]) for f in candidatas if hs.get(f[0], (None,))[0] is not None]
+        items = [(f[0], f[3], hs[f[0]][0], hs[f[0]][1], f[5]) for f in candidatas if hs.get(f[0], (None,))[0] is not None]
         elegidas = grupos_byn(items)
         with open(tmp, "w", encoding="utf-8", newline="\n") as fh:
-            fh.write("numero\tgrupo\ttam_grupo\n")
-            for numero, g, n in elegidas:
-                fh.write(f"{numero}\t{g}\t{n}\n")
+            fh.write("numero\tgrupo\ttam_grupo\tmejor\n")
+            for numero, g, n, mejor in elegidas:
+                fh.write(f"{numero}\t{g}\t{n}\t{mejor}\n")
         os.replace(tmp, salida)
-        print(f"{len(elegidas)} fotos para blanco y negro en {len({g for _, g, _ in elegidas})} rafagas")
+        byn = [e for e in elegidas if not e[3]]
+        print(f"{len(byn)} fotos para blanco y negro en {len({e[1] for e in byn})} rafagas")
 
 
 if __name__ == "__main__":

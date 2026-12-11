@@ -52,6 +52,13 @@ CORTE_DUDOSA = 0.31
 # Multiplica los cortes; 3 es lo de siempre. "medir" escribe ademas el veredicto de los 5 niveles (v1..v5).
 FACTOR_NIVEL = {1: 0.7, 2: 0.85, 3: 1.0, 4: 1.1, 5: 1.2}
 CARA_GRANDE = 200  # px de ancho de cara en la foto original para que cuente como sujeto principal
+# Ojos cerrados y rafagas (Pablo, 2026-12-11): MediaPipe FaceLandmarker (blendshapes eyeBlink, como rescatar.py).
+OJOS_CERRADOS = 0.55     # eyeBlinkLeft y Right los dos >= esto: ojos cerrados (o mirando muy abajo)
+OJOS_ABIERTOS = 0.45     # la "buena" de la rafaga tiene que tener los ojos claramente abiertos
+CARA_OJOS = 170          # px de ancho de cara (a escala 6000) para mirarle los ojos: mas chica no se ve bien
+MAX_CARAS_OJOS = 8       # las caras mas grandes que se miran por foto
+RAFAGA_SEG = 2.0         # fotos a menos de esto una de otra (y parecidas) son la misma rafaga
+RAFAGA_PARECIDO = 14.0   # diferencia media (0-255) de la miniatura 16x12 normalizada: mas que esto, otra toma
 
 
 # ---------------------------------------------------------------- lectura
@@ -124,6 +131,110 @@ def _detector():
             raise RuntimeError("no encuentro el modelo de caras face_detection_yunet_2023mar.onnx")
         _YUNET = cv2.FaceDetectorYN.create(modelo, "", (320, 320), 0.7)
     return _YUNET
+
+
+_OJOS = None  # (mediapipe, FaceLandmarker); False si no esta MediaPipe o el modelo
+
+
+def _landmarker():
+    global _OJOS
+    if _OJOS is None:
+        _OJOS = False
+        modelo = next((c for c in (os.path.join(AQUI, "modelos", "face_landmarker.task"),
+                                   os.path.join(os.path.dirname(AQUI), "modelos", "face_landmarker.task"))
+                       if os.path.exists(c)), None)
+        if modelo:
+            try:
+                import mediapipe as mp
+                from mediapipe.tasks.python import vision, BaseOptions
+                with open(modelo, "rb") as fh:  # por contenido: la ruta puede tener acentos o '#'
+                    datos = fh.read()
+                op = vision.FaceLandmarkerOptions(base_options=BaseOptions(model_asset_buffer=datos),
+                                                  output_face_blendshapes=True, num_faces=1)
+                _OJOS = (mp, vision.FaceLandmarker.create_from_options(op))
+            except Exception as ex:  # sin MediaPipe sigue como antes, sin mirar los ojos
+                print("AVISO\tsin deteccion de ojos cerrados: %s" % ex, file=sys.stderr)
+    return _OJOS
+
+
+def gestos(img, caja):
+    """Blendshapes de MediaPipe de la cara en caja=(x, y, w, h) de img (eyeBlink, mouthSmile, eyeLook...);
+    None si no se puede saber."""
+    lm = _landmarker()
+    if not lm:
+        return None
+    mp, fl = lm
+    H, W = img.shape[:2]
+    x, y, w, h = caja
+    x0, y0 = int(max(0, x - 0.5 * w)), int(max(0, y - 0.5 * h))
+    x1, y1 = int(min(W, x + 1.5 * w)), int(min(H, y + 1.5 * h))
+    if x1 - x0 < 8 or y1 - y0 < 8:
+        return None
+    p = cv2.cvtColor(img[y0:y1, x0:x1], cv2.COLOR_BGR2RGB)
+    p = cv2.resize(p, (384, max(1, round(384 * p.shape[0] / p.shape[1]))),
+                   interpolation=cv2.INTER_AREA if p.shape[1] > 384 else cv2.INTER_CUBIC)
+    res = fl.detect(mp.Image(image_format=mp.ImageFormat.SRGB, data=np.ascontiguousarray(p)))
+    if not res.face_blendshapes:
+        return None
+    return {k.category_name: float(k.score) for k in res.face_blendshapes[0]}
+
+
+def parpadeo(img, caja):
+    """eyeBlink (el menor de los dos ojos) de la cara; None si no se puede saber."""
+    b = gestos(img, caja)
+    return None if b is None else float(min(b.get("eyeBlinkLeft", 0), b.get("eyeBlinkRight", 0)))
+
+
+def mira_y_sonrie(b, frente):
+    """(mira a camara 0/1, sonrisa 0-1) de una cara. Mira a camara: de frente para YuNet (distancia entre ojos /
+    ancho de cara >= 0.36) y la mirada sin irse a un costado, arriba o abajo (eyeLook* < 0.45)."""
+    def par(k):
+        return (b.get(k + "Left", 0) + b.get(k + "Right", 0)) / 2
+    corrida = max(par("eyeLookUp"), par("eyeLookDown"), (b.get("eyeLookInLeft", 0) + b.get("eyeLookOutRight", 0)) / 2,
+                  (b.get("eyeLookOutLeft", 0) + b.get("eyeLookInRight", 0)) / 2)
+    return (1 if frente >= 0.36 and corrida < 0.45 else 0), min(1.0, par("mouthSmile") / 0.5)
+
+
+# mascaras IA de Lightroom (2026-12-11): sujeto oscuro contra un fondo claro (contraluz) y cielo quemado con azul
+LUZ_CARA_MIN = 0.05      # cara mas grande / ancho de la foto para aclarar el sujeto
+LUZ_DIFERENCIA = 0.20    # luminancia del fondo - la de la cara (0-1) desde la que se aclara
+CIELO_QUEMADO = 0.10     # parte del tercio de arriba liso, claro y casi blanco
+CIELO_AZUL = 0.02        # y algo de azul de cielo (ventanas esmeriladas y paredes blancas no tienen)
+
+
+def luz_y_cielo(chica, f):
+    """(exposicion para la mascara Sujeto en escala de Lightroom /4, 0 = nada; 1 si va la mascara Cielo, si no 0)"""
+    h, w = chica.shape[:2]
+    lab = cv2.cvtColor(chica, cv2.COLOR_BGR2LAB).astype(np.float32)
+    L = lab[..., 0] / 255
+    C = np.hypot(lab[..., 1] - 128, lab[..., 2] - 128)
+    caras = sorted([[float(v) for v in r[:4]] for r in (f if f is not None else []) if float(r[14]) >= 0.8], key=lambda c: -c[2])
+    sujeto = 0.0
+    if caras and caras[0][2] / w >= LUZ_CARA_MIN:
+        x, y, cw, ch = caras[0]
+        Lcara = float(np.median(L[max(0, int(y + ch * 0.3)):int(y + ch * 0.8), max(0, int(x + cw * 0.25)):int(x + cw * 0.75)]))
+        fuera = np.ones((h, w), bool)
+        for x, y, cw, ch in caras:
+            fuera[max(0, int(y - ch)):int(y + 4 * ch), max(0, int(x - cw)):int(x + 2 * cw)] = False
+        d = (float(np.median(L[fuera])) if fuera.any() else float(np.median(L))) - Lcara
+        if d >= LUZ_DIFERENCIA:
+            sujeto = float(np.clip(d * 0.6 - 0.05, 0.05, 0.15))  # hasta +0,6 EV
+    arriba = slice(0, int(h * 0.35))
+    g = cv2.cvtColor(chica, cv2.COLOR_BGR2GRAY)
+    liso = cv2.GaussianBlur(np.abs(cv2.Laplacian(g, cv2.CV_32F)), (0, 0), 3)[arriba] < 4
+    La, ba = L[arriba], lab[arriba][..., 2]
+    zona = liso & (La > 0.70) & ((ba < 128) | (C[arriba] < 12))
+    quemado = float((zona & (La > 0.94)).mean())
+    azul = float(((ba < 118) & (La > 0.45) & liso).mean())
+    return sujeto, (1 if quemado >= CIELO_QUEMADO and azul >= CIELO_AZUL else 0)
+
+
+def miniatura(img):
+    """Huella 16x12 en gris, con el brillo normalizado: para saber si dos fotos seguidas son la misma toma."""
+    g = cv2.cvtColor(cv2.resize(img, (64, 48), interpolation=cv2.INTER_AREA), cv2.COLOR_BGR2GRAY)
+    g = cv2.resize(cv2.GaussianBlur(g, (5, 5), 0), (16, 12), interpolation=cv2.INTER_AREA).astype(np.float32)
+    g = (g - g.mean()) / (g.std() + 8) * 48 + 128
+    return [round(float(v), 1) for v in g.ravel()]
 
 
 def ruido(g):
@@ -223,8 +334,11 @@ def medidas(ruta, orientacion=""):
     # la escala de la cara se mide contra una foto de 6000 px (la de referencia), sea cual sea el archivo
     ref = 6000 / max(H, W)
     mayor, cara_centro, de_frente, mas_grande = None, False, False, None
+    para_ojos = []
     for r in (f if f is not None else []):
         x, y, w, h = [float(v) / s for v in r[:4]]
+        if w * ref >= CARA_OJOS and float(r[14]) >= 0.8:
+            para_ojos.append((w, (x, y, w, h), abs(float(r[6]) - float(r[4])) / max(float(r[2]), 1)))
         # de frente o de perfil: distancia entre ojos / ancho de cara (de frente ~0.45, de perfil < 0.28)
         ojos = abs(float(r[6]) - float(r[4])) / max(float(r[2]), 1)
         if ojos >= 0.38 and w / W >= 0.05:
@@ -240,7 +354,20 @@ def medidas(ruta, orientacion=""):
             mayor = (x, y, w, h)
     g2, gc = medir_global(gris)
     perfil = bool(mas_grande and mas_grande[0] >= 0.10 and mas_grande[1] < 0.28 and not de_frente)
-    res = {"g2": g2, "gc": gc, "cara_centro": cara_centro, "perfil": perfil, "quemado": quemado_borde(img), "cara": None}
+    res = {"g2": g2, "gc": gc, "cara_centro": cara_centro, "perfil": perfil, "quemado": quemado_borde(img), "cara": None,
+           "mini": miniatura(chica), "ojos": []}
+    try:
+        res["sujeto"], res["cielo"] = luz_y_cielo(chica, f)
+    except Exception:
+        res["sujeto"], res["cielo"] = 0.0, 0
+    # gesto de las caras mas grandes: [ancho de cara a escala 6000, eyeBlink, mira a camara, sonrisa];
+    # la primera es la mas grande
+    for w, caja, frente in sorted(para_ojos, key=lambda t: -t[0])[:MAX_CARAS_OJOS]:
+        b = gestos(img, caja)
+        if b is not None:
+            mira, sonrisa = mira_y_sonrie(b, frente)
+            parp = min(b.get("eyeBlinkLeft", 0), b.get("eyeBlinkRight", 0))
+            res["ojos"].append([round(w * ref), round(parp, 3), mira, round(sonrisa, 3)])
     if mayor:
         x, y, w, h = mayor
         if ref != 1:  # llevar todo a la escala de referencia para medir la cara igual que en la calibracion
@@ -304,6 +431,103 @@ def veredicto(ref, m, q, motivo, f=1.0):
     return v, motivo
 
 
+# ---------------------------------------------------------------- ojos cerrados y rafagas
+def importantes(m):
+    """Las caras que cuentan para los ojos: al menos la mitad de ancha que la mas grande (no los invitados
+    chiquitos del fondo, JPH07684)."""
+    ojos = m.get("ojos") or []
+    return [o for o in ojos if o[0] >= 0.5 * ojos[0][0]] if ojos else []
+
+
+def cerrados(m):
+    """(cuantas caras importantes tienen los ojos cerrados, si la cara mas grande los tiene cerrados)."""
+    ojos = importantes(m)
+    n = sum(1 for o in ojos if o[1] >= OJOS_CERRADOS)
+    return n, bool(ojos and ojos[0][1] >= OJOS_CERRADOS and ojos[0][0] >= CARA_GRANDE)
+
+
+def gesto(m):
+    """0 a 1: que tan bien salio la gente (Pablo, 2026-12-11: "la que tiene a todos mirando y sonriendo").
+    Promedio de las caras importantes: ojos abiertos 0.45, mira a camara 0.30, sonrisa 0.25. None sin caras."""
+    ojos = importantes(m)
+    if not ojos:
+        return None
+    return sum(0.45 * (o[1] < OJOS_ABIERTOS) + 0.30 * (o[2] if len(o) > 2 else 0) + 0.25 * (o[3] if len(o) > 3 else 0)
+               for o in ojos) / len(ojos)
+
+
+def nitidez_cara(ref, m):
+    c = m.get("cara")
+    if not c or c["ancho"] < CARA_GRANDE:
+        return None
+    return (pct(ref, "dl64", c["dl64"]) + pct(ref, "dl128", c["dl128"])) / 2
+
+
+def rafagas(filas):
+    """filas: [(num, hora en segundos o None, medidas)]. Grupos de 2 o mas fotos seguidas (a menos de
+    RAFAGA_SEG una de otra) que son la misma toma (miniatura parecida). Devuelve listas de indices de filas."""
+    orden = sorted((i for i, f in enumerate(filas) if f[1] is not None and f[2]), key=lambda i: filas[i][1])
+    grupos, actual = [], []
+    for i in orden:
+        if actual:
+            j = actual[-1]
+            dif = float(np.mean(np.abs(np.array(filas[i][2]["mini"]) - np.array(filas[j][2]["mini"]))))
+            if filas[i][1] - filas[j][1] <= RAFAGA_SEG and dif <= RAFAGA_PARECIDO:
+                actual.append(i)
+                continue
+            if len(actual) >= 2:
+                grupos.append(actual)
+        actual = [i]
+    if len(actual) >= 2:
+        grupos.append(actual)
+    return grupos
+
+
+def revisar_rafagas(ref, filas, veredictos):
+    """En cada rafaga se busca la mejor (menos ojos cerrados, despues la cara mas nitida); las otras donde
+    alguien parpadeo y en la mejor no pasan a dudosas (rechazadas en intensidad 4 y 5). Fuera de una rafaga,
+    si la persona principal tiene los ojos cerrados la foto pasa a dudosa (puede ser la unica de ese momento).
+    veredictos[i] = [veredicto, motivo, [v1..v5]]; se cambia en el lugar. Devuelve las rafagas."""
+    grupos = rafagas(filas)
+    en_rafaga = set()
+    for g in grupos:
+        en_rafaga.update(g)
+
+        def clave(i):
+            n, _ = cerrados(filas[i][2])
+            pf = nitidez_cara(ref, filas[i][2])
+            q = veredictos[i][3]
+            return (n, -(pf if pf is not None else q), -q)
+        mejor = min(g, key=clave)
+        nm, _ = cerrados(filas[mejor][2])
+        for i in g:
+            if i == mejor:
+                continue
+            n, _ = cerrados(filas[i][2])
+            # parpadeo = algo pasajero: si en la mayoria de la rafaga "cierra los ojos", es la pose (mira para
+            # abajo, al ramo: JPH07576-80 de Nathali y Roman) y no se marca nada por los ojos
+            peores = sum(1 for j in g if cerrados(filas[j][2])[0] > nm)
+            ojos_mejor = importantes(filas[mejor][2])
+            abiertos = nm > 0 or all(o[1] <= OJOS_ABIERTOS for o in ojos_mejor)
+            if n > nm and peores * 2 <= len(g) and abiertos:
+                # no se rechaza solo por los ojos en los niveles 1 a 3: mirar para abajo o llorar (DSC08998)
+                # tambien da "ojos cerrados"; queda dudosa para revisar. En 4 y 5 (estricta) se rechaza.
+                v = veredictos[i]
+                if v[0] != "rechazar":
+                    v[0], v[1] = "dudosa", "ojos cerrados (en la rafaga hay una con los ojos abiertos: %s)" % filas[mejor][0]
+                v[2] = [("rechazar" if nivel >= 4 else ("dudosa" if x == "ok" else x)) for nivel, x in zip(range(1, 6), v[2])]
+    for i, (num, _, m) in enumerate(filas):
+        if i in en_rafaga or not m:
+            continue
+        _, principal = cerrados(m)
+        if principal:
+            v = veredictos[i]
+            if v[0] == "ok":
+                v[0], v[1] = "dudosa", "ojos cerrados"
+            v[2] = ["dudosa" if x == "ok" else x for x in v[2]]
+    return grupos
+
+
 # ---------------------------------------------------------------- programa
 def _uno(item):
     num, ruta, orient = item
@@ -328,23 +552,42 @@ def correr(items):
 def main():
     modo = sys.argv[1]
     if modo == "medir":
-        items = []
+        items, horas = [], {}
         with open(sys.argv[2], encoding="utf-8") as fh:
             for linea in fh:
                 partes = linea.rstrip("\r\n").split("\t")
                 if len(partes) >= 2:
                     items.append((partes[0], partes[1], partes[2] if len(partes) > 2 else ""))
+                    try:  # 4a columna (opcional): hora de la toma en segundos, para las rafagas
+                        horas[partes[0]] = float(partes[3])
+                    except (IndexError, ValueError):
+                        pass
         ref = cargar_referencia()
+        res = correr(items)
+        filas, veredictos = [], []
+        for num, m, err in res:
+            filas.append((num, horas.get(num), m))
+            if m is None:
+                veredictos.append(["error", err, ["error"] * 5, 0.0])
+                continue
+            q, motivo = puntaje(ref, m)
+            v, motivo = veredicto(ref, m, q, motivo)
+            veredictos.append([v, motivo, [veredicto(ref, m, q, "", FACTOR_NIVEL[n])[0] for n in range(1, 6)], q])
+        grupos = revisar_rafagas(ref, filas, veredictos)
+        rafaga_de = {i: k + 1 for k, g in enumerate(grupos) for i in g}
         with open(sys.argv[3], "w", encoding="utf-8") as out:
-            out.write("numero\tveredicto\tpuntaje\tmotivo\tv1\tv2\tv3\tv4\tv5\n")
-            for num, m, err in correr(items):
+            out.write("numero\tveredicto\tpuntaje\tmotivo\tv1\tv2\tv3\tv4\tv5\tojos\trafaga\tgesto\tcara\tsujeto\tcielo\n")
+            for i, (num, _, m) in enumerate(filas):
+                v, motivo, niveles, q = veredictos[i]
                 if m is None:
-                    out.write(f"{num}\terror\t\t{err}\n")
+                    out.write(f"{num}\terror\t\t{motivo}\n")
                     continue
-                q, motivo = puntaje(ref, m)
-                v, motivo = veredicto(ref, m, q, motivo)
-                niveles = "\t".join(veredicto(ref, m, q, "", FACTOR_NIVEL[n])[0] for n in range(1, 6))
-                out.write(f"{num}\t{v}\t{q:.3f}\t{motivo or '-'}\t{niveles}\n")
+                n, _ = cerrados(m)
+                gs = gesto(m)
+                out.write(f"{num}\t{v}\t{q:.3f}\t{motivo or '-'}\t" + "\t".join(niveles) +
+                          f"\t{n}\t{rafaga_de.get(i, 0)}\t" + ("-" if gs is None else f"{gs:.3f}") +
+                          f"\t{(m['ojos'][0][0] / 6000 if m.get('ojos') else 0):.3f}"
+                          f"\t{m.get('sujeto', 0):.3f}\t{m.get('cielo', 0)}\n")
         print("OK")
     elif modo in ("calibrar", "tabla"):
         import glob

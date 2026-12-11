@@ -33,12 +33,19 @@ local Encuadre = require 'Encuadre'
 local E = Encuadre.interno
 local Rescate = require 'Rescate'
 local Cuenta = require 'Cuenta'
+local CineNucleo = require 'CineNucleo' -- "Estilo cine" como ajuste final
+local Ganchos = require 'Ganchos' -- avisa el progreso a la ventana en modo noche (si está abierta)
+local Mascaras = require 'Mascaras' -- sujeto a contraluz y cielo quemado con mascaras IA (2026-12-11)
+local Piel = require 'Piel'
+local Correcciones = require 'Correcciones' -- aprende de lo que corregiste a mano despues de la vez anterior (2026-12-11) -- retoque de piel suave con la mascara IA "Piel facial" (2026-12-11)
 
 local TITULO = 'Todo en un clic' -- cambia segun el modo
 local FORMATOS = Comun.FORMATOS_EDITAR
 local TANDA_CALIDAD, TANDA_PREDECIR, TANDA_RECORTE = 120, 60, 80
 local COL_RECHAZADAS = 'After RAW - Rechazadas'
 local COL_DUDOSAS = 'After RAW - Dudosas (revisar)'
+local COL_OJOS = 'After RAW - Ojos cerrados (revisar)' -- dudosas por parpadeo (calidad.py, 2026-12-11)
+local COL_MEJORES = 'After RAW - La mejor de cada tanda' -- 3 estrellas (2026-12-11)
 local COL_ENCUADRE = 'Encuadre automático'
 local COL_BYN = 'Blanco y negro (repetidas)'
 
@@ -247,11 +254,22 @@ local function todo(context, modo)
 		return
 	end
 
-	local progreso = LrProgressScope { title = TITULO, functionContext = context }
+	local progreso = Ganchos.progresoScope { title = TITULO, functionContext = context }
 	local avisos = {}
+
+	-- lo que corregiste a mano en este catalogo despues de la vez anterior (antes de tocar nada)
+	local sesgo, textoSesgo = nil, nil
+	if not soloRechazar and prefs.todoAprenderCorrecciones ~= false then
+		progreso:setCaption('Mirando lo que corregiste a mano')
+		progreso:setIndeterminate()
+		LrTasks.pcall(Correcciones.revisar, catalogo)
+		local okS, s1, s2 = LrTasks.pcall(Correcciones.sesgo)
+		if okS then sesgo, textoSesgo = s1, s2 end
+	end
 
 	-- 1. calidad: rechazar / dudosa, en los 5 niveles del deslizador "Intensidad" (calidad.py escribe v1..v5)
 	local veredictoNivel = {} -- ruta -> { [1..5] = 'rechazar' | 'dudosa' | 'ok' | 'error' }
+	local ojosCerrados = {} -- ruta -> true si calidad.py la marco por ojos cerrados
 	local scriptCalidad, pyCalidad = ubicarCalidad(prefs)
 	local hayCalidad = scriptCalidad ~= nil
 	if not hayCalidad then
@@ -259,7 +277,8 @@ local function todo(context, modo)
 	else
 		local ok, problema = enTandas(rutas, TANDA_CALIDAD, progreso, 0, 0.4, 'Buscando fotos malas', function(tanda)
 			local lineas = {}
-			for i, ruta in ipairs(tanda) do lineas[i] = ruta .. '\t' .. datos[ruta].orientacion end
+			-- la hora va al final: calidad.py junta las rafagas (fotos seguidas de la misma toma) para los ojos cerrados
+			for i, ruta in ipairs(tanda) do lineas[i] = ruta .. '\t' .. datos[ruta].orientacion .. '\t' .. datos[ruta].hora end
 			local res, p = correrTsv(pyCalidad, { scriptCalidad, 'medir' }, lineas)
 			if not res then return nil, p end
 			for i, ruta in ipairs(tanda) do
@@ -268,6 +287,11 @@ local function todo(context, modo)
 				local niveles = {}
 				for n = 1, 5 do niveles[n] = fila['v' .. n] or v end -- calidad.py viejo: el mismo en todos
 				veredictoNivel[ruta] = niveles
+				if fila.motivo and string.find(fila.motivo, 'ojos cerrados', 1, true) then ojosCerrados[ruta] = true end
+				if tonumber(fila.gesto) then datos[ruta].gesto = fila.gesto end -- para elegir la mejor de cada tanda
+				if tonumber(fila.cara) then datos[ruta].cara = tonumber(fila.cara) end -- para el retoque de piel
+				if tonumber(fila.sujeto) and tonumber(fila.sujeto) > 0 then datos[ruta].sujeto = tonumber(fila.sujeto) end
+				if fila.cielo == '1' then datos[ruta].cielo = true end
 			end
 			return true
 		end)
@@ -287,7 +311,7 @@ local function todo(context, modo)
 
 	-- que fotos se rechazan con un nivel de intensidad (1 suave .. 5 estricto)
 	local function planRechazo(nivel)
-		local plan = { rechazar = {}, dudosas = {}, elegidasMalas = 0, sigue = {}, seRechaza = {} }
+		local plan = { rechazar = {}, dudosas = {}, elegidasMalas = 0, sigue = {}, seRechaza = {}, ojos = {} }
 		for _, ruta in ipairs(rutas) do
 			local v = veredictoNivel[ruta] and veredictoNivel[ruta][nivel]
 			local queda = false
@@ -300,7 +324,10 @@ local function todo(context, modo)
 					plan.rechazar[#plan.rechazar + 1] = foto
 					plan.seRechaza[foto] = true
 				else
-					if v == 'dudosa' then plan.dudosas[#plan.dudosas + 1] = foto end
+					if v == 'dudosa' then
+						plan.dudosas[#plan.dudosas + 1] = foto
+						if ojosCerrados[ruta] then plan.ojos[#plan.ojos + 1] = foto end
+					end
 					queda = true
 				end
 			end
@@ -326,7 +353,8 @@ local function todo(context, modo)
 		if not res then return nil, p end
 		for i, ruta in ipairs(tanda) do
 			if res[i] then
-				revelar[ruta] = Comun.mezclarIntensidad(revelarAjustes(res[i], datos[ruta].esJPG), datos[ruta].ds, Comun.intensidad(prefs))
+				revelar[ruta] = Correcciones.aplicar(Comun.mezclarIntensidad(revelarAjustes(res[i], datos[ruta].esJPG),
+					datos[ruta].ds, Comun.intensidad(prefs)), sesgo, datos[ruta].esJPG)
 			end
 		end
 		return true
@@ -339,6 +367,7 @@ local function todo(context, modo)
 
 	-- 3. Blanco y negro para repetidas (solo originales, sin rechazadas)
 	local bynTodas, grupoDe = {}, {} -- rutas candidatas; ruta -> grupo
+	local mejoresTodas = {} -- la mejor de cada tanda de casi iguales (gente mirando y sonriendo): 3 estrellas
 	local conOriginal = {}
 	for _, ruta in ipairs(suave.sigue) do if original[ruta] then conOriginal[#conOriginal + 1] = ruta end end
 	if #conOriginal >= 3 and not soloRechazar then
@@ -350,7 +379,9 @@ local function todo(context, modo)
 		else
 			for i, fila in pairs(res) do
 				local ruta = conOriginal[i]
-				if ruta and original[ruta] then
+				if ruta and original[ruta] and fila.mejor == '1' then
+					mejoresTodas[#mejoresTodas + 1] = ruta
+				elseif ruta and original[ruta] then
 					bynTodas[#bynTodas + 1] = ruta
 					grupoDe[ruta] = fila.grupo
 				end
@@ -371,8 +402,7 @@ local function todo(context, modo)
 		for i, ruta in ipairs(tanda) do
 			local r = res[i]
 			if r and r.CropLeft then
-				recorte[ruta] = { CropLeft = r.CropLeft, CropTop = r.CropTop, CropRight = r.CropRight,
-					CropBottom = r.CropBottom, CropAngle = r.CropAngle, CropConstrainAspectRatio = true }
+				recorte[ruta] = E.ajustesRecorte(r) -- recorte, o Upright vertical si las verticales se juntan
 			end
 		end
 		return true
@@ -448,6 +478,41 @@ local function todo(context, modo)
 			end
 		end
 		plan.nGrupos = nGrupos
+		-- estrellas: solo a las que no tienen ya (no se pisa lo que puso el fotografo)
+		plan.estrellas = {}
+		for _, ruta in ipairs(mejoresTodas) do
+			local foto = original[ruta]
+			if not plan.seRechaza[foto] and (foto:getRawMetadata('rating') or 0) == 0 then
+				plan.estrellas[#plan.estrellas + 1] = foto
+			end
+		end
+		-- retoque de piel: las que no se rechazan y tienen una cara grande (y no lo tenian de antes)
+		plan.piel, plan.pielSet = {}, {}
+		for _, ruta in ipairs(rutas) do
+			if (datos[ruta].cara or 0) >= Piel.CARA_MINIMA and not Piel.yaTiene(datos[ruta].ds) then
+				for _, foto in ipairs(fotosDe[ruta]) do
+					if not plan.seRechaza[foto] then
+						plan.piel[#plan.piel + 1] = foto
+						plan.pielSet[foto] = true
+					end
+				end
+			end
+		end
+		-- sujeto y cielo: solo la original (se escribe la lista de mascaras que ya tenia + las nuestras)
+		plan.luz, plan.luzSet = {}, {}
+		for _, ruta in ipairs(rutas) do
+			local foto = original[ruta]
+			if foto and not plan.seRechaza[foto] and (datos[ruta].sujeto or datos[ruta].cielo) then
+				local ya = Mascaras.nombres(datos[ruta].ds)
+				local q = {}
+				if datos[ruta].sujeto and not ya[Mascaras.SUJETO] then q.sujeto = datos[ruta].sujeto end
+				if datos[ruta].cielo and not ya[Mascaras.CIELO] then q.cielo = true end
+				if q.sujeto or q.cielo then
+					plan.luz[#plan.luz + 1] = foto
+					plan.luzSet[foto] = q
+				end
+			end
+		end
 		return plan
 	end
 
@@ -457,6 +522,7 @@ local function todo(context, modo)
 	local p = LrBinding.makePropertyTable(context)
 	p.nivelRechazo = math.max(1, math.min(5, tonumber(prefs.todoNivelRechazo) or 3))
 	p.nivelRescate = math.max(1, math.min(5, tonumber(prefs.todoNivelRescate) or 3))
+	p.nivelPiel = Piel.nivel(prefs.todoNivelPiel)
 	local NOMBRES = { 'muy suave', 'suave', 'normal', 'estricta', 'muy estricta' }
 	local plan
 	local function actualizar()
@@ -467,24 +533,45 @@ local function todo(context, modo)
 		plan = calcular(nR, nS)
 		p.t1 = string.format('1. Rechazar %d fotos malas (bandera X, colección "%s"); %d dudosas a "%s" sin tocarlas',
 			#plan.rechazar - ((p.rescatar ~= false) and plan.nRescates or 0), COL_RECHAZADAS, #plan.dudosas, COL_DUDOSAS)
+			.. (#plan.ojos > 0 and string.format(' (%d con ojos cerrados, también en "%s")', #plan.ojos, COL_OJOS) or '')
 		p.n1 = 'Intensidad: ' .. NOMBRES[nR]
 		p.t2 = string.format('2. Editar con After RAW %d fotos', plan.nRevelar)
-		p.t3 = string.format('3. Pasar %d fotos a blanco y negro (%d tandas de repetidas, nunca la más nítida)', #plan.byn, plan.nGrupos)
+		p.t3 = string.format('3. Repetidas: 3 estrellas a la mejor de cada tanda (%d, todos mirando y sonriendo) y pasar %d '
+			.. 'a blanco y negro (%d tandas, nunca la mejor)', #plan.estrellas, #plan.byn, plan.nGrupos)
 		p.t4 = string.format('4. Encuadrar %d fotos (colección "%s")', plan.nRecorte, COL_ENCUADRE)
 		p.t5 = string.format('5. La imagen dentro de la imagen: %d de las malas tienen una cara nítida; no se rechazan, '
 			.. 'se editan y se recortan a esa cara (+ %d copias virtuales)', plan.nRescates, plan.nCopias)
 		p.n5 = 'Exigencia con la nitidez de la cara: ' .. NOMBRES[nS]
+		local nP = Piel.nivel(p.nivelPiel)
+		if p.nivelPiel ~= nP then p.nivelPiel = nP end
+		p.t6 = string.format('6. Piel suave en las caras: %d fotos (textura más baja y ojeras más suaves; colección "%s")',
+			#plan.piel, Piel.COLECCION)
+		p.n6 = 'Nivel: ' .. Piel.NOMBRES[nP]
+		local nS2, nC = 0, 0
+		for _, q in pairs(plan.luzSet) do
+			if q.sujeto then nS2 = nS2 + 1 end
+			if q.cielo then nC = nC + 1 end
+		end
+		p.t7 = string.format('7. Luz con máscaras IA: aclarar el sujeto a contraluz en %d fotos y bajar el cielo quemado en %d (colección "%s")',
+			nS2, nC, Mascaras.COLECCION)
 	end
 	actualizar()
 	p:addObserver('nivelRechazo', actualizar)
 	p:addObserver('nivelRescate', actualizar)
 	p:addObserver('rescatar', actualizar)
+	p:addObserver('nivelPiel', actualizar)
 	p.ajusteFinal = prefs.preset or ''
 	p.rechazar = hayCalidad and (soloRechazar or prefs.todoRechazar ~= false)
 	p.revelar = next(revelar) ~= nil and prefs.todoRevelar ~= false
-	p.byn = #bynTodas > 0 and prefs.todoByn ~= false
+	p.byn = (#bynTodas > 0 or #mejoresTodas > 0) and prefs.todoByn ~= false
 	p.encuadrar = next(recorte) ~= nil and prefs.todoEncuadrar ~= false
 	p.rescatar = next(candidatos) ~= nil and prefs.todoRescatar ~= false
+	local hayPiel = false
+	for _, ruta in ipairs(rutas) do if (datos[ruta].cara or 0) >= Piel.CARA_MINIMA then hayPiel = true; break end end
+	p.piel = hayPiel and prefs.todoPiel ~= false
+	local hayLuz = false
+	for _, ruta in ipairs(rutas) do if datos[ruta].sujeto or datos[ruta].cielo then hayLuz = true; break end end
+	p.luz = hayLuz and prefs.todoLuz ~= false
 
 	local notas = {}
 	if yaRechazadas > 0 then notas[#notas + 1] = yaRechazadas .. ' ya estaban rechazadas: no se tocan.' end
@@ -492,10 +579,11 @@ local function todo(context, modo)
 	if #recortadas > 0 and not soloRechazar then notas[#notas + 1] = #recortadas .. ' ya tenían recorte y no se encuadran.' end
 	if otras > 0 then notas[#notas + 1] = otras .. ' videos u otros formatos se saltean.' end
 	if not soloRechazar and Comun.intensidad(prefs) < 1 then
-		notas[#notas + 1] = string.format('Intensidad del revelado: %d %% (se cambia en Archivo > Gestor de plugins > After RAW).', math.floor(Comun.intensidad(prefs) * 100 + 0.5))
+		notas[#notas + 1] = string.format('Intensidad del revelado: %d %% (se cambia en Mi estilo).', math.floor(Comun.intensidad(prefs) * 100 + 0.5))
 	end
 	if not presetByN and #bynTodas > 0 then notas[#notas + 1] = 'No encontré tu preset "' .. E.PRESET_BYN .. '": el B&N usa el de Lightroom con tono automático.' end
 	for _, a in ipairs(avisos) do notas[#notas + 1] = a end
+	if textoSesgo then notas[#notas + 1] = textoSesgo end
 
 	local function deslizador(clave, texto, activo)
 		return f:row {
@@ -525,10 +613,19 @@ local function todo(context, modo)
 			f:popup_menu { value = LrView.bind 'ajusteFinal', items = (Comun.opcionesPreset(prefs.preset)), width_in_chars = 40,
 				enabled = LrView.bind 'revelar' },
 		})
-		fila(f:checkbox { value = LrView.bind 'byn', enabled = #bynTodas > 0, title = LrView.bind 't3', width_in_chars = 95 })
+		fila(f:checkbox { value = LrView.bind 'byn', enabled = #bynTodas > 0 or #mejoresTodas > 0, title = LrView.bind 't3', width_in_chars = 95 })
 		fila(f:checkbox { value = LrView.bind 'encuadrar', enabled = next(recorte) ~= nil, title = LrView.bind 't4', width_in_chars = 95 })
 		fila(f:checkbox { value = LrView.bind 'rescatar', enabled = next(candidatos) ~= nil, title = LrView.bind 't5', width_in_chars = 95 })
 		fila(deslizador('nivelRescate', 'n5', next(candidatos) ~= nil))
+		fila(f:checkbox { value = LrView.bind 'piel', enabled = hayPiel, title = LrView.bind 't6', width_in_chars = 95 })
+		fila(f:row {
+			f:spacer { width = 22 },
+			f:static_text { title = 'suave', enabled = hayPiel },
+			f:slider { value = LrView.bind 'nivelPiel', min = 1, max = 3, integral = true, width = 160, enabled = hayPiel },
+			f:static_text { title = 'fuerte', enabled = hayPiel },
+			f:static_text { title = LrView.bind 'n6', width_in_chars = 34, enabled = hayPiel },
+		})
+		fila(f:checkbox { value = LrView.bind 'luz', enabled = hayLuz, title = LrView.bind 't7', width_in_chars = 95 })
 		fila(f:static_text { title = 'Las rechazadas se saltean en 2, 3 y 4 (salvo las rescatadas en 5). No se borra nada.\n'
 			.. 'Todo queda en un solo paso del historial: un Ctrl+Z lo deshace entero (las copias virtuales, otro).', fill_horizontal = 1 })
 	end
@@ -536,30 +633,81 @@ local function todo(context, modo)
 		fila(f:static_text { title = table.concat(notas, '\n'), fill_horizontal = 1, width_in_chars = 70, height_in_lines = math.min(#notas + 2, 12) })
 	end
 	local contenido = f:column(filas)
-	local respuesta = LrDialogs.presentModalDialog { title = TITULO, contents = contenido,
-		actionVerb = soloRechazar and 'Rechazar' or 'Hacer todo', cancelVerb = 'Cancelar' }
+	local cine = false -- ajuste final "Estilo cine"
+	local respuesta
+	if Ganchos.confirmar and not soloRechazar then
+		-- viene de la ventana en modo noche: el mismo resumen se muestra y se confirma alla (sin dialogo gris).
+		-- Se mandan los conteos de cada combinacion de los dos deslizadores para que la ventana los muestre al moverlos.
+		local combos = {}
+		for nR = 1, 5 do
+			for nS = 1, 5 do
+				local pl = calcular(nR, nS)
+				combos[#combos + 1] = { nR = nR, nS = nS, rechazar = #pl.rechazar, dudosas = #pl.dudosas,
+					nRescates = pl.nRescates, nCopias = pl.nCopias, nRevelar = pl.nRevelar, byn = #pl.byn,
+					nGrupos = pl.nGrupos, nRecorte = pl.nRecorte, nPiel = #pl.piel, nLuz = #pl.luz }
+			end
+		end
+		local habilitado = { rechazar = hayCalidad and true or false, revelar = next(revelar) ~= nil, byn = #bynTodas > 0 or #mejoresTodas > 0,
+			encuadrar = next(recorte) ~= nil, rescatar = next(candidatos) ~= nil, piel = hayPiel, luz = hayLuz }
+		local ok, r = LrTasks.pcall(Ganchos.confirmar, {
+			titulo = TITULO, nFotos = #rutas, combos = combos, habilitado = habilitado, notas = notas,
+			colRechazadas = COL_RECHAZADAS, colDudosas = COL_DUDOSAS, colEncuadre = COL_ENCUADRE,
+			presets = Comun.opcionesPreset(prefs.preset),
+			valores = { rechazar = p.rechazar and true or false, revelar = p.revelar and true or false,
+				byn = p.byn and true or false, encuadrar = p.encuadrar and true or false,
+				rescatar = p.rescatar and true or false, nivelRechazo = p.nivelRechazo, nivelRescate = p.nivelRescate,
+				ajusteFinal = p.ajusteFinal or '', piel = p.piel and true or false, nivelPiel = p.nivelPiel,
+				luz = p.luz and true or false },
+		})
+		if not ok or type(r) ~= 'table' then return end -- cancelado, ventana cerrada o sin respuesta: no se toca nada
+		local function nivel(v, antes) return math.max(1, math.min(5, math.floor((tonumber(v) or antes) + 0.5))) end
+		p.nivelRechazo = nivel(r.nivelRechazo, p.nivelRechazo)
+		p.nivelRescate = nivel(r.nivelRescate, p.nivelRescate)
+		p.rechazar = habilitado.rechazar and r.rechazar == true
+		p.revelar = habilitado.revelar and r.revelar == true
+		p.byn = habilitado.byn and r.byn == true
+		p.encuadrar = habilitado.encuadrar and r.encuadrar == true
+		p.rescatar = habilitado.rescatar and r.rescatar == true
+		p.piel = habilitado.piel and r.piel == true
+		p.luz = habilitado.luz and r.luz == true
+		p.nivelPiel = Piel.nivel(r.nivelPiel or p.nivelPiel)
+		if type(r.ajusteFinal) == 'string' then p.ajusteFinal = r.ajusteFinal end
+		respuesta = 'ok'
+	else
+		respuesta = LrDialogs.presentModalDialog { title = TITULO, contents = contenido,
+			actionVerb = soloRechazar and 'Rechazar' or 'Hacer todo', cancelVerb = 'Cancelar' }
+	end
 	if respuesta ~= 'ok' then return end
 	actualizar()
 	if not soloRechazar then
 		prefs.preset = p.ajusteFinal or ''
-		if prefs.preset ~= '' and p.revelar then
-			preset = Comun.ajusteFinal(prefs.preset)
+		if prefs.preset == CineNucleo.VALOR then
+			cine = p.revelar -- no es un preset de Lightroom: lo aplica CineNucleo despues del revelado
+		elseif prefs.preset ~= '' and p.revelar then
+			preset = E.buscarPreset(prefs.preset)
 			if not preset then
 				LrDialogs.message(TITULO, 'No encontré el ajuste "' .. prefs.preset .. '" en tu Lightroom: se edita sin ajuste final.', 'warning')
 			end
 		end
 	end
 	if soloRechazar then
-		p.revelar, p.byn, p.encuadrar, p.rescatar = false, false, false, false
+		p.revelar, p.byn, p.encuadrar, p.rescatar, p.piel, p.luz = false, false, false, false, false, false
 		prefs.todoNivelRechazo = p.nivelRechazo
 	else
 		prefs.todoRechazar, prefs.todoRevelar, prefs.todoByn, prefs.todoEncuadrar = p.rechazar, p.revelar, p.byn, p.encuadrar
 		prefs.todoRescatar, prefs.todoNivelRechazo, prefs.todoNivelRescate = p.rescatar, p.nivelRechazo, p.nivelRescate
+		prefs.todoPiel, prefs.todoNivelPiel, prefs.todoLuz = p.piel, Piel.nivel(p.nivelPiel), p.luz
 	end
-	if not (p.rechazar or p.revelar or p.byn or p.encuadrar or p.rescatar) then return end
+	if not (p.rechazar or p.revelar or p.byn or p.encuadrar or p.rescatar or p.piel or p.luz) then return end
 
 	-- lo que vale con los niveles elegidos
 	local rechazar, dudosas, seRechaza, byn, rescates = plan.rechazar, plan.dudosas, plan.seRechaza, plan.byn, plan.rescates
+	local ojos = plan.ojos
+	local estrellas = p.byn and plan.estrellas or {}
+	local pielSet = p.piel and plan.pielSet or {}
+	local luzSet = p.luz and plan.luzSet or {}
+	local nivelPiel = Piel.nivel(p.nivelPiel)
+	local presetPiel = p.piel and Piel.preset(nivelPiel) or nil -- nil: se escribe la mascara directo en cada foto
 
 	-- rescatadas: la original no se rechaza; se edita como las demas y se recorta a la cara mas nitida
 	local rescata = {} -- foto original -> ruta
@@ -571,13 +719,31 @@ local function todo(context, modo)
 	local esByN = {}
 	if p.byn then for _, ruta in ipairs(byn) do esByN[ruta] = true end end
 
-	local progreso2 = LrProgressScope { title = TITULO, functionContext = context }
+	-- Estilo cine como ajuste final: se miden las sombras antes de escribir (igual que el comando suelto)
+	local cineSat, cineYa, cineFotos = nil, {}, {}
+	if cine then
+		local progresoCine = Ganchos.progresoScope { title = TITULO, functionContext = context }
+		progresoCine:setCaption('Estilo cine: mirando las sombras')
+		progresoCine:setIndeterminate()
+		local medir, orient = {}, {}
+		for _, ruta in ipairs(rutas) do
+			if revelar[ruta] then medir[#medir + 1] = ruta; orient[ruta] = datos[ruta].orientacion end
+		end
+		cineSat = CineNucleo.medirSombras(prefs, medir, orient) -- si falla, van con el teal normal
+		cineYa = CineNucleo.yaTienen(catalogo)
+		local cancelado = progresoCine:isCanceled()
+		progresoCine:done()
+		if cancelado then return end
+	end
+
+	local progreso2 = Ganchos.progresoScope { title = TITULO, functionContext = context }
 	progreso2:setCaption('Aplicando los cambios')
 	progreso2:setIndeterminate()
-	local listas = { rechazadas = {}, dudosas = {}, encuadre = {}, byn = {}, rescate = {} }
+	local listas = { rechazadas = {}, dudosas = {}, encuadre = {}, byn = {}, rescate = {}, ojos = {}, estrellas = {}, piel = {}, luz = {} }
 	local editadas = 0
+	local editadasFotos, jpgDe = {}, {} -- para anotar lo que quedo y aprender de lo que corrijas despues
 	local copiasPendientes = {} -- { foto, ruta, r, base }: copias virtuales del paso 5, se crean despues
-	local paraBalance = {} -- RAW revelados con color (sin las que pasan a B&N): balance por la piel despues
+	local paraBalance = {} -- RAW revelados con color (sin B&N ni Estilo cine): balance por la piel despues
 	local estado = catalogo:withWriteAccessDo(TITULO, function()
 		if p.rechazar then
 			for _, foto in ipairs(rechazar) do
@@ -587,25 +753,54 @@ local function todo(context, modo)
 				end
 			end
 			listas.dudosas = dudosas
+			listas.ojos = ojos
 		elseif hayCalidad then
 			listas.dudosas = dudosas
+			listas.ojos = ojos
 		end
 		for _, ruta in ipairs(rutas) do
 			for _, foto in ipairs(fotosDe[ruta]) do
 				if not (p.rechazar and seRechaza[foto]) or rescata[foto] then
 					local a = revelar[ruta]
 					if p.revelar and a then
+						local okDs, dsAntes = false, nil
+						if cine then okDs, dsAntes = pcall(function() return foto:getDevelopSettings() end) end
 						foto:applyDevelopSettings(a, 'After RAW')
 						if preset then
-							preset(foto) -- el ajuste del usuario va despues del revelado
-							-- el ajuste final suele traer exposicion (y balance) fijos: se vuelve a poner la del modelo
+							foto:applyDevelopPreset(preset, _PLUGIN) -- el ajuste del usuario va despues del revelado
+							-- y manda en lo que define (tono, color, nitidez), salvo la luz de cada foto: si el ajuste
+							-- trae exposicion fija, se vuelve a poner la del modelo (2026-12-10)
 							local luz = luzDeLaFoto(a)
 							if next(luz) then foto:applyDevelopSettings(luz, 'After RAW: exposición de cada foto') end
 						end
+						if cine and not cineYa[foto] then -- suma sobre lo que queda despues del revelado
+							local base = {}
+							-- dentro de withWriteAccessDo getDevelopSettings suele fallar: si falla, lo que se leyo antes
+							for k, v in pairs((okDs and dsAntes) or datos[ruta].ds or {}) do base[k] = v end
+							for k, v in pairs(a) do base[k] = v end
+							foto:applyDevelopSettings(CineNucleo.ajustes(base, cineSat and cineSat[ruta]), 'Estilo cine')
+							cineFotos[#cineFotos + 1] = foto
+						end
 						editadas = editadas + 1
-						if not datos[ruta].esJPG and not (esByN[ruta] and foto == original[ruta]) then
+						editadasFotos[#editadasFotos + 1] = foto
+						if datos[ruta].esJPG then jpgDe[foto] = true end
+						if not datos[ruta].esJPG and not cine and not (esByN[ruta] and foto == original[ruta]) then
 							paraBalance[#paraBalance + 1] = foto
 						end
+					end
+					-- mascaras IA, despues del revelado y su ajuste final. Las que se escriben como lista (sujeto, cielo,
+					-- y la piel si no hay ajuste del plugin) van solo en la original: la lista parte de la que ya tenia
+					local nuevas, q = {}, luzSet[foto]
+					if q then
+						if q.sujeto then nuevas[#nuevas + 1] = Mascaras.sujeto(q.sujeto) end
+						if q.cielo then nuevas[#nuevas + 1] = Mascaras.cielo() end
+						listas.luz[#listas.luz + 1] = foto
+					end
+					if pielSet[foto] and not presetPiel and foto == original[ruta] then nuevas[#nuevas + 1] = Piel.correccion(nivelPiel) end
+					if #nuevas > 0 then foto:applyDevelopSettings(Mascaras.lista(datos[ruta].ds, nuevas), 'After RAW: máscaras') end
+					if pielSet[foto] and (presetPiel or foto == original[ruta]) then
+						if presetPiel then foto:applyDevelopPreset(presetPiel, _PLUGIN) end -- un ajuste suma su mascara
+						listas.piel[#listas.piel + 1] = foto
 					end
 					if rescata[foto] then -- recorte a la cara (en lugar del encuadre automatico)
 						local base = p.revelar and a and E.exposicionValida(a.Exposure2012)
@@ -630,8 +825,16 @@ local function todo(context, modo)
 				end
 			end
 		end
-		for nombre, lista in pairs { [COL_RECHAZADAS] = listas.rechazadas, [COL_DUDOSAS] = listas.dudosas,
-				[COL_ENCUADRE] = listas.encuadre, [COL_BYN] = listas.byn, [Rescate.COLECCION] = listas.rescate } do
+		for _, foto in ipairs(estrellas) do
+			foto:setRawMetadata('rating', 3)
+			listas.estrellas[#listas.estrellas + 1] = foto
+		end
+		if #cineFotos > 0 then
+			local col = catalogo:createCollection(CineNucleo.COLECCION, nil, true)
+			if col then col:addPhotos(cineFotos) end
+		end
+		for nombre, lista in pairs { [COL_RECHAZADAS] = listas.rechazadas, [COL_DUDOSAS] = listas.dudosas, [COL_OJOS] = listas.ojos, [COL_MEJORES] = listas.estrellas,
+				[COL_ENCUADRE] = listas.encuadre, [COL_BYN] = listas.byn, [Rescate.COLECCION] = listas.rescate, [Piel.COLECCION] = listas.piel, [Mascaras.COLECCION] = listas.luz } do
 			if #lista > 0 then
 				local col = E.coleccion(catalogo, nombre)
 				if col then col:addPhotos(lista) end
@@ -647,7 +850,7 @@ local function todo(context, modo)
 	-- 2 (segunda pasada): balance de blancos por la piel de las caras
 	local balanceadas, problemaBalance = 0, nil
 	if Comun.BALANCE_POR_PIEL and not Comun.MODELO_PONE_BALANCE and #paraBalance > 0 and Comun.intensidad(prefs) > 0 then
-		local progresoPiel = LrProgressScope { title = TITULO, functionContext = context }
+		local progresoPiel = Ganchos.progresoScope { title = TITULO, functionContext = context }
 		progresoPiel:setCaption('Balance por la piel: preparando')
 		progresoPiel:setIndeterminate()
 		local ok, n, p2 = LrTasks.pcall(balancePorPiel, context, catalogo, prefs, paraBalance, progresoPiel)
@@ -655,12 +858,15 @@ local function todo(context, modo)
 		if ok then balanceadas, problemaBalance = n or 0, p2 else problemaBalance = tostring(n) end
 	end
 
+	-- anotar lo que After RAW dejo en cada foto editada (despues del balance por la piel)
+	if #editadasFotos > 0 then LrTasks.pcall(Correcciones.registrar, catalogo, editadasFotos, jpgDe) end
+
 	-- 5 (segunda parte): copias virtuales para la segunda o tercera cara nitida de una foto. Se crean de la
 	-- original ya editada y recortada, y despues se les pone su propio recorte.
 	local copias, fallidas = {}, 0
 	if #copiasPendientes > 0 then
 		Rescate.prepararVista()
-		local progreso3 = LrProgressScope { title = TITULO, functionContext = context }
+		local progreso3 = Ganchos.progresoScope { title = TITULO, functionContext = context }
 		for i, c in ipairs(copiasPendientes) do
 			if progreso3:isCanceled() then break end
 			progreso3:setCaption(string.format('Creando copia virtual %d de %d', i, #copiasPendientes))
@@ -685,10 +891,12 @@ local function todo(context, modo)
 
 	if soloRechazar then
 		LrDialogs.showBezel(string.format('%d rechazadas, %d dudosas para revisar', #listas.rechazadas, #listas.dudosas))
-		return
+		return { rechazadas = #listas.rechazadas, dudosas = #listas.dudosas }
 	end
 	local msg = string.format('%d rechazadas, %d editadas, %d B&N, %d encuadradas, %d rescatadas (+%d copias)',
 		#listas.rechazadas, editadas, #listas.byn, #listas.encuadre, #listas.rescate, #copias)
+	if #listas.piel > 0 then msg = msg .. string.format(', %d con piel suave', #listas.piel) end
+	if #listas.luz > 0 then msg = msg .. string.format(', %d con máscaras de sujeto o cielo', #listas.luz) end
 	if balanceadas > 0 then msg = msg .. string.format(', %d con balance por la piel', balanceadas) end
 	if problemaBalance then
 		LrDialogs.message(TITULO, 'No se pudo ajustar el balance por la piel (quedó el de tu ajuste final):\n\n'
@@ -700,6 +908,9 @@ local function todo(context, modo)
 	else
 		LrDialogs.showBezel(msg)
 	end
+	-- conteos para la pestaña "Progreso" de la ventana (Ventana.lua); los comandos sueltos lo ignoran
+	return { rechazadas = #listas.rechazadas, dudosas = #listas.dudosas, editadas = editadas, byn = #listas.byn,
+		encuadradas = #listas.encuadre, rescatadas = #listas.rescate, copias = #copias, fallidas = fallidas, piel = #listas.piel, luz = #listas.luz }
 end
 
 return todo
