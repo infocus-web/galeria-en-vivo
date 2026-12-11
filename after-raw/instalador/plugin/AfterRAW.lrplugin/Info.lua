@@ -7,7 +7,7 @@ return {
 	-- Biblioteca > Extras de plugin
 	LrLibraryMenuItems = {
 		{ title = 'Abrir After RAW…', file = 'AbrirNoche.lua' },
-		{ title = 'Todo en un clic', file = 'TodoEnUnClic.lua', enabledWhen = 'photosAvailable' },
+		{ title = '⚡ Todo en un clic', file = 'TodoEnUnClic.lua', enabledWhen = 'photosAvailable' },
 		{ title = '★ Aprender de mis ediciones (fotos seleccionadas)', file = 'Aprender.lua', enabledWhen = 'photosSelected' },
 		{ title = 'Rechazar fotos malas', file = 'RechazarFotos.lua', enabledWhen = 'photosAvailable' },
 		{ title = 'La imagen dentro de la imagen', file = 'ImagenDentro.lua', enabledWhen = 'photosAvailable' },
@@ -20,7 +20,7 @@ return {
 	-- Archivo > Extras de plugin (sirve tambien desde Revelar)
 	LrExportMenuItems = {
 		{ title = 'Abrir After RAW…', file = 'AbrirNoche.lua' },
-		{ title = 'Todo en un clic', file = 'TodoEnUnClic.lua', enabledWhen = 'photosAvailable' },
+		{ title = '⚡ Todo en un clic', file = 'TodoEnUnClic.lua', enabledWhen = 'photosAvailable' },
 		{ title = '★ Aprender de mis ediciones (fotos seleccionadas)', file = 'Aprender.lua', enabledWhen = 'photosSelected' },
 		{ title = 'Rechazar fotos malas', file = 'RechazarFotos.lua', enabledWhen = 'photosAvailable' },
 		{ title = 'La imagen dentro de la imagen', file = 'ImagenDentro.lua', enabledWhen = 'photosAvailable' },
