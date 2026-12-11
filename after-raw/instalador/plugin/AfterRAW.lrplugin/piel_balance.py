@@ -99,7 +99,7 @@ def main():
             partes = linea.rstrip('\r\n').split('\t')
             if len(partes) >= 4:
                 filas.append((partes[0], partes[1], partes[2], float(partes[3])))
-    detector = cv2.FaceDetectorYN.create(MODELO, '', (320, 320), 0.8)
+    detector = cv2.FaceDetectorYN.create(MODELO, '', (320, 320), 0.7)
     por_escena = {}  # escena -> [mired objetivo de cada cara]
     luz_escena = {}  # escena -> [L* de la piel de cada foto]
     mired_actual = {}  # escena -> [mired con el que se exporto]

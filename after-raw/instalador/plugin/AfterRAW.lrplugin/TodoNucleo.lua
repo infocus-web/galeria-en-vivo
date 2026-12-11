@@ -219,15 +219,26 @@ end
 
 local function balancePorPiel(context, catalogo, prefs, fotos, progreso)
 	local LrExportSession = import 'LrExportSession'
+	-- registro de la ultima pasada (2026-12-11: en el acto del jardin no dejo ningun paso y no se sabia por que)
+	local reg = {}
+	local function anotar(...) reg[#reg + 1] = string.format(...) end
+	local function guardar()
+		local fh = io.open(LrPathUtils.child(LrPathUtils.getStandardFilePath('temp'), 'after_raw_piel_registro.txt'), 'w')
+		if fh then fh:write(os.date('%Y-%m-%d %H:%M:%S'), '\n', table.concat(reg, '\n'), '\n'); fh:close() end
+	end
 	local lista = {}
+	local sinTemp = 0
 	for _, foto in ipairs(fotos) do
 		local ok, ds = pcall(function() return foto:getDevelopSettings() end)
 		local hora = foto:getRawMetadata('dateTimeOriginal') or foto:getRawMetadata('dateTime') or 0
 		if ok and ds and tonumber(ds.Temperature) then
 			lista[#lista + 1] = { foto = foto, hora = hora, temp = tonumber(ds.Temperature), exp = tonumber(ds.Exposure2012) }
+		else
+			sinTemp = sinTemp + 1
 		end
 	end
-	if #lista == 0 then return 0 end
+	anotar('fotos: %d, con temperatura legible: %d, sin: %d', #fotos, #lista, sinTemp)
+	if #lista == 0 then guardar(); return 0 end
 	table.sort(lista, function(x, y) return x.hora < y.hora end)
 	local escenas, escena = {}, nil
 	for i, f in ipairs(lista) do
@@ -273,7 +284,8 @@ local function balancePorPiel(context, catalogo, prefs, fotos, progreso)
 	progreso:setCaption('Balance por la piel: midiendo las caras')
 	local res, problema = correrTsv(prefs.python, { Comun.script('piel_balance.py') }, lineas)
 	LrFileUtils.delete(carpeta)
-	if not res then return nil, problema end
+	anotar('exportadas para medir: %d', #lineas)
+	if not res then anotar('piel_balance.py fallo: %s', tostring(problema)); guardar(); return nil, problema end
 	local tempEscena, evEscena = {}, {}
 	for i, f in ipairs(filas) do
 		local t = res[i] and tonumber(res[i].Temperature)
@@ -281,7 +293,11 @@ local function balancePorPiel(context, catalogo, prefs, fotos, progreso)
 		local ev = res[i] and tonumber(res[i].Exposicion)
 		if ev and ev < 0 then evEscena[f.escena] = ev end
 	end
-	if not next(tempEscena) and not next(evEscena) then return 0 end -- sin caras: queda como estaba
+	local nT, nE = 0, 0
+	for _ in pairs(tempEscena) do nT = nT + 1 end
+	for e, v in pairs(evEscena) do nE = nE + 1; anotar('escena %s: bajar %.2f EV', tostring(e), v) end
+	anotar('escenas con temperatura por la piel: %d, con piel quemada: %d', nT, nE)
+	if not next(tempEscena) and not next(evEscena) then guardar(); return 0 end -- sin caras: queda como estaba
 	local k = Comun.intensidad(prefs) -- Mi estilo > Intensidad: parte de la correccion, en mired
 	-- la piel dice cuanto correr la escena entera (en mired, desde la mediana de la escena) y cada foto se corre eso
 	-- desde su propio balance: con el balance automatico cada foto tiene el suyo y no se aplana la escena. Con un
@@ -315,6 +331,8 @@ local function balancePorPiel(context, catalogo, prefs, fotos, progreso)
 			end
 		end
 	end, { timeout = 300 })
+	anotar('cambios escritos: %d', cambiadas)
+	guardar()
 	return cambiadas
 end
 
