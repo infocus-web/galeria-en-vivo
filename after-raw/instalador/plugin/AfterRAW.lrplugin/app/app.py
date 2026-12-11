@@ -111,7 +111,42 @@ class Manejador(BaseHTTPRequestHandler):
 
 
 AL_FRENTE = threading.Lock()
-MINIMIZADA = {}  # id(ventana) -> True mientras esta minimizada
+
+
+def _ventanas_propias():
+    """Ventanas visibles de este proceso (la de After RAW)."""
+    import ctypes
+    from ctypes import wintypes
+    u = ctypes.windll.user32
+    pid, hwnds = os.getpid(), []
+
+    @ctypes.WINFUNCTYPE(wintypes.BOOL, wintypes.HWND, wintypes.LPARAM)
+    def cada(hwnd, _):
+        dueño = wintypes.DWORD()
+        u.GetWindowThreadProcessId(hwnd, ctypes.byref(dueño))
+        if dueño.value == pid and u.IsWindowVisible(hwnd) and u.GetWindowTextLengthW(hwnd) > 0:
+            hwnds.append(hwnd)
+        return True
+
+    u.EnumWindows(cada, 0)
+    return hwnds
+
+
+def _traer_al_frente():
+    try:
+        import ctypes
+        u = ctypes.windll.user32
+        for hwnd in _ventanas_propias():
+            if u.IsIconic(hwnd):
+                u.ShowWindow(hwnd, 9)  # SW_RESTORE
+            # arriba de todo un instante y despues normal (sin quedar "siempre visible")
+            u.SetWindowPos(hwnd, -1, 0, 0, 0, 0, 0x0001 | 0x0002 | 0x0010)  # TOPMOST, sin mover ni activar
+            u.SetWindowPos(hwnd, -2, 0, 0, 0, 0, 0x0001 | 0x0002 | 0x0010)  # NOTOPMOST
+            u.SetForegroundWindow(hwnd)  # si Windows no lo deja, por lo menos queda adelante
+    except Exception:
+        pass
+    finally:
+        AL_FRENTE.release()
 
 
 class Api:
@@ -152,31 +187,13 @@ class Api:
         return ESTADO.encolar('confirmar', **limpio)
 
     def al_frente(self):
-        """Trae la ventana adelante (la usa el resumen para confirmar: si estaba minimizada o tapada por
-        Lightroom, nadie lo veia y a los 10 minutos se cancelaba sin aplicar nada).
-        1.19: en un hilo aparte y de a una vez. Dos llamadas seguidas (restore/show/on_top esperan al hilo de la
-        ventana) la dejaban "No responde" al terminar Todo en un clic. Restore solo si estaba minimizada."""
+        """Trae la ventana adelante (la usa el resumen para confirmar y el final de la corrida).
+        1.19: con la API de Windows (ctypes) y en un hilo aparte. NUNCA con window.on_top: pywebview pone TopMost
+        desde otro hilo y eso traba todo el proceso (lo reproduje: con on_top la ventana queda "No responde").
+        ctypes suelta el GIL mientras espera, asi el hilo de la ventana sigue atendiendo."""
         if not AL_FRENTE.acquire(blocking=False):
             return False  # ya hay una en curso
-
-        def traer():
-            try:
-                for w in webview.windows:
-                    if MINIMIZADA.get(id(w)):
-                        try:
-                            w.restore()
-                        except Exception:
-                            pass
-                    try:
-                        w.on_top = True
-                        time.sleep(1.5)
-                        w.on_top = False
-                    except Exception:
-                        pass
-            finally:
-                AL_FRENTE.release()
-
-        threading.Thread(target=traer, daemon=True).start()
+        threading.Thread(target=_traer_al_frente, daemon=True).start()
         return True
 
     def cerrar(self):
@@ -213,9 +230,6 @@ def main():
     ventana = webview.create_window(
         'After RAW', os.path.join(AQUI, 'ui', 'index.html'), js_api=Api(demo),
         width=760, height=840, min_size=(680, 600), background_color='#353535')
-    ventana.events.minimized += lambda *x: MINIMIZADA.__setitem__(id(ventana), True)
-    ventana.events.restored += lambda *x: MINIMIZADA.__setitem__(id(ventana), False)
-    ventana.events.maximized += lambda *x: MINIMIZADA.__setitem__(id(ventana), False)
     try:
         webview.start(private_mode=True)
     finally:
