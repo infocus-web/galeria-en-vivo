@@ -436,7 +436,6 @@ function irAAprender() {
   p.classList.remove('resalte'); void p.offsetWidth; p.classList.add('resalte');
 }
 $('btnAprenderArriba').addEventListener('click', irAAprender);
-$('btnAprenderTodo').addEventListener('click', irAAprender);
 $('apSel').addEventListener('click', () => aprender('seleccion'));
 $('apCol').addEventListener('click', () => aprender('coleccion'));
 $('apCrear').addEventListener('click', async () => {
