@@ -134,7 +134,12 @@ function Correcciones.revisar(catalogo)
 			local tocada = false
 			for _, k in ipairs(CLAVES) do
 				local a, b = antes[k], tonumber(ds[k])
-				if a and b and not (BALANCE[k] and ds.ConvertToGrayscale) then
+				-- 1.19: valores fuera de escala (el 1500 K / -150 de las fotos verdes) o saltos enormes no son
+				-- una correccion del fotografo: no se aprenden
+				local raro = a and b and k == 'Temperature' and (a < 2500 or b < 2500 or a > 12000 or b > 12000)
+					or a and b and k == 'Tint' and (math.abs(a) > 40 or math.abs(b) > 40)
+				if a and b and not raro and math.abs(b - a) > 3 * (TOPE[k] or 20) then raro = true end
+				if a and b and not raro and not (BALANCE[k] and ds.ConvertToGrayscale) then
 					local d = b - a
 					if math.abs(d) >= (UMBRAL[k] or 5) then tocada = true else d = 0 end
 					suma[k][1], suma[k][2] = suma[k][1] + d, suma[k][2] + 1

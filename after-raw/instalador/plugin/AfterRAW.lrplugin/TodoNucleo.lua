@@ -108,6 +108,10 @@ local function revelarAjustes(fila, esJPG)
 	local a = { WhiteBalance = 'Custom' }
 	for k, v in pairs(fila) do a[k] = tonumber(v) end
 	if esJPG or not Comun.MODELO_PONE_BALANCE then a.WhiteBalance, a.Temperature, a.Tint = nil, nil, nil end
+	-- 1.19: un balance fuera de escala (NaN, el -999999 de Lightroom, unidades equivocadas) no se escribe nunca
+	local t, m = a.Temperature, a.Tint
+	if t and (t ~= t or t < 2500 or t > 12000) then a.WhiteBalance, a.Temperature, a.Tint = nil, nil, nil end
+	if a.Tint and (m ~= m or m < -40 or m > 40) then a.Tint = nil end
 	return a
 end
 
@@ -137,6 +141,7 @@ end
 -- con lo ya revelado, piel_balance.py mide la piel y devuelve la temperatura de cada escena, y se escribe en
 -- todas las fotos de la escena. Es un paso aparte del historial. Devuelve cuantas fotos cambio, o nil y el problema.
 local MUESTRAS_ESCENA, CORTE_ESCENA = 12, 15 * 60
+local TEMP_MIN, TEMP_MAX, CAMBIO_MAX_TEMP = 2500, 12000, 1500
 local function balancePorPiel(context, catalogo, prefs, fotos, progreso)
 	local LrExportSession = import 'LrExportSession'
 	local lista = {}
@@ -204,6 +209,8 @@ local function balancePorPiel(context, catalogo, prefs, fotos, progreso)
 		for _, f in ipairs(lista) do
 			local t = tempEscena[f.escena]
 			if t and k < 1 then t = math.floor(1e6 / (1e6 / f.temp + k * (1e6 / t - 1e6 / f.temp)) / 10 + 0.5) * 10 end
+			-- topes de seguridad (1.19): temperatura razonable y nunca mas de 1500 K de diferencia con lo que tenia
+			if t and (t ~= t or t < TEMP_MIN or t > TEMP_MAX or math.abs(t - f.temp) > CAMBIO_MAX_TEMP) then t = nil end
 			if t and math.abs(t - f.temp) >= 10 then
 				f.foto:applyDevelopSettings({ WhiteBalance = 'Custom', Temperature = t }, 'After RAW: balance por la piel')
 				cambiadas = cambiadas + 1
@@ -709,7 +716,10 @@ local function todo(context, modo)
 	local pielSet = p.piel and plan.pielSet or {}
 	local luzSet = p.luz and plan.luzSet or {}
 	local nivelPiel = Piel.nivel(p.nivelPiel)
-	local presetPiel = p.piel and Piel.preset(nivelPiel) or nil -- nil: se escribe la mascara directo en cada foto
+	-- 1.19: NUNCA con un ajuste del plugin (addDevelopPresetForPlugin). Lightroom lo guarda con WhiteBalance "Custom"
+	-- y sin temperatura, y al volver a revelar la foto la lleva al minimo (1500 K, matiz -150): fotos verdes en
+	-- cintia y alex. La mascara de piel se escribe directo en cada foto, junto con las de sujeto y cielo.
+	local presetPiel = nil
 
 	-- rescatadas: la original no se rechaza; se edita como las demas y se recorta a la cara mas nitida
 	local rescata = {} -- foto original -> ruta
