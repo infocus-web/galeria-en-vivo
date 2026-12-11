@@ -153,3 +153,9 @@ button.aprenderBtn:hover { background: #f0bd38; border-color: #f0bd38; }
 input.num { width: 3.2em; padding: 2px 4px; text-align: center; background: inherit; color: inherit;
   border: 1px solid #555; border-radius: 4px; font: inherit; }
 input.num:disabled { opacity: .45; }
+
+/* 1.19: en la confirmacion el nombre no se monta sobre el deslizador y el valor siempre se ve
+   ("Repetidas (estrellas y B&N)" es mas largo que 150 px y el "1 de cada 3 · 12" quedaba afuera) */
+.cfNom { flex: none; width: auto; min-width: 150px; }
+.cfFila input[type=range].fino { flex: 1 1 60px; min-width: 60px; }
+.cfFila .cant { flex: none; white-space: nowrap; }
