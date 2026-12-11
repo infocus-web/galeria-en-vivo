@@ -33,5 +33,5 @@ return {
 
 	LrPluginInfoProvider = 'Ajustes.lua',
 	LrInitPlugin = 'Inicio.lua', -- al abrir Lightroom: avisa si hay una version nueva
-	VERSION = { major = 1, minor = 20, revision = 0, build = 0 }, -- la unica version del plugin (Comun y el instalador la leen de aca)
+	VERSION = { major = 1, minor = 21, revision = 0, build = 0 }, -- la unica version del plugin (Comun y el instalador la leen de aca)
 }
