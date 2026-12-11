@@ -226,11 +226,21 @@ local function balancePorPiel(context, catalogo, prefs, fotos, progreso)
 	end
 	if not next(tempEscena) then return 0 end -- sin caras en todo el evento: queda el balance del Ajuste final
 	local k = Comun.intensidad(prefs) -- Mi estilo > Intensidad: parte de la correccion, en mired
+	-- la piel dice cuanto correr la escena entera (en mired, desde la mediana de la escena) y cada foto se corre eso
+	-- desde su propio balance: con el balance automatico cada foto tiene el suyo y no se aplana la escena. Con un
+	-- balance igual en toda la escena da lo mismo que antes (todas a la temperatura de la piel).
+	local miredEscena, porEscena = {}, {}
+	for _, f in ipairs(lista) do
+		porEscena[f.escena] = porEscena[f.escena] or {}
+		table.insert(porEscena[f.escena], 1e6 / f.temp)
+	end
+	for e, v in pairs(porEscena) do table.sort(v); miredEscena[e] = v[math.floor((#v + 1) / 2)] end
 	local cambiadas = 0
 	catalogo:withWriteAccessDo(TITULO .. ': balance por la piel', function()
 		for _, f in ipairs(lista) do
 			local t = tempEscena[f.escena]
-			if t and k < 1 then t = math.floor(1e6 / (1e6 / f.temp + k * (1e6 / t - 1e6 / f.temp)) / 10 + 0.5) * 10 end
+			-- solo Temperature: el matiz queda el que tenia (el del automatico)
+			if t then t = math.floor(1e6 / (1e6 / f.temp + k * (1e6 / t - miredEscena[f.escena])) / 10 + 0.5) * 10 end
 			-- topes de seguridad (1.19): temperatura razonable y nunca mas de 1500 K de diferencia con lo que tenia
 			if t and (t ~= t or t < TEMP_MIN or t > TEMP_MAX or math.abs(t - f.temp) > CAMBIO_MAX_TEMP) then t = nil end
 			if t and math.abs(t - f.temp) >= 10 then
@@ -857,6 +867,12 @@ local function todo(context, modo)
 							-- trae exposicion fija, se vuelve a poner la del modelo (2026-12-10)
 							local luz = luzDeLaFoto(a)
 							if next(luz) then foto:applyDevelopSettings(luz, 'After RAW: exposición de cada foto') end
+						end
+						-- balance "Autom." de Lightroom en cada RAW (temperatura y matiz de su propia luz), en lugar del
+						-- balance fijo que pueda traer el Ajuste final (Pablo 2026-12-11: el fijo dejaba verdes las fotos
+						-- con tubos fluorescentes). Despues la piel afina la temperatura.
+						if Comun.BALANCE_AUTO and not Comun.MODELO_PONE_BALANCE and not datos[ruta].esJPG then
+							foto:applyDevelopSettings({ WhiteBalance = 'Auto' }, 'After RAW: balance automático')
 						end
 						if cine and not cineYa[foto] then -- suma sobre lo que queda despues del revelado
 							local base = {}

@@ -30,6 +30,11 @@ Comun.MODELO_PONE_BALANCE = false
 -- caras (piel_balance.py) y pone, por escena, la temperatura que deja la piel como en las ediciones de Pablo
 -- 2023-2025. false = no se hace (el balance queda el del Ajuste final).
 Comun.BALANCE_POR_PIEL = true
+-- Balance automatico por foto (Pablo 2026-12-11, "que analice cada foto y coloque el balance correcto"): despues
+-- del Ajuste final, cada RAW queda con el balance "Autom." de Lightroom (temperatura y matiz), asi un balance fijo
+-- del ajuste no tiñe de verde las fotos con tubos fluorescentes. Despues la piel solo afina la temperatura de cada
+-- foto (sin aplanar la escena) y el matiz queda el del automatico. false = el balance queda el del Ajuste final.
+Comun.BALANCE_AUTO = true
 
 -- Intensidad (Mi estilo, Pablo 2026-12-10): cuanto del cambio de After RAW se aplica en Todo en un clic.
 -- 100 = todo; 50 = la mitad del camino entre como estaba la foto y lo que calculo el modelo (exposicion y tono)
