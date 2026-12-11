@@ -150,6 +150,13 @@ function Correcciones.revisar(catalogo)
 	end
 	local res = { n = n, corregidas = corregidas, guardado = false }
 	if n < MIN_FOTOS or corregidas < MIN_CORREGIDAS then return res end
+	-- 1.19: si cambio casi todo, no son correcciones a mano: deshiciste la corrida (Ctrl+Z) o aplicaste otro ajuste
+	-- a todas. No se aprende nada y se olvida lo anotado (el registro nuevo se escribe al terminar esta corrida).
+	if corregidas > n * 0.6 then
+		LrFileUtils.delete(archivoRegistro(catalogo))
+		res.descartado = true
+		return res
+	end
 	local clave = claveCatalogo(catalogo)
 	local filas = {}
 	for _, f in ipairs(leerSesgos()) do if f.catalogo ~= clave then filas[#filas + 1] = f end end
