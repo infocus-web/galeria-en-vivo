@@ -52,9 +52,9 @@ export const ESTILOS: Record<string, EstiloEditorial> = {
       videos: [
         { titulo: 'After RAW de principio a fin: instalación y uso en Lightroom', url: '/videos/after-raw-completo.mp4' },
       ],
-      precio: '$ 25.000',
+      precio: '$ 16.500',
       periodo: 'por mes',
-      venta: { precio: 25000, diasPrueba: 30 },
+      venta: { precio: 16500, diasPrueba: 30 },
     },
   },
 };
