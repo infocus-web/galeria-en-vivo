@@ -310,7 +310,7 @@ def _cruza(r, b):
     return adentro and not entera
 
 
-def respetar_cuerpos(rect, vecinos, gente, W, H):
+def _respetar(rect, vecinos, gente, W, H):
     """Ajusta el recorte para que nadie de vecinos (la cara elegida y la gente a su misma distancia) cuya
     cabeza entre quede cortado: cabeza, brazos y manos enteros, y
     con dos o mas personas, hasta debajo de la cadera (como el recorte de Pablo en JPH08825). Lo centra en
@@ -332,9 +332,12 @@ def respetar_cuerpos(rect, vecinos, gente, W, H):
             if not pts:
                 continue
             mx, my = np.mean(pts, axis=0)
-            if not any(c[0] - 0.3 * c[2] <= mx <= c[0] + 1.3 * c[2] and c[1] - 0.3 * c[3] <= my <= c[1] + 1.3 * c[3]
-                       for c in vecinos):
+            suya = [c for c in vecinos
+                    if c[0] - 0.3 * c[2] <= mx <= c[0] + 1.3 * c[2] and c[1] - 0.3 * c[3] <= my <= c[1] + 1.3 * c[3]]
+            if not suya:
                 continue
+            # de perfil los hombros se ven angostos: la escala sale tambien de la cara (novia de DSC09003)
+            s = max(s, 1.6 * max(c[2] for c in suya))
             if r[0] - 0.15 * s <= mx <= r[2] + 0.15 * s and r[1] - 0.15 * s <= my <= r[3] + 0.15 * s:
                 cuerpos.append((p, s, my))
         if not cuerpos:
@@ -349,6 +352,13 @@ def respetar_cuerpos(rect, vecinos, gente, W, H):
         for p, s, _ in cuerpos:
             cajas += _cajas(p, s, CABEZA, 0.35, W, H)
             cajas += _cajas(p, s, BRAZOS, 0.22, W, H)
+            # la mano entera y lo que sostiene (ramo, copa): la pose marca muneca y nudillos, pero la mano y el
+            # ramo siguen mas abajo (DSC09003: el borde pasaba por los dedos de la novia y cortaba el ramo)
+            for i in (15, 16, 17, 18, 19, 20, 21, 22):
+                x, y, v = p[i]
+                if v >= 0.5 and 0 <= x <= W and 0 <= y <= H:
+                    cajas.append((max(0.0, x - 0.45 * s), max(0.0, y - 0.3 * s),
+                                  min(float(W), x + 0.45 * s), min(float(H), y + 0.9 * s)))
         if len(cuerpos) >= 2:
             for p, s, _ in cuerpos:
                 for i in CADERAS:
@@ -388,6 +398,13 @@ def respetar_cuerpos(rect, vecinos, gente, W, H):
             break
         r = nuevo
     if (r[2] - r[0]) * (r[3] - r[1]) > MAX_AREA * W * H:
+        return None
+    return r
+
+
+def respetar_cuerpos(rect, vecinos, gente, W, H):
+    r = _respetar(rect, vecinos, gente, W, H)
+    if r is None or (r[2] - r[0]) * (r[3] - r[1]) > MAX_AREA * W * H:
         return None
     return r
 
