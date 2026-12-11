@@ -185,9 +185,10 @@ def poses(img):
     return [[(q.x * W, q.y * H, q.visibility) for q in p] for p in r.pose_landmarks]
 
 
-def puntos_clave(img, cs, ps=None):
+def puntos_clave(img, cs, ps=None, pies=None):
     """Cajas (x0, y0, x1, y1) que el recorte no puede cortar: cabeza, codos, manos, rodillas y pies de las
-    personas importantes (las que tienen una cara detectada, o grandes si no hay caras)."""
+    personas importantes (las que tienen una cara detectada, o grandes si no hay caras).
+    pies: si es una lista, le agrega (y del pie mas bajo, escala) de cada persona de cuerpo entero."""
     H, W = img.shape[:2]
     ps = poses(img) if ps is None else ps
     cajas = []
@@ -219,6 +220,10 @@ def puntos_clave(img, cs, ps=None):
         caja(MANOS, 0.25, 0.25, 0.25, 0.25)
         caja(RODILLAS, 0.15, 0.15, 0.15, 0.15)
         caja(PIES, 0.25, 0.25, 0.15, 0.3)     # aire abajo de los pies
+        if pies is not None:
+            ys = [p[i][1] for i in PIES if p[i][2] >= 0.5 and 0 <= p[i][1] <= H and 0 <= p[i][0] <= W]
+            if ys:
+                pies.append((max(ys), s))
     return cajas
 
 
@@ -447,12 +452,13 @@ def calcular_recorte(img, ps=None):
     if ang0 is None or abs(ang0) < 0.4 or abs(ang0) > 5.5:
         ang0 = 0.0
     cs = [c for c in caras(img) if c[5] >= 0.75]
-    cajas = puntos_clave(img, cs, ps)
+    pies = []
+    cajas = puntos_clave(img, cs, ps, pies)
     # si al enderezar se pierden pies o manos, se endereza menos (y si ni derecha entra, no se toca)
     for ang in dict.fromkeys([ang0, ang0 * 2 / 3, ang0 / 3, 0.0]):
         if ang and abs(ang) < 0.4:
             continue
-        r = _recorte_con_angulo(img, ang, cs, cajas)
+        r = _recorte_con_angulo(img, ang, cs, cajas, pies)
         if r is None:
             continue
         cx, cy, w = r
@@ -467,7 +473,7 @@ def calcular_recorte(img, ps=None):
     return None
 
 
-def _recorte_con_angulo(img, ang, cs, cajas):
+def _recorte_con_angulo(img, ang, cs, cajas, pies=()):
     """(cx, cy, w) con ese giro, o None si con ese giro no entran los puntos clave."""
     H, W = img.shape[:2]
     prop = W / H
@@ -488,13 +494,21 @@ def _recorte_con_angulo(img, ang, cs, cajas):
         # ajuste suave: como mucho se acerca un 10%, y solo con pocas personas que ocupan poco
         # (en grupos grandes se corta a alguien de los costados)
         if len(cs) <= 3 and (x1 - x0) < W * 0.55:
-            w_obj = max((x1 - x0) * 1.2, (y1 - y0) * 1.15 * prop, w_max * 0.90)
+            # de cuerpo entero se puede cerrar un poco mas (el piso fija abajo y lo que sobra es telon o techo):
+            # Pablo cerro JPH08386 al 86%
+            w_obj = max((x1 - x0) * 1.2, (y1 - y0) * 1.15 * prop, w_max * (0.86 if pies else 0.90))
         else:
             w_obj = w_max
         w = min(w_max, w_obj)
         # horizontal: centrado en las personas; vertical: ojos en el tercio de arriba
         cx = sx
         cy = ojos + (0.5 - 1 / 3) * (w / prop)
+        # cuerpo entero (se ven los pies): el piso manda. El borde de abajo va justo debajo de los pies y el
+        # aire sobra arriba (Pablo, JPH08386, chicos con la bandera en el escenario: con los ojos en el tercio
+        # el recorte bajaba hasta el borde y metia la fila de discos plateados de adelante)
+        if pies:
+            suelo = max(y + 0.45 * e for y, e in pies)
+            cy = min(cy, suelo - (w / prop) / 2)
         # que no corte a nadie: el recorte tiene que contener la caja de las personas (con lo que se pueda)
         h = w / prop
         if (x1 - x0) <= w:
