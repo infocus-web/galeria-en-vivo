@@ -35,6 +35,8 @@ Comun.BALANCE_POR_PIEL = true
 -- del ajuste no tiñe de verde las fotos con tubos fluorescentes. Despues la piel solo afina la temperatura de cada
 -- foto (sin aplanar la escena) y el matiz queda el del automatico. false = el balance queda el del Ajuste final.
 Comun.BALANCE_AUTO = true
+-- cuanto del cambio del automatico se usa (Pablo 2026-12-11: "un 25% menos de la correccion"). 1 = el automatico entero.
+Comun.BALANCE_AUTO_FUERZA = 0.75
 
 -- Intensidad (Mi estilo, Pablo 2026-12-10): cuanto del cambio de After RAW se aplica en Todo en un clic.
 -- 100 = todo; 50 = la mitad del camino entre como estaba la foto y lo que calculo el modelo (exposicion y tono)

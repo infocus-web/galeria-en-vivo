@@ -190,7 +190,24 @@ local function balanceAutomatico(catalogo, fotos, progreso)
 		-- si Revelar no llego a abrir esta foto, no se toca (el automatico iria a otra)
 		if idDe(catalogo:getTargetPhoto()) == foto.localIdentifier then
 			LrTasks.sleep(0.15)
-			if LrTasks.pcall(LrDevelopController.setAutoWhiteBalance) then hechas = hechas + 1 end
+			local _, t0 = LrTasks.pcall(LrDevelopController.getValue, 'Temperature')
+			local _, m0 = LrTasks.pcall(LrDevelopController.getValue, 'Tint')
+			if LrTasks.pcall(LrDevelopController.setAutoWhiteBalance) then
+				hechas = hechas + 1
+				LrTasks.sleep(0.15)
+				-- Pablo 2026-12-11: el automatico con un 25% menos de correccion. Se queda con una parte
+				-- (Comun.BALANCE_AUTO_FUERZA) del cambio: la temperatura en mired, el matiz en puntos.
+				local k = Comun.BALANCE_AUTO_FUERZA or 1
+				local _, t1 = LrTasks.pcall(LrDevelopController.getValue, 'Temperature')
+				local _, m1 = LrTasks.pcall(LrDevelopController.getValue, 'Tint')
+				t0, t1, m0, m1 = tonumber(t0), tonumber(t1), tonumber(m0), tonumber(m1)
+				if k < 1 and t0 and t1 and m0 and m1 and t0 > 0 and t1 > 0 then
+					local t = math.floor(1e6 / (1e6 / t0 + k * (1e6 / t1 - 1e6 / t0)) / 10 + 0.5) * 10
+					local m = math.floor(m0 + k * (m1 - m0) + 0.5)
+					LrTasks.pcall(LrDevelopController.setValue, 'Temperature', t)
+					LrTasks.pcall(LrDevelopController.setValue, 'Tint', m)
+				end
+			end
 			LrTasks.sleep(0.15)
 		end
 	end
