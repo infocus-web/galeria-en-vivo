@@ -600,8 +600,10 @@ def la_mejor(grupo):
 
 def grupos_byn(items, umbral=13.0, max_seg=30.0):
     """items: lista de (numero, hora, huella, nitidez[, gesto]) en orden de toma.
-    Devuelve [(numero, grupo, tam, mejor)]: las que pasan a B&N (mejor=0) y, si vinieron gestos, la mejor
-    de cada tanda de 2 o mas (mejor=1), para las estrellas."""
+    Devuelve [(numero, grupo, tam, mejor, pos)]: las que pasan a B&N con 1 de cada 3 (mejor=0), si vinieron
+    gestos la mejor de cada tanda de 2 o mas (mejor=1, para las estrellas), y el resto de cada tanda (mejor=2):
+    con esas Todo en un clic elige cuantas pasar segun el deslizador "Cuantas a blanco y negro".
+    pos: lugar en la tanda (1 = la primera)."""
     grupos, actual = [], []
     for it in items:
         if actual:
@@ -622,10 +624,13 @@ def grupos_byn(items, umbral=13.0, max_seg=30.0):
             continue
         g += 1
         mejor = la_mejor(grupo)
+        pos = {x[0]: k + 1 for k, x in enumerate(grupo)}
         if hay_gestos and any(x[4] is not None for x in grupo):
-            salida.append((mejor, g, n, 1))
+            salida.append((mejor, g, n, 1, pos[mejor]))
         if n < 3:
+            salida.extend((x[0], g, n, 2, pos[x[0]]) for x in grupo if x[0] != mejor)
             continue
+        ya = set()
         # una de cada 3, repartidas en la rafaga, nunca la mejor
         cuantas = n // 3
         for k in range(cuantas):
@@ -633,7 +638,9 @@ def grupos_byn(items, umbral=13.0, max_seg=30.0):
             opciones = [x for x in tramo if x[0] != mejor] or tramo
             # la del medio del tramo (la que menos cambia la historia)
             elegida = opciones[len(opciones) // 2]
-            salida.append((elegida[0], g, n, 0))
+            salida.append((elegida[0], g, n, 0, pos[elegida[0]]))
+            ya.add(elegida[0])
+        salida.extend((x[0], g, n, 2, pos[x[0]]) for x in grupo if x[0] != mejor and x[0] not in ya)
     return salida
 
 
@@ -718,11 +725,11 @@ def main():
         items = [(f[0], f[3], hs[f[0]][0], hs[f[0]][1], f[5]) for f in candidatas if hs.get(f[0], (None,))[0] is not None]
         elegidas = grupos_byn(items)
         with open(tmp, "w", encoding="utf-8", newline="\n") as fh:
-            fh.write("numero\tgrupo\ttam_grupo\tmejor\n")
-            for numero, g, n, mejor in elegidas:
-                fh.write(f"{numero}\t{g}\t{n}\t{mejor}\n")
+            fh.write("numero\tgrupo\ttam_grupo\tmejor\tpos\n")
+            for numero, g, n, mejor, pos in elegidas:
+                fh.write(f"{numero}\t{g}\t{n}\t{mejor}\t{pos}\n")
         os.replace(tmp, salida)
-        byn = [e for e in elegidas if not e[3]]
+        byn = [e for e in elegidas if e[3] == 0]
         print(f"{len(byn)} fotos para blanco y negro en {len({e[1] for e in byn})} rafagas")
 
 

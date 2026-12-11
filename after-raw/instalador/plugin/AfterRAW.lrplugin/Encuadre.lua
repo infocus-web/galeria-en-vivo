@@ -286,7 +286,7 @@ function Encuadre.blancoYNegro(context)
 	end
 	local elegidas, grupos = {}, {}
 	for i, fila in pairs(res) do
-		if fila.mejor ~= '1' then -- las filas mejor=1 son para las estrellas de Todo en un clic
+		if tonumber(fila.mejor) == 0 then -- 1: la mejor (estrellas de Todo en un clic); 2: el resto de la tanda
 			elegidas[#elegidas + 1] = fotosDe[rutas[i]][1]
 			grupos[fila.grupo] = true
 		end

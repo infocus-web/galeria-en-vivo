@@ -142,6 +142,10 @@ end
 -- todas las fotos de la escena. Es un paso aparte del historial. Devuelve cuantas fotos cambio, o nil y el problema.
 local MUESTRAS_ESCENA, CORTE_ESCENA = 12, 15 * 60
 local TEMP_MIN, TEMP_MAX, CAMBIO_MAX_TEMP = 2500, 12000, 1500
+-- "Cuantas a blanco y negro" (1.19): de cada tanda de casi iguales, 1 de cada N (0 = ninguna). Por defecto la regla
+-- de Pablo: 1 de cada 3, nunca la mejor
+local BYN_CADA = { 0, 5, 4, 3, 2 }
+local NOMBRES_BYN = { 'ninguna', '1 de cada 5', '1 de cada 4', '1 de cada 3 (normal)', '1 de cada 2' }
 local function balancePorPiel(context, catalogo, prefs, fotos, progreso)
 	local LrExportSession = import 'LrExportSession'
 	local lista = {}
@@ -373,7 +377,8 @@ local function todo(context, modo)
 	end
 
 	-- 3. Blanco y negro para repetidas (solo originales, sin rechazadas)
-	local bynTodas, grupoDe = {}, {} -- rutas candidatas; ruta -> grupo
+	local bynTodas, grupoDe = {}, {} -- rutas que pueden pasar a B&N (nunca la mejor de la tanda); ruta -> grupo
+	local tandas = {} -- grupo -> { tam, fotos = { {ruta, pos}, ... } } para elegir cuantas segun el deslizador
 	local mejoresTodas = {} -- la mejor de cada tanda de casi iguales (gente mirando y sonriendo): 3 estrellas
 	local conOriginal = {}
 	for _, ruta in ipairs(suave.sigue) do if original[ruta] then conOriginal[#conOriginal + 1] = ruta end end
@@ -386,11 +391,17 @@ local function todo(context, modo)
 		else
 			for i, fila in pairs(res) do
 				local ruta = conOriginal[i]
-				if ruta and original[ruta] and fila.mejor == '1' then
+				-- 1.19: la columna llega como numero. Antes se comparaba con '1' (texto), nunca daba igual y la mejor
+				-- de cada tanda tambien pasaba a B&N (y no recibia las estrellas): en cintia y alex, 24 de 48 en B&N
+				local m = tonumber(fila.mejor)
+				if ruta and original[ruta] and m == 1 then
 					mejoresTodas[#mejoresTodas + 1] = ruta
-				elseif ruta and original[ruta] then
+				elseif ruta and original[ruta] and (m == 0 or m == 2) then
 					bynTodas[#bynTodas + 1] = ruta
 					grupoDe[ruta] = fila.grupo
+					local t = tandas[fila.grupo] or { tam = tonumber(fila.tam_grupo) or 0, fotos = {} }
+					tandas[fila.grupo] = t
+					t.fotos[#t.fotos + 1] = { ruta = ruta, pos = tonumber(fila.pos) or #t.fotos + 1 }
 				end
 			end
 		end
@@ -452,7 +463,7 @@ local function todo(context, modo)
 	progreso:done()
 
 	-- todo lo que cambia con los dos deslizadores
-	local function calcular(nivelRechazo, nivelRescate)
+	local function calcular(nivelRechazo, nivelRescate, nivelByn)
 		local plan = planRechazo(nivelRechazo)
 		local umbral = Rescate.NITIDA[nivelRescate]
 		plan.rescates, plan.nRescates, plan.nCopias = {}, 0, 0
@@ -476,13 +487,18 @@ local function todo(context, modo)
 		for ruta in pairs(revelar) do plan.nRevelar = plan.nRevelar + cuantasQuedan(ruta) end
 		for ruta in pairs(recorte) do plan.nRecorte = plan.nRecorte + cuantasQuedan(ruta) end
 		for _, ruta in ipairs(recortadas) do plan.conRecorte = plan.conRecorte + cuantasQuedan(ruta) end
+		-- blanco y negro: de cada tanda de n casi iguales, n / CADA (redondeado para abajo), repartidas, nunca la mejor
 		plan.byn = {}
-		local grupos, nGrupos = {}, 0
-		for _, ruta in ipairs(bynTodas) do
-			if not plan.seRechaza[original[ruta]] then
-				plan.byn[#plan.byn + 1] = ruta
-				if not grupos[grupoDe[ruta]] then grupos[grupoDe[ruta]] = true; nGrupos = nGrupos + 1 end
+		local cada, nGrupos = BYN_CADA[nivelByn or 4] or 3, 0
+		for _, t in pairs(tandas) do
+			local libres = {}
+			for _, x in ipairs(t.fotos) do if not plan.seRechaza[original[x.ruta]] then libres[#libres + 1] = x end end
+			table.sort(libres, function(a, b) return a.pos < b.pos end)
+			local k = cada > 0 and math.min(#libres, math.floor(t.tam / cada)) or 0
+			for j = 1, k do
+				plan.byn[#plan.byn + 1] = libres[math.max(1, math.min(#libres, math.floor((j - 0.5) * #libres / k) + 1))].ruta
 			end
+			if k > 0 then nGrupos = nGrupos + 1 end
 		end
 		plan.nGrupos = nGrupos
 		-- estrellas: solo a las que no tienen ya (no se pisa lo que puso el fotografo)
@@ -530,6 +546,7 @@ local function todo(context, modo)
 	p.nivelRechazo = math.max(1, math.min(5, tonumber(prefs.todoNivelRechazo) or 3))
 	p.nivelRescate = math.max(1, math.min(5, tonumber(prefs.todoNivelRescate) or 3))
 	p.nivelPiel = Piel.nivel(prefs.todoNivelPiel)
+	p.nivelByn = math.max(1, math.min(5, tonumber(prefs.todoNivelByn) or 4))
 	local NOMBRES_RECHAZO = { 'rechaza muy pocas', 'rechaza pocas', 'normal', 'rechaza más', 'rechaza muchas' }
 	local NOMBRES_RESCATE = { 'rescata muchas', 'rescata bastantes', 'normal', 'rescata pocas', 'solo caras muy nítidas' }
 	local plan
@@ -538,7 +555,10 @@ local function todo(context, modo)
 		local nS = math.max(1, math.min(5, math.floor((tonumber(p.nivelRescate) or 3) + 0.5)))
 		if p.nivelRechazo ~= nR then p.nivelRechazo = nR end -- solo si cambia: si no, se llamaria de nuevo
 		if p.nivelRescate ~= nS then p.nivelRescate = nS end
-		plan = calcular(nR, nS)
+		local nB = math.max(1, math.min(5, math.floor((tonumber(p.nivelByn) or 4) + 0.5)))
+		if p.nivelByn ~= nB then p.nivelByn = nB end
+		plan = calcular(nR, nS, nB)
+		p.n3 = 'Ahora: ' .. NOMBRES_BYN[nB]
 		p.t1 = string.format('1. Rechazar %d fotos malas (bandera X, colección "%s"); %d dudosas a "%s" sin tocarlas',
 			#plan.rechazar - ((p.rescatar ~= false) and plan.nRescates or 0), COL_RECHAZADAS, #plan.dudosas, COL_DUDOSAS)
 			.. (#plan.ojos > 0 and string.format(' (%d con ojos cerrados, también en "%s")', #plan.ojos, COL_OJOS) or '')
@@ -568,6 +588,7 @@ local function todo(context, modo)
 	p:addObserver('nivelRescate', actualizar)
 	p:addObserver('rescatar', actualizar)
 	p:addObserver('nivelPiel', actualizar)
+	p:addObserver('nivelByn', actualizar)
 	p.ajusteFinal = prefs.preset or ''
 	p.rechazar = hayCalidad and (soloRechazar or prefs.todoRechazar ~= false)
 	p.revelar = next(revelar) ~= nil and prefs.todoRevelar ~= false
@@ -593,7 +614,8 @@ local function todo(context, modo)
 	for _, a in ipairs(avisos) do notas[#notas + 1] = a end
 	if textoSesgo then notas[#notas + 1] = textoSesgo end
 
-	local EXTREMOS = { nivelRechazo = { 'rechaza pocas', 'rechaza muchas' }, nivelRescate = { 'rescata muchas', 'solo muy nítidas' } }
+	local EXTREMOS = { nivelRechazo = { 'rechaza pocas', 'rechaza muchas' }, nivelRescate = { 'rescata muchas', 'solo muy nítidas' },
+		nivelByn = { 'ninguna', 'más' } }
 	local function deslizador(clave, texto, activo)
 		return f:row {
 			f:spacer { width = 22 },
@@ -623,6 +645,7 @@ local function todo(context, modo)
 				enabled = LrView.bind 'revelar' },
 		})
 		fila(f:checkbox { value = LrView.bind 'byn', enabled = #bynTodas > 0 or #mejoresTodas > 0, title = LrView.bind 't3', width_in_chars = 95 })
+		fila(deslizador('nivelByn', 'n3', #bynTodas > 0))
 		fila(f:checkbox { value = LrView.bind 'encuadrar', enabled = next(recorte) ~= nil, title = LrView.bind 't4', width_in_chars = 95 })
 		fila(f:checkbox { value = LrView.bind 'rescatar', enabled = next(candidatos) ~= nil, title = LrView.bind 't5', width_in_chars = 95 })
 		fila(deslizador('nivelRescate', 'n5', next(candidatos) ~= nil))
@@ -650,28 +673,34 @@ local function todo(context, modo)
 		local combos = {}
 		for nR = 1, 5 do
 			for nS = 1, 5 do
-				local pl = calcular(nR, nS)
+				local pl = calcular(nR, nS, p.nivelByn)
 				combos[#combos + 1] = { nR = nR, nS = nS, rechazar = #pl.rechazar, dudosas = #pl.dudosas,
 					nRescates = pl.nRescates, nCopias = pl.nCopias, nRevelar = pl.nRevelar, byn = #pl.byn,
 					nGrupos = pl.nGrupos, nRecorte = pl.nRecorte, nPiel = #pl.piel, nLuz = #pl.luz }
 			end
 		end
+		local bynPorNivel = {} -- B&N segun "Cuantas a blanco y negro" (con el rechazo elegido ahora)
+		for nB = 1, 5 do
+			local pl = calcular(p.nivelRechazo, p.nivelRescate, nB)
+			bynPorNivel[nB] = { byn = #pl.byn, nGrupos = pl.nGrupos }
+		end
 		local habilitado = { rechazar = hayCalidad and true or false, revelar = next(revelar) ~= nil, byn = #bynTodas > 0 or #mejoresTodas > 0,
 			encuadrar = next(recorte) ~= nil, rescatar = next(candidatos) ~= nil, piel = hayPiel, luz = hayLuz }
 		local ok, r = LrTasks.pcall(Ganchos.confirmar, {
-			titulo = TITULO, nFotos = #rutas, combos = combos, habilitado = habilitado, notas = notas,
+			titulo = TITULO, nFotos = #rutas, combos = combos, bynPorNivel = bynPorNivel, nombresByn = NOMBRES_BYN, habilitado = habilitado, notas = notas,
 			colRechazadas = COL_RECHAZADAS, colDudosas = COL_DUDOSAS, colEncuadre = COL_ENCUADRE,
 			presets = Comun.opcionesPreset(prefs.preset),
 			valores = { rechazar = p.rechazar and true or false, revelar = p.revelar and true or false,
 				byn = p.byn and true or false, encuadrar = p.encuadrar and true or false,
 				rescatar = p.rescatar and true or false, nivelRechazo = p.nivelRechazo, nivelRescate = p.nivelRescate,
-				ajusteFinal = p.ajusteFinal or '', piel = p.piel and true or false, nivelPiel = p.nivelPiel,
+				ajusteFinal = p.ajusteFinal or '', piel = p.piel and true or false, nivelPiel = p.nivelPiel, nivelByn = p.nivelByn,
 				luz = p.luz and true or false },
 		})
 		if not ok or type(r) ~= 'table' then return end -- cancelado, ventana cerrada o sin respuesta: no se toca nada
 		local function nivel(v, antes) return math.max(1, math.min(5, math.floor((tonumber(v) or antes) + 0.5))) end
 		p.nivelRechazo = nivel(r.nivelRechazo, p.nivelRechazo)
 		p.nivelRescate = nivel(r.nivelRescate, p.nivelRescate)
+		p.nivelByn = nivel(r.nivelByn, p.nivelByn)
 		p.rechazar = habilitado.rechazar and r.rechazar == true
 		p.revelar = habilitado.revelar and r.revelar == true
 		p.byn = habilitado.byn and r.byn == true
@@ -706,6 +735,7 @@ local function todo(context, modo)
 		prefs.todoRechazar, prefs.todoRevelar, prefs.todoByn, prefs.todoEncuadrar = p.rechazar, p.revelar, p.byn, p.encuadrar
 		prefs.todoRescatar, prefs.todoNivelRechazo, prefs.todoNivelRescate = p.rescatar, p.nivelRechazo, p.nivelRescate
 		prefs.todoPiel, prefs.todoNivelPiel, prefs.todoLuz = p.piel, Piel.nivel(p.nivelPiel), p.luz
+		prefs.todoNivelByn = p.nivelByn
 	end
 	if not (p.rechazar or p.revelar or p.byn or p.encuadrar or p.rescatar or p.piel or p.luz) then return end
 
