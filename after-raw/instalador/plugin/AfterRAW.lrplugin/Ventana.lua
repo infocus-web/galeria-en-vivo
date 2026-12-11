@@ -34,7 +34,8 @@ local PANEL = OSCURO and LrColor(0.16, 0.16, 0.16) or nil
 local TEXTO = OSCURO and LrColor(0.88, 0.88, 0.88) or nil
 local TENUE = OSCURO and LrColor(0.58, 0.58, 0.58) or LrColor(0.38, 0.38, 0.38)
 
-local NIVELES = { 'muy suave', 'suave', 'normal', 'estricta', 'muy estricta' }
+local NIVELES_RECHAZO = { 'rechaza muy pocas', 'rechaza pocas', 'normal', 'rechaza más', 'rechaza muchas' }
+local NIVELES_RESCATE = { 'rescata muchas', 'rescata bastantes', 'normal', 'rescata pocas', 'solo caras muy nítidas' }
 
 -- colecciones que crean los comandos del plugin (para "Revisar y deshacer")
 local COLECCIONES = {
@@ -175,8 +176,8 @@ local function abrir(context, pestanaInicial)
 			n, nFotos)
 		local nR = math.floor((tonumber(p.nivelRechazo) or 3) + 0.5)
 		local nS = math.floor((tonumber(p.nivelRescate) or 3) + 0.5)
-		p.txtRechazo = NIVELES[nR] or ''
-		p.txtRescate = NIVELES[nS] or ''
+		p.txtRechazo = NIVELES_RECHAZO[nR] or ''
+		p.txtRescate = NIVELES_RESCATE[nS] or ''
 		p.txtPiel = ({ 'suave', 'normal', 'fuerte' })[math.floor((tonumber(p.nivelPiel) or 2) + 0.5)] or ''
 	end
 	actualizar()
@@ -260,7 +261,7 @@ local function abrir(context, pestanaInicial)
 			}),
 			panel(f, {
 				titulo(f, 'Exigencia'),
-				deslizador(f, 'nivelRechazo', 'Nitidez para rechazar', 'txtRechazo', true),
+				deslizador(f, 'nivelRechazo', 'Fotos a rechazar', 'txtRechazo', true),
 				deslizador(f, 'nivelRescate', 'Caras a rescatar', 'txtRescate', true),
 				f:row {
 					f:static_text { title = 'Piel suave', width = LrView.share 'etiquetaDesl', text_color = TEXTO },

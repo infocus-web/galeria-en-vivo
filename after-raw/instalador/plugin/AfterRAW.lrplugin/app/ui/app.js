@@ -1,6 +1,8 @@
 // After RAW · modo noche. La ventana no toca Lightroom: pide cosas a app.py (window.pywebview.api),
 // que las deja en la cola que consulta el plugin.
-const NIVELES = ['muy suave', 'suave', 'normal', 'estricta', 'muy estricta'];
+// textos que se entienden solos (Pablo no entendía "muy estricta"): qué pasa con las fotos en cada punto
+const NIVELES_RECHAZO = ['rechaza muy pocas', 'rechaza pocas', 'normal', 'rechaza más', 'rechaza muchas'];
+const NIVELES_RESCATE = ['rescata muchas', 'rescata bastantes', 'normal', 'rescata pocas', 'solo caras muy nítidas'];
 const PASOS = ['rechazar', 'revelar', 'encuadrar', 'byn', 'rescatar', 'piel', 'luz'];
 const NIVELES_PIEL = ['suave', 'normal', 'fuerte'];
 const $ = (id) => document.getElementById(id);
@@ -34,8 +36,8 @@ function resumen() {
   $('resumen').textContent = `${n} de 8 pasos activos sobre ${fotos(ctx.nFotos ?? 0)}. Antes de tocar nada, te muestro `
     + 'en Progreso cuántas fotos cambia cada paso y te pido confirmación; recién ahí aplico. En Progreso ves las etapas '
     + '(analizar, confirmar, aplicar y, si hace falta, balance por la piel y copias virtuales). Ctrl+Z lo deshace.';
-  $('txtRechazo').textContent = NIVELES[$('nivelRechazo').value - 1];
-  $('txtRescate').textContent = NIVELES[$('nivelRescate').value - 1];
+  $('txtRechazo').textContent = NIVELES_RECHAZO[$('nivelRechazo').value - 1];
+  $('txtRescate').textContent = NIVELES_RESCATE[$('nivelRescate').value - 1];
   $('txtPiel').textContent = NIVELES_PIEL[$('nivelPiel').value - 1];
 }
 [...PASOS, 'nivelRechazo', 'nivelRescate', 'nivelPiel'].forEach((k) => $(k).addEventListener('input', resumen));
@@ -311,8 +313,8 @@ function cfTextos() {
   ponerTip('cff_luz', `Máscaras IA de Lightroom en ${k.nLuz || 0} fotos: aclara el sujeto cuando está a contraluz `
     + '(hasta +0,6 EV, cuidando las altas luces) y baja el cielo quemado. Las junta en "After RAW - Sujeto y cielo (revisar)".');
   ponerTip('cf_nivelPiel', `Nivel de la piel suave: ${NIVELES_PIEL[$('cf_nivelPiel').value - 1]} (izquierda suave, derecha fuerte)`);
-  ponerTip('cf_nivelRechazo', `Exigencia para rechazar: ${NIVELES[$('cf_nivelRechazo').value - 1]} (izquierda suave, derecha estricta)`);
-  ponerTip('cf_nivelRescate', `Exigencia con la nitidez de la cara: ${NIVELES[$('cf_nivelRescate').value - 1]} (izquierda suave, derecha estricta)`);
+  ponerTip('cf_nivelRechazo', `Rechazar: ${NIVELES_RECHAZO[$('cf_nivelRechazo').value - 1]} (a la izquierda rechaza solo las muy movidas; a la derecha también las un poco blandas)`);
+  ponerTip('cf_nivelRescate', `Rescatar caras: ${NIVELES_RESCATE[$('cf_nivelRescate').value - 1]} (a la izquierda rescata muchas aunque la cara esté algo blanda; a la derecha solo caras muy nítidas)`);
   ponerTip('cfDeshacer', 'Todo queda en un solo paso del historial de Lightroom: un Ctrl+Z lo deshace entero '
     + '(las copias virtuales, en otro paso). Las rechazadas se saltean al editar, pasar a B&N y encuadrar, salvo las rescatadas.');
   $('cf_nivelRechazo').disabled = !h.rechazar || !$('cf_rechazar').checked;

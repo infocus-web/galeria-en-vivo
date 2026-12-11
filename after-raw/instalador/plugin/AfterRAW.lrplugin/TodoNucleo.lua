@@ -523,7 +523,8 @@ local function todo(context, modo)
 	p.nivelRechazo = math.max(1, math.min(5, tonumber(prefs.todoNivelRechazo) or 3))
 	p.nivelRescate = math.max(1, math.min(5, tonumber(prefs.todoNivelRescate) or 3))
 	p.nivelPiel = Piel.nivel(prefs.todoNivelPiel)
-	local NOMBRES = { 'muy suave', 'suave', 'normal', 'estricta', 'muy estricta' }
+	local NOMBRES_RECHAZO = { 'rechaza muy pocas', 'rechaza pocas', 'normal', 'rechaza más', 'rechaza muchas' }
+	local NOMBRES_RESCATE = { 'rescata muchas', 'rescata bastantes', 'normal', 'rescata pocas', 'solo caras muy nítidas' }
 	local plan
 	local function actualizar()
 		local nR = math.max(1, math.min(5, math.floor((tonumber(p.nivelRechazo) or 3) + 0.5)))
@@ -534,14 +535,14 @@ local function todo(context, modo)
 		p.t1 = string.format('1. Rechazar %d fotos malas (bandera X, colección "%s"); %d dudosas a "%s" sin tocarlas',
 			#plan.rechazar - ((p.rescatar ~= false) and plan.nRescates or 0), COL_RECHAZADAS, #plan.dudosas, COL_DUDOSAS)
 			.. (#plan.ojos > 0 and string.format(' (%d con ojos cerrados, también en "%s")', #plan.ojos, COL_OJOS) or '')
-		p.n1 = 'Intensidad: ' .. NOMBRES[nR]
+		p.n1 = 'Ahora: ' .. NOMBRES_RECHAZO[nR]
 		p.t2 = string.format('2. Editar con After RAW %d fotos', plan.nRevelar)
 		p.t3 = string.format('3. Repetidas: 3 estrellas a la mejor de cada tanda (%d, todos mirando y sonriendo) y pasar %d '
 			.. 'a blanco y negro (%d tandas, nunca la mejor)', #plan.estrellas, #plan.byn, plan.nGrupos)
 		p.t4 = string.format('4. Encuadrar %d fotos (colección "%s")', plan.nRecorte, COL_ENCUADRE)
 		p.t5 = string.format('5. La imagen dentro de la imagen: %d de las malas tienen una cara nítida; no se rechazan, '
 			.. 'se editan y se recortan a esa cara (+ %d copias virtuales)', plan.nRescates, plan.nCopias)
-		p.n5 = 'Exigencia con la nitidez de la cara: ' .. NOMBRES[nS]
+		p.n5 = 'Ahora: ' .. NOMBRES_RESCATE[nS]
 		local nP = Piel.nivel(p.nivelPiel)
 		if p.nivelPiel ~= nP then p.nivelPiel = nP end
 		p.t6 = string.format('6. Piel suave en las caras: %d fotos (textura más baja y ojeras más suaves; colección "%s")',
@@ -585,12 +586,13 @@ local function todo(context, modo)
 	for _, a in ipairs(avisos) do notas[#notas + 1] = a end
 	if textoSesgo then notas[#notas + 1] = textoSesgo end
 
+	local EXTREMOS = { nivelRechazo = { 'rechaza pocas', 'rechaza muchas' }, nivelRescate = { 'rescata muchas', 'solo muy nítidas' } }
 	local function deslizador(clave, texto, activo)
 		return f:row {
 			f:spacer { width = 22 },
-			f:static_text { title = 'suave', enabled = activo },
+			f:static_text { title = EXTREMOS[clave][1], enabled = activo },
 			f:slider { value = LrView.bind(clave), min = 1, max = 5, integral = true, width = 160, enabled = activo },
-			f:static_text { title = 'estricta', enabled = activo },
+			f:static_text { title = EXTREMOS[clave][2], enabled = activo },
 			f:static_text { title = LrView.bind(texto), width_in_chars = 34, enabled = activo },
 		}
 	end

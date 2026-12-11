@@ -41,7 +41,7 @@ h2 { font-size: 13px; font-weight: 600; text-transform: uppercase; letter-spacin
 input[type=checkbox] { accent-color: var(--acento); width: 15px; height: 15px; }
 .fila { display: flex; align-items: center; gap: 12px; padding: 4px 0; }
 .etq { width: 160px; color: var(--texto); }
-.valor { width: 120px; color: var(--tenue); font-size: 13px; }
+.valor { width: 170px; color: var(--tenue); font-size: 13px; }
 .apagada, .apagada .etq { color: #777; }
 select, input[type=text] {
   flex: 1; max-width: 360px; background: #1e1e1e; color: var(--texto); border: 1px solid #4a4a4a;
