@@ -253,6 +253,145 @@ def encuadrar(cara, otras, W, H):
     return mejor[1]
 
 
+# ---------------------------------------------------------------- cuerpos (pose)
+# 2026-12-11, Pablo (JPH08825, Entrega de diplomas del jardin 10-12): con tres senoras nitidas el recorte
+# cortaba brazos y manos abajo, pasaba por la cadera y dejaba mucho aire a los costados. Su recorte: las
+# tres enteras hasta debajo de las manos, caras en el tercio de arriba, ajustado a lo ancho.
+# Con MediaPipe Pose (encuadre.poses, modelos/pose_landmarker_full.task) cada persona que queda en el
+# recorte entra con cabeza, codos y manos, y el borde de abajo no pasa justo por la cadera ni la rodilla.
+CABEZA = tuple(range(0, 11))
+BRAZOS = (11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22)  # hombros, codos, munecas y dedos
+CADERAS, RODILLAS = (23, 24), (25, 26)
+
+
+def personas(img, cs=()):
+    """[(pose, escala)] de cada persona: pose = 33 (x, y, visibilidad) en pixeles; escala = ancho de hombros.
+    Ademas de la foto entera mira alrededor de cada cara: con alguien grande y borroso adelante (JPH08829)
+    el detector no ve a la gente de atras si mira la foto entera."""
+    try:
+        import encuadre
+    except Exception:
+        return []
+    H, W = img.shape[:2]
+    todas = list(encuadre.poses(img))
+    for c in cs:
+        x, y, w, h = c[:4]
+        x0, y0 = int(max(0, x - 3 * w)), int(max(0, y - 1.5 * h))
+        x1, y1 = int(min(W, x + 4 * w)), int(min(H, y + 9 * h))
+        if x1 - x0 < 50 or y1 - y0 < 50:
+            continue
+        for p in encuadre.poses(np.ascontiguousarray(img[y0:y1, x0:x1])):
+            todas.append([(px + x0, py + y0, v) for px, py, v in p])
+    out = []
+    for p in todas:
+        s = math.hypot(p[11][0] - p[12][0], p[11][1] - p[12][1])
+        # la misma persona vista dos veces (foto entera y alrededor de su cara): queda una
+        if any(math.hypot(p[0][0] - q[0][0], p[0][1] - q[0][1]) < 0.3 * max(s, t, 1) for q, t in out):
+            continue
+        out.append((p, s))
+    return out
+
+
+def _cajas(p, s, idx, m, W, H):
+    out = []
+    for i in idx:
+        x, y, v = p[i]
+        if v >= 0.5 and 0 <= x <= W and 0 <= y <= H:
+            out.append((max(0.0, x - m * s), max(0.0, y - m * s), min(float(W), x + m * s), min(float(H), y + m * s)))
+    return out
+
+
+def _cruza(r, b):
+    """La caja b queda partida por un borde del recorte r (una parte adentro y otra afuera)."""
+    ix = min(r[2], b[2]) - max(r[0], b[0])
+    iy = min(r[3], b[3]) - max(r[1], b[1])
+    adentro = ix > 0 and iy > 0
+    entera = r[0] <= b[0] and r[1] <= b[1] and b[2] <= r[2] and b[3] <= r[3]
+    return adentro and not entera
+
+
+def respetar_cuerpos(rect, vecinos, gente, W, H):
+    """Ajusta el recorte para que nadie de vecinos (la cara elegida y la gente a su misma distancia) cuya
+    cabeza entre quede cortado: cabeza, brazos y manos enteros, y
+    con dos o mas personas, hasta debajo de la cadera (como el recorte de Pablo en JPH08825). Lo centra en
+    la gente (sin aire de mas a los costados). Devuelve el recorte, o None si para no cortar a nadie habria
+    que pasar de MAX_AREA de la foto (entonces no es "otra foto")."""
+    if not gente:
+        return rect
+    prop = (rect[2] - rect[0]) / (rect[3] - rect[1])
+    solo = rect[2] - rect[0]  # ancho del retrato de una persona (ley de la mirada)
+    m = min(W, H)
+    r = rect
+    for _ in range(5):
+        # quienes estan: los vecinos con la cabeza adentro. Los borrosos de adelante (DSC09018, el chico del
+        # frente) no cuentan: si se los corta no pasa nada, y meterlos arruinaria el recorte
+        cuerpos = []
+        for p, s in gente:
+            s = max(s, 0.04 * m)
+            pts = [(x, y) for x, y, v in (p[i] for i in CABEZA) if v > 0.5]
+            if not pts:
+                continue
+            mx, my = np.mean(pts, axis=0)
+            if not any(c[0] - 0.3 * c[2] <= mx <= c[0] + 1.3 * c[2] and c[1] - 0.3 * c[3] <= my <= c[1] + 1.3 * c[3]
+                       for c in vecinos):
+                continue
+            if r[0] - 0.15 * s <= mx <= r[2] + 0.15 * s and r[1] - 0.15 * s <= my <= r[3] + 0.15 * s:
+                cuerpos.append((p, s, my))
+        if not cuerpos:
+            return r
+        # cabezas de los vecinos que el recorte toca, aunque la pose no los vea (el novio de DSC09003)
+        cajas = []
+        for c in vecinos:
+            cab = (max(0.0, c[0] - 0.2 * c[2]), max(0.0, c[1] - 0.3 * c[3]),
+                   min(float(W), c[0] + 1.2 * c[2]), min(float(H), c[1] + 1.1 * c[3]))
+            if min(r[2], cab[2]) > max(r[0], cab[0]) and min(r[3], cab[3]) > max(r[1], cab[1]):
+                cajas.append(cab)
+        for p, s, _ in cuerpos:
+            cajas += _cajas(p, s, CABEZA, 0.35, W, H)
+            cajas += _cajas(p, s, BRAZOS, 0.22, W, H)
+        if len(cuerpos) >= 2:
+            for p, s, _ in cuerpos:
+                for i in CADERAS:
+                    x, y, v = p[i]
+                    if v >= 0.5 and 0 <= y <= H:
+                        cajas.append((x, y, x, min(float(H), y + 0.4 * s)))
+        else:
+            # una persona: el borde de abajo no puede pasar justo por la cadera o la rodilla
+            p, s, _ = cuerpos[0]
+            for i in CADERAS + RODILLAS:
+                x, y, v = p[i]
+                if v >= 0.5 and y - 0.25 * s <= r[3] <= y + 0.25 * s:
+                    cajas.append((x, y, x, min(float(H), y + 0.4 * s)))
+            if not any(_cruza(r, b) for b in cajas):
+                return r  # retrato de una sola persona que no corta nada: queda como estaba
+        x0 = min(b[0] for b in cajas)
+        y0 = min(b[1] for b in cajas)
+        x1 = max(b[2] for b in cajas)
+        y1 = max(b[3] for b in cajas)
+        w = max((x1 - x0) * 1.06, (y1 - y0) * 1.06 * prop)
+        if len(cuerpos) == 1:
+            w = max(w, solo)
+        h = w / prop
+        if w > W or h > H:
+            return None
+        ojos = float(np.mean([my for _, _, my in cuerpos]))
+        ny0 = ojos - h / 3                     # ojos en el tercio de arriba
+        ny0 = min(max(ny0, y1 - h), y0)        # sin dejar afuera cabezas ni manos
+        if len(cuerpos) == 1:                  # una sola persona: se mantiene la ley de la mirada
+            nx0 = min(max(r[0], x1 - w), x0)
+        else:
+            nx0 = (x0 + x1) / 2 - w / 2        # centrado en la gente
+        nx0 = min(max(0.0, nx0), W - w)
+        ny0 = min(max(0.0, ny0), H - h)
+        nuevo = (nx0, ny0, nx0 + w, ny0 + h)
+        if all(abs(a - b) < 1 for a, b in zip(nuevo, r)):
+            break
+        r = nuevo
+    if (r[2] - r[0]) * (r[3] - r[1]) > MAX_AREA * W * H:
+        return None
+    return r
+
+
 def iou(a, b):
     ix = max(0, min(a[2], b[2]) - max(a[0], b[0]))
     iy = max(0, min(a[3], b[3]) - max(a[1], b[1]))
@@ -319,6 +458,7 @@ def analizar(ruta, orientacion="", ref=None):
     estado = {id(c): ojos_cerrados(img, c) for c, pf, _ in medidas if pf >= NITIDA_ACOMPANANTE}
     medidas = [(c, pf, snr) for c, pf, snr in medidas if not estado.get(id(c))]
     acompanantes = [c for c, pf, _ in medidas if pf >= NITIDA_ACOMPANANTE]
+    gente = None  # poses, solo si hay alguna cara para rescatar
     for c, pf, snr in medidas:
         x, y, w, h, ex, ey, nx, ojos, conf = c
         if w * escala < CARA_MIN or ojos < 0.25:
@@ -334,6 +474,13 @@ def analizar(ruta, orientacion="", ref=None):
             continue
         otras = [o for o in acompanantes if o is not c]
         rect = encuadrar(c, otras, W, H)
+        if gente is None:
+            gente = personas(img, [m[0] for m in medidas])
+        # gente a la misma distancia que la cara elegida (cara de tamano parecido), nitida o no: no se la parte
+        vecinos = [c] + otras + [o for o, _, _ in medidas if o is not c and 0.7 <= o[2] / max(w, 1) <= 1.4]
+        # si con toda esa gente no entra (multitud, DSC09018), solo las nitidas; y si tampoco, el recorte de antes
+        rect = (respetar_cuerpos(rect, vecinos, gente, W, H) or respetar_cuerpos(rect, [c] + otras, gente, W, H)
+                or rect)
         rw, rh = rect[2] - rect[0], rect[3] - rect[1]
         if rw * escala < RECORTE_MIN or rw * rh > MAX_AREA * W * H:
             continue
