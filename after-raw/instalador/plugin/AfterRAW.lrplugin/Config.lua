@@ -36,6 +36,15 @@ return function()
 		end
 		prefs.pythonEmbebidoMigrado = true
 	end
+	-- lo mismo en Mac (2026-12-11): un usuario quedo con un Python de python.org (sin certificados ni certifi)
+	-- de una instalacion vieja y no podia iniciar sesion. Una vez, se pasa al que deja el instalador (python.txt).
+	if not prefs.pythonMacMigrado and MAC_ENV then
+		if instalado and prefs.python ~= instalado then
+			prefs.pythonAnterior = prefs.python
+			prefs.python = instalado
+		end
+		prefs.pythonMacMigrado = true
+	end
 	if prefs.preset == nil then prefs.preset = '' end -- cada usuario elige el suyo en el Gestor de plugins
 	if prefs.perfil == nil then prefs.perfil = 'janos4' end
 	if tonumber(prefs.intensidad) == nil then prefs.intensidad = 100 end -- Mi estilo > Intensidad (0-100)

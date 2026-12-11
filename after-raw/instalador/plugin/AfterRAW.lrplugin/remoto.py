@@ -70,11 +70,24 @@ def config():
 
 
 def _contexto_ssl():
-    try:  # el Python de python.org en Mac no trae certificados: se usan los de certifi
+    """Contexto que verifica el certificado del servidor (nunca se apaga la verificacion).
+    El Python de python.org en Mac no trae certificados ("unable to get local issuer certificate",
+    usuario de Mac 2026-12-11): se suman los de certifi y los del propio macOS (/etc/ssl/cert.pem)."""
+    ctx = ssl.create_default_context()
+    archivos = [os.environ.get("SSL_CERT_FILE")]
+    try:
         import certifi
-        return ssl.create_default_context(cafile=certifi.where())
+        archivos.append(certifi.where())
     except ImportError:
-        return ssl.create_default_context()
+        pass
+    archivos.append("/etc/ssl/cert.pem")
+    for archivo in archivos:
+        if archivo and os.path.isfile(archivo):
+            try:
+                ctx.load_verify_locations(cafile=archivo)
+            except (OSError, ssl.SSLError):
+                pass
+    return ctx
 
 
 def _http(metodo, url, cuerpo=None, encabezados=None, timeout=60):
