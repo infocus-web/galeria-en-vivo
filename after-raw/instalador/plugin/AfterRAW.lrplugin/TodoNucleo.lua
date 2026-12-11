@@ -164,6 +164,42 @@ local function bynTexto(c, d)
 	if c == 0 then return 'ninguna' end
 	return string.format('%d de cada %d', c, d)
 end
+-- Balance "Autom." de Lightroom en cada foto, como cuando Pablo lo elige a mano en Revelar (2026-12-11).
+-- applyDevelopSettings{ WhiteBalance = 'Auto' } solo cambia el nombre del menu: la temperatura y el matiz quedan
+-- los de antes (probado en JPH08305/08307: "Autom." con 5050/+4). Un ajuste del plugin tampoco sirve (WB a 1500 K).
+-- Lo unico que lo calcula de verdad es LrDevelopController.setAutoWhiteBalance(), que trabaja sobre la foto
+-- abierta en Revelar: se abre cada foto, se pide el automatico y se vuelve al modulo y la seleccion de antes.
+local function balanceAutomatico(catalogo, fotos, progreso)
+	local LrApplicationView = import 'LrApplicationView'
+	local LrDevelopController = import 'LrDevelopController'
+	local moduloAntes = LrApplicationView.getCurrentModuleName()
+	local activaAntes, selAntes = catalogo:getTargetPhoto(), catalogo:getTargetPhotos()
+	local function idDe(f) return f and f.localIdentifier end
+	LrApplicationView.switchToModule('develop')
+	LrTasks.sleep(1)
+	local hechas = 0
+	for i, foto in ipairs(fotos) do
+		if progreso:isCanceled() then break end
+		progreso:setPortionComplete(i - 1, #fotos)
+		progreso:setCaption(string.format('Balance automático: foto %d de %d', i, #fotos))
+		catalogo:setSelectedPhotos(foto, {})
+		local espera = 0
+		while idDe(catalogo:getTargetPhoto()) ~= foto.localIdentifier and espera < 50 do
+			LrTasks.sleep(0.1); espera = espera + 1
+		end
+		-- si Revelar no llego a abrir esta foto, no se toca (el automatico iria a otra)
+		if idDe(catalogo:getTargetPhoto()) == foto.localIdentifier then
+			LrTasks.sleep(0.15)
+			if LrTasks.pcall(LrDevelopController.setAutoWhiteBalance) then hechas = hechas + 1 end
+			LrTasks.sleep(0.15)
+		end
+	end
+	progreso:setPortionComplete(#fotos, #fotos)
+	if activaAntes then pcall(function() catalogo:setSelectedPhotos(activaAntes, selAntes or {}) end) end
+	if moduloAntes and moduloAntes ~= 'develop' then pcall(LrApplicationView.switchToModule, moduloAntes) end
+	return hechas
+end
+
 local function balancePorPiel(context, catalogo, prefs, fotos, progreso)
 	local LrExportSession = import 'LrExportSession'
 	local lista = {}
@@ -868,12 +904,6 @@ local function todo(context, modo)
 							local luz = luzDeLaFoto(a)
 							if next(luz) then foto:applyDevelopSettings(luz, 'After RAW: exposición de cada foto') end
 						end
-						-- balance "Autom." de Lightroom en cada RAW (temperatura y matiz de su propia luz), en lugar del
-						-- balance fijo que pueda traer el Ajuste final (Pablo 2026-12-11: el fijo dejaba verdes las fotos
-						-- con tubos fluorescentes). Despues la piel afina la temperatura.
-						if Comun.BALANCE_AUTO and not Comun.MODELO_PONE_BALANCE and not datos[ruta].esJPG then
-							foto:applyDevelopSettings({ WhiteBalance = 'Auto' }, 'After RAW: balance automático')
-						end
 						if cine and not cineYa[foto] then -- suma sobre lo que queda despues del revelado
 							local base = {}
 							-- dentro de withWriteAccessDo getDevelopSettings suele fallar: si falla, lo que se leyo antes
@@ -954,13 +984,20 @@ local function todo(context, modo)
 
 	-- 2 (segunda pasada): balance de blancos por la piel de las caras
 	local balanceadas, problemaBalance = 0, nil
+	if Comun.BALANCE_AUTO and not Comun.MODELO_PONE_BALANCE and #paraBalance > 0 then
+		local progresoAuto = Ganchos.progresoScope { title = TITULO, functionContext = context }
+		progresoAuto:setCaption('Balance automático: abriendo Revelar')
+		local okA, nA = LrTasks.pcall(balanceAutomatico, catalogo, paraBalance, progresoAuto)
+		progresoAuto:done()
+		if not okA then problemaBalance = 'balance automático: ' .. tostring(nA) end
+	end
 	if Comun.BALANCE_POR_PIEL and not Comun.MODELO_PONE_BALANCE and #paraBalance > 0 and Comun.intensidad(prefs) > 0 then
 		local progresoPiel = Ganchos.progresoScope { title = TITULO, functionContext = context }
 		progresoPiel:setCaption('Balance por la piel: preparando')
 		progresoPiel:setIndeterminate()
 		local ok, n, p2 = LrTasks.pcall(balancePorPiel, context, catalogo, prefs, paraBalance, progresoPiel)
 		progresoPiel:done()
-		if ok then balanceadas, problemaBalance = n or 0, p2 else problemaBalance = tostring(n) end
+		if ok then balanceadas, problemaBalance = n or 0, p2 or problemaBalance else problemaBalance = tostring(n) end
 	end
 
 	-- anotar lo que After RAW dejo en cada foto editada (despues del balance por la piel)
