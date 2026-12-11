@@ -154,8 +154,8 @@ local function abrir(context, pestanaInicial)
 	p.piel = prefs.todoPiel ~= false
 	p.luz = prefs.todoLuz ~= false
 	p.nivelPiel = math.max(1, math.min(3, tonumber(prefs.todoNivelPiel) or 2))
-	p.bynCuantas = tonumber(prefs.todoBynCuantas) or 1
-	p.bynDe = tonumber(prefs.todoBynDe) or 3
+	-- deslizador 0..9: 0 = ninguna, 1 = 1 de cada 10, ... 8 = 1 de cada 3, 9 = 1 de cada 2
+	p.bynNivel = (tonumber(prefs.todoBynCuantas) or 1) == 0 and 0 or math.max(1, math.min(9, 11 - (tonumber(prefs.todoBynDe) or 3)))
 	p.perfil = prefs.perfil
 	p.ajusteFinal = prefs.preset or ''
 	p.intensidad = math.floor(Comun.intensidad(prefs) * 100 + 0.5)
@@ -180,10 +180,12 @@ local function abrir(context, pestanaInicial)
 		local nS = math.floor((tonumber(p.nivelRescate) or 3) + 0.5)
 		p.txtRechazo = NIVELES_RECHAZO[nR] or ''
 		p.txtRescate = NIVELES_RESCATE[nS] or ''
+		local nB = math.floor((tonumber(p.bynNivel) or 8) + 0.5)
+		p.txtByn = nB == 0 and 'ninguna' or string.format('1 de cada %d%s', 11 - nB, nB == 8 and ' (normal)' or '')
 		p.txtPiel = ({ 'suave', 'normal', 'fuerte' })[math.floor((tonumber(p.nivelPiel) or 2) + 0.5)] or ''
 	end
 	actualizar()
-	for _, k in ipairs { 'rechazar', 'revelar', 'encuadrar', 'byn', 'rescatar', 'piel', 'luz', 'nivelRechazo', 'nivelRescate', 'nivelPiel' } do
+	for _, k in ipairs { 'rechazar', 'revelar', 'encuadrar', 'byn', 'rescatar', 'piel', 'luz', 'nivelRechazo', 'nivelRescate', 'nivelPiel', 'bynNivel' } do
 		p:addObserver(k, actualizar)
 	end
 	Comun.enlazarRetoque(p, 'retoque', p, 'ajusteFinal')
@@ -266,12 +268,10 @@ local function abrir(context, pestanaInicial)
 				deslizador(f, 'nivelRechazo', 'Fotos a rechazar', 'txtRechazo', true),
 				deslizador(f, 'nivelRescate', 'Caras a rescatar', 'txtRescate', true),
 				f:row {
-					f:static_text { title = 'Pasar a B&N', width = LrView.share 'etiquetaDesl', text_color = TEXTO,
-						tooltip = 'En cada tanda de fotos casi iguales, cuántas pasan a blanco y negro (0 = ninguna). La mejor siempre queda en color.' },
-					f:edit_field { value = bind 'bynCuantas', min = 0, max = 9, precision = 0, width_in_digits = 2 },
-					f:static_text { title = 'de cada', text_color = TEXTO },
-					f:edit_field { value = bind 'bynDe', min = 2, max = 20, precision = 0, width_in_digits = 2 },
-					f:static_text { title = 'casi iguales', text_color = TEXTO },
+					f:static_text { title = 'Cuántas a B&N', width = LrView.share 'etiquetaDesl', text_color = TEXTO,
+						tooltip = 'En cada tanda de fotos casi iguales, cuántas pasan a blanco y negro: de ninguna a 1 de cada 2. La mejor siempre queda en color.' },
+					f:slider { value = bind 'bynNivel', min = 0, max = 9, integral = true, width = 200 },
+					f:static_text { title = bind 'txtByn', width_in_chars = 22, text_color = TEXTO },
 				},
 				f:row {
 					f:static_text { title = 'Piel suave', width = LrView.share 'etiquetaDesl', text_color = TEXTO },
@@ -390,8 +390,8 @@ local function abrir(context, pestanaInicial)
 	prefs.todoEncuadrar, prefs.todoRescatar = p.encuadrar, p.rescatar
 	prefs.todoNivelRechazo, prefs.todoNivelRescate = p.nivelRechazo, p.nivelRescate
 	prefs.todoLuz = p.luz
-	prefs.todoBynDe = math.max(2, math.min(20, math.floor((tonumber(p.bynDe) or 3) + 0.5)))
-	prefs.todoBynCuantas = math.max(0, math.min(9, prefs.todoBynDe - 1, math.floor((tonumber(p.bynCuantas) or 1) + 0.5)))
+	local nB = math.max(0, math.min(9, math.floor((tonumber(p.bynNivel) or 8) + 0.5)))
+	prefs.todoBynCuantas, prefs.todoBynDe = nB == 0 and 0 or 1, nB == 0 and 3 or 11 - nB
 	prefs.todoPiel, prefs.todoNivelPiel = p.piel, math.max(1, math.min(3, math.floor((tonumber(p.nivelPiel) or 2) + 0.5)))
 	prefs.perfil = p.perfil
 	prefs.preset = p.ajusteFinal or ''

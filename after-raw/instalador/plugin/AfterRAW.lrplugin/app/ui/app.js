@@ -6,13 +6,10 @@ const NIVELES_RESCATE = ['rescata muchas', 'rescata bastantes', 'normal', 'resca
 const PASOS = ['rechazar', 'revelar', 'encuadrar', 'byn', 'rescatar', 'piel', 'luz'];
 const NIVELES_PIEL = ['suave', 'normal', 'fuerte'];
 // "C de cada D" fotos casi iguales pasan a blanco y negro (nunca la mejor). Normal: 1 de cada 3
-function bynValores(cId, dId) {
-  let d = Math.round(+$(dId).value); if (!(d >= 2)) d = 3; d = Math.min(20, d);
-  let c = Math.round(+$(cId).value); if (!(c >= 0)) c = 1; c = Math.min(9, d - 1, c);
-  return [c, d];
-}
+// deslizador 0..9: 0 = ninguna, 1 = 1 de cada 10, ... 8 = 1 de cada 3 (normal), 9 = 1 de cada 2
+function bynValores(id) { const n = Math.round(+$(id).value); return n > 0 ? [1, 11 - Math.min(9, n)] : [0, 3]; }
+function bynNivel(c, d) { return +c === 0 ? 0 : Math.max(1, Math.min(9, 11 - (+d || 3))); }
 function bynTexto(c, d) { return c === 0 ? 'ninguna' : `${c} de cada ${d}${c === 1 && d === 3 ? ' (normal)' : ''}`; }
-function bynCorregir(cId, dId) { const [c, d] = bynValores(cId, dId); $(cId).value = c; $(dId).value = d; }
 const $ = (id) => document.getElementById(id);
 let cargado = false;      // ya se llenaron los controles con las preferencias de Lightroom
 let ejecutando = null;    // id del comando "ejecutar" en curso
@@ -47,11 +44,9 @@ function resumen() {
   $('txtRechazo').textContent = NIVELES_RECHAZO[$('nivelRechazo').value - 1];
   $('txtRescate').textContent = NIVELES_RESCATE[$('nivelRescate').value - 1];
   $('txtPiel').textContent = NIVELES_PIEL[$('nivelPiel').value - 1];
-  const [bc, bd] = bynValores('bynCuantas', 'bynDe');
-  $('txtByn').textContent = bc === 0 ? 'ninguna' : (bc === 1 && bd === 3 ? 'normal' : '');
+  $('txtByn').textContent = bynTexto(...bynValores('bynNivel'));
 }
-[...PASOS, 'nivelRechazo', 'nivelRescate', 'nivelPiel', 'bynCuantas', 'bynDe'].forEach((k) => $(k).addEventListener('input', resumen));
-['bynCuantas', 'bynDe'].forEach((k) => $(k).addEventListener('change', () => { bynCorregir('bynCuantas', 'bynDe'); resumen(); }));
+[...PASOS, 'nivelRechazo', 'nivelRescate', 'nivelPiel', 'bynNivel'].forEach((k) => $(k).addEventListener('input', resumen));
 
 function llenarConPrefs(c) {
   const p = c.prefs || {};
@@ -59,8 +54,7 @@ function llenarConPrefs(c) {
   $('nivelRechazo').value = p.nivelRechazo || 3;
   $('nivelRescate').value = p.nivelRescate || 3;
   $('nivelPiel').value = p.nivelPiel || 2;
-  $('bynCuantas').value = p.bynCuantas ?? 1;
-  $('bynDe').value = p.bynDe || 3;
+  $('bynNivel').value = bynNivel(p.bynCuantas ?? 1, p.bynDe || 3);
   $('intensidad').value = p.intensidad ?? 100;
   $('txtIntensidad').textContent = $('intensidad').value + ' %';
   opciones($('perfil'), c.perfiles, p.perfil);
@@ -301,14 +295,14 @@ function cfTextos() {
   const k = cfCombo();
   const h = cf.habilitado || {};
   // B&N según "Cuántas a B&N" (versiones viejas del plugin: el número del combo)
-  const [bc, bd] = bynValores('cf_bynCuantas', 'cf_bynDe');
+  const [bc, bd] = bynValores('cf_bynNivel');
   const bn = (cf.bynCombos || []).find((x) => x.c === bc && x.d === bd) || { byn: k.byn, nGrupos: k.nGrupos };
   const resc = $('cf_rescatar').checked ? (k.nRescates || 0) : 0;
   const nRech = (k.rechazar || 0) - resc, dud = k.dudosas || 0;
   const cant = {
     rechazar: [nRech + (dud ? ` · ${dud} ${dud === 1 ? 'dudosa' : 'dudosas'}` : ''), nRech + dud],
     revelar: [String(k.nRevelar || 0), k.nRevelar || 0],
-    byn: [String(bn.byn || 0), (bn.byn || 0) + (h.byn ? 1 : 0)],
+    byn: [`${bynTexto(...bynValores('cf_bynNivel'))} · ${bn.byn || 0}`, (bn.byn || 0) + (h.byn ? 1 : 0)],
     encuadrar: [String(k.nRecorte || 0), k.nRecorte || 0],
     rescatar: [String(k.nRescates || 0) + (k.nCopias ? ` + ${k.nCopias} copias` : ''), k.nRescates || 0],
     piel: [String(k.nPiel || 0), k.nPiel || 0],
@@ -326,6 +320,7 @@ function cfTextos() {
     + 'Las rechazadas se saltean (salvo las rescatadas).');
   ponerTip('cff_byn', `En cada tanda de fotos casi iguales, la mejor (todos mirando y sonriendo) lleva 3 estrellas y queda en color; `
     + `pasa ${bn.byn || 0} fotos a blanco y negro (${bn.nGrupos || 0} tandas): ${bynTexto(bc, bd)}.`);
+  ponerTip('cf_bynNivel', `Cuántas a blanco y negro: ${bynTexto(bc, bd)} · ${bn.byn || 0} fotos. A la izquierda ninguna, a la derecha 1 de cada 2. La mejor nunca pasa.`);
   ponerTip('cff_encuadrar', `Recorta ${k.nRecorte || 0} fotos con encuadre automático y las junta en la colección "${cf.colEncuadre}". `
     + 'Las que ya tenían recorte no se tocan.');
   ponerTip('cff_rescatar', `La imagen dentro de la imagen: ${k.nRescates || 0} de las malas tienen una cara nítida. `
@@ -344,10 +339,9 @@ function cfTextos() {
   $('cf_ajusteFinal').disabled = !h.revelar || !$('cf_revelar').checked;
   $('cf_nivelRescate').disabled = !h.rescatar || !$('cf_rescatar').checked;
   $('cf_nivelPiel').disabled = !h.piel || !$('cf_piel').checked;
-  $('cf_bynCuantas').disabled = $('cf_bynDe').disabled = !h.byn || !$('cf_byn').checked;
+  $('cf_bynNivel').disabled = !h.byn || !$('cf_byn').checked;
 }
-CF_PASOS.concat(['nivelRechazo', 'nivelRescate', 'nivelPiel', 'bynCuantas', 'bynDe']).forEach((k) => $('cf_' + k).addEventListener('input', cfTextos));
-['cf_bynCuantas', 'cf_bynDe'].forEach((k) => $(k).addEventListener('change', () => { bynCorregir('cf_bynCuantas', 'cf_bynDe'); cfTextos(); }));
+CF_PASOS.concat(['nivelRechazo', 'nivelRescate', 'nivelPiel', 'bynNivel']).forEach((k) => $('cf_' + k).addEventListener('input', cfTextos));
 
 function mostrarConfirmacion(c) {
   cf = c;
@@ -360,8 +354,7 @@ function mostrarConfirmacion(c) {
   $('cf_nivelRechazo').value = v.nivelRechazo || 3;
   $('cf_nivelRescate').value = v.nivelRescate || 3;
   $('cf_nivelPiel').value = v.nivelPiel || 2;
-  $('cf_bynCuantas').value = v.bynCuantas ?? 1;
-  $('cf_bynDe').value = v.bynDe || 3;
+  $('cf_bynNivel').value = bynNivel(v.bynCuantas ?? 1, v.bynDe || 3);
   opciones($('cf_ajusteFinal'), c.presets, v.ajusteFinal || '');
   const notas = Array.isArray(c.notas) ? c.notas : [];
   $('cfAvisos').textContent = notas.length === 1 ? '· 1 aviso' : `· ${notas.length} avisos`;
@@ -392,7 +385,7 @@ function pintarConfirmacion(c, vivo) {
 async function contestar(decision) {
   if (!cf) return;
   const params = { para: cf.id, decision, nivelRechazo: $('cf_nivelRechazo').value,
-    nivelRescate: $('cf_nivelRescate').value, nivelPiel: $('cf_nivelPiel').value, bynCuantas: bynValores('cf_bynCuantas', 'cf_bynDe')[0], bynDe: bynValores('cf_bynCuantas', 'cf_bynDe')[1], ajusteFinal: $('cf_ajusteFinal').value };
+    nivelRescate: $('cf_nivelRescate').value, nivelPiel: $('cf_nivelPiel').value, bynCuantas: bynValores('cf_bynNivel')[0], bynDe: bynValores('cf_bynNivel')[1], ajusteFinal: $('cf_ajusteFinal').value };
   CF_PASOS.forEach((k) => { params[k] = $('cf_' + k).checked ? '1' : '0'; });
   if (decision === 'hacer' && !CF_PASOS.some((k) => $('cf_' + k).checked)) {
     $('pieNota').textContent = 'No hay ningún paso tildado: tocá Cancelar si no querés hacer nada.';
@@ -432,7 +425,7 @@ document.querySelectorAll('input, select').forEach((el) => el.addEventListener('
 
 $('btnEjecutar').addEventListener('click', async () => {
   const params = { nivelRechazo: $('nivelRechazo').value, nivelRescate: $('nivelRescate').value, nivelPiel: $('nivelPiel').value,
-    bynCuantas: bynValores('bynCuantas', 'bynDe')[0], bynDe: bynValores('bynCuantas', 'bynDe')[1],
+    bynCuantas: bynValores('bynNivel')[0], bynDe: bynValores('bynNivel')[1],
     perfil: $('perfil').value, preset: $('preset').value, intensidad: $('intensidad').value };
   PASOS.forEach((k) => { params[k] = $(k).checked ? '1' : '0'; });
   if (!PASOS.some((k) => $(k).checked)) { $('pieNota').textContent = 'No hay ningún paso tildado.'; return; }
