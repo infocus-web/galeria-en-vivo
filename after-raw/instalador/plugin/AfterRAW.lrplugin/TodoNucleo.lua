@@ -142,10 +142,18 @@ end
 -- todas las fotos de la escena. Es un paso aparte del historial. Devuelve cuantas fotos cambio, o nil y el problema.
 local MUESTRAS_ESCENA, CORTE_ESCENA = 12, 15 * 60
 local TEMP_MIN, TEMP_MAX, CAMBIO_MAX_TEMP = 2500, 12000, 1500
--- "Cuantas a blanco y negro" (1.19): de cada tanda de casi iguales, 1 de cada N (0 = ninguna). Por defecto la regla
--- de Pablo: 1 de cada 3, nunca la mejor
-local BYN_CADA = { 0, 5, 4, 3, 2 }
-local NOMBRES_BYN = { 'ninguna', '1 de cada 5', '1 de cada 4', '1 de cada 3 (normal)', '1 de cada 2' }
+-- "Cuantas a blanco y negro" (1.19): el fotografo elige "C de cada D" fotos casi iguales (C = 0: ninguna). Por defecto
+-- la regla de Pablo: 1 de cada 3. La mejor de la tanda nunca pasa.
+local BYN_MAX_CUANTAS, BYN_MAX_DE = 9, 20
+local function bynValores(c, d)
+	d = math.max(2, math.min(BYN_MAX_DE, math.floor((tonumber(d) or 3) + 0.5)))
+	c = math.max(0, math.min(BYN_MAX_CUANTAS, d - 1, math.floor((tonumber(c) or 1) + 0.5)))
+	return c, d
+end
+local function bynTexto(c, d)
+	if c == 0 then return 'ninguna' end
+	return string.format('%d de cada %d', c, d)
+end
 local function balancePorPiel(context, catalogo, prefs, fotos, progreso)
 	local LrExportSession = import 'LrExportSession'
 	local lista = {}
@@ -463,7 +471,23 @@ local function todo(context, modo)
 	progreso:done()
 
 	-- todo lo que cambia con los dos deslizadores
-	local function calcular(nivelRechazo, nivelRescate, nivelByn)
+	-- blanco y negro: de cada tanda de n casi iguales, n * C / D (redondeado para abajo), repartidas, nunca la mejor
+	local function elegirByn(seRechaza, c, d)
+		local lista, nGrupos = {}, 0
+		for _, t in pairs(tandas) do
+			local libres = {}
+			for _, x in ipairs(t.fotos) do if not seRechaza[original[x.ruta]] then libres[#libres + 1] = x end end
+			table.sort(libres, function(a, b) return a.pos < b.pos end)
+			local k = c > 0 and math.min(#libres, math.floor(t.tam * c / d + 1e-9)) or 0
+			for j = 1, k do
+				lista[#lista + 1] = libres[math.max(1, math.min(#libres, math.floor((j - 0.5) * #libres / k) + 1))].ruta
+			end
+			if k > 0 then nGrupos = nGrupos + 1 end
+		end
+		return lista, nGrupos
+	end
+
+	local function calcular(nivelRechazo, nivelRescate, bynC, bynD)
 		local plan = planRechazo(nivelRechazo)
 		local umbral = Rescate.NITIDA[nivelRescate]
 		plan.rescates, plan.nRescates, plan.nCopias = {}, 0, 0
@@ -487,20 +511,7 @@ local function todo(context, modo)
 		for ruta in pairs(revelar) do plan.nRevelar = plan.nRevelar + cuantasQuedan(ruta) end
 		for ruta in pairs(recorte) do plan.nRecorte = plan.nRecorte + cuantasQuedan(ruta) end
 		for _, ruta in ipairs(recortadas) do plan.conRecorte = plan.conRecorte + cuantasQuedan(ruta) end
-		-- blanco y negro: de cada tanda de n casi iguales, n / CADA (redondeado para abajo), repartidas, nunca la mejor
-		plan.byn = {}
-		local cada, nGrupos = BYN_CADA[nivelByn or 4] or 3, 0
-		for _, t in pairs(tandas) do
-			local libres = {}
-			for _, x in ipairs(t.fotos) do if not plan.seRechaza[original[x.ruta]] then libres[#libres + 1] = x end end
-			table.sort(libres, function(a, b) return a.pos < b.pos end)
-			local k = cada > 0 and math.min(#libres, math.floor(t.tam / cada)) or 0
-			for j = 1, k do
-				plan.byn[#plan.byn + 1] = libres[math.max(1, math.min(#libres, math.floor((j - 0.5) * #libres / k) + 1))].ruta
-			end
-			if k > 0 then nGrupos = nGrupos + 1 end
-		end
-		plan.nGrupos = nGrupos
+		plan.byn, plan.nGrupos = elegirByn(plan.seRechaza, bynValores(bynC, bynD))
 		-- estrellas: solo a las que no tienen ya (no se pisa lo que puso el fotografo)
 		plan.estrellas = {}
 		for _, ruta in ipairs(mejoresTodas) do
@@ -546,7 +557,7 @@ local function todo(context, modo)
 	p.nivelRechazo = math.max(1, math.min(5, tonumber(prefs.todoNivelRechazo) or 3))
 	p.nivelRescate = math.max(1, math.min(5, tonumber(prefs.todoNivelRescate) or 3))
 	p.nivelPiel = Piel.nivel(prefs.todoNivelPiel)
-	p.nivelByn = math.max(1, math.min(5, tonumber(prefs.todoNivelByn) or 4))
+	p.bynCuantas, p.bynDe = bynValores(prefs.todoBynCuantas or 1, prefs.todoBynDe or 3)
 	local NOMBRES_RECHAZO = { 'rechaza muy pocas', 'rechaza pocas', 'normal', 'rechaza más', 'rechaza muchas' }
 	local NOMBRES_RESCATE = { 'rescata muchas', 'rescata bastantes', 'normal', 'rescata pocas', 'solo caras muy nítidas' }
 	local plan
@@ -555,17 +566,17 @@ local function todo(context, modo)
 		local nS = math.max(1, math.min(5, math.floor((tonumber(p.nivelRescate) or 3) + 0.5)))
 		if p.nivelRechazo ~= nR then p.nivelRechazo = nR end -- solo si cambia: si no, se llamaria de nuevo
 		if p.nivelRescate ~= nS then p.nivelRescate = nS end
-		local nB = math.max(1, math.min(5, math.floor((tonumber(p.nivelByn) or 4) + 0.5)))
-		if p.nivelByn ~= nB then p.nivelByn = nB end
-		plan = calcular(nR, nS, nB)
-		p.n3 = 'Ahora: ' .. NOMBRES_BYN[nB]
+		local bC, bD = bynValores(p.bynCuantas, p.bynDe)
+		if p.bynCuantas ~= bC then p.bynCuantas = bC end
+		if p.bynDe ~= bD then p.bynDe = bD end
+		plan = calcular(nR, nS, bC, bD)
 		p.t1 = string.format('1. Rechazar %d fotos malas (bandera X, colección "%s"); %d dudosas a "%s" sin tocarlas',
 			#plan.rechazar - ((p.rescatar ~= false) and plan.nRescates or 0), COL_RECHAZADAS, #plan.dudosas, COL_DUDOSAS)
 			.. (#plan.ojos > 0 and string.format(' (%d con ojos cerrados, también en "%s")', #plan.ojos, COL_OJOS) or '')
 		p.n1 = 'Ahora: ' .. NOMBRES_RECHAZO[nR]
 		p.t2 = string.format('2. Editar con After RAW %d fotos', plan.nRevelar)
 		p.t3 = string.format('3. Repetidas: 3 estrellas a la mejor de cada tanda (%d, todos mirando y sonriendo) y pasar %d '
-			.. 'a blanco y negro (%d tandas, nunca la mejor)', #plan.estrellas, #plan.byn, plan.nGrupos)
+			.. 'a blanco y negro (%s, en %d tandas, nunca la mejor)', #plan.estrellas, #plan.byn, bynTexto(bC, bD), plan.nGrupos)
 		p.t4 = string.format('4. Encuadrar %d fotos (colección "%s")', plan.nRecorte, COL_ENCUADRE)
 		p.t5 = string.format('5. La imagen dentro de la imagen: %d de las malas tienen una cara nítida; no se rechazan, '
 			.. 'se editan y se recortan a esa cara (+ %d copias virtuales)', plan.nRescates, plan.nCopias)
@@ -588,7 +599,8 @@ local function todo(context, modo)
 	p:addObserver('nivelRescate', actualizar)
 	p:addObserver('rescatar', actualizar)
 	p:addObserver('nivelPiel', actualizar)
-	p:addObserver('nivelByn', actualizar)
+	p:addObserver('bynCuantas', actualizar)
+	p:addObserver('bynDe', actualizar)
 	p.ajusteFinal = prefs.preset or ''
 	p.rechazar = hayCalidad and (soloRechazar or prefs.todoRechazar ~= false)
 	p.revelar = next(revelar) ~= nil and prefs.todoRevelar ~= false
@@ -614,8 +626,7 @@ local function todo(context, modo)
 	for _, a in ipairs(avisos) do notas[#notas + 1] = a end
 	if textoSesgo then notas[#notas + 1] = textoSesgo end
 
-	local EXTREMOS = { nivelRechazo = { 'rechaza pocas', 'rechaza muchas' }, nivelRescate = { 'rescata muchas', 'solo muy nítidas' },
-		nivelByn = { 'ninguna', 'más' } }
+	local EXTREMOS = { nivelRechazo = { 'rechaza pocas', 'rechaza muchas' }, nivelRescate = { 'rescata muchas', 'solo muy nítidas' } }
 	local function deslizador(clave, texto, activo)
 		return f:row {
 			f:spacer { width = 22 },
@@ -645,7 +656,14 @@ local function todo(context, modo)
 				enabled = LrView.bind 'revelar' },
 		})
 		fila(f:checkbox { value = LrView.bind 'byn', enabled = #bynTodas > 0 or #mejoresTodas > 0, title = LrView.bind 't3', width_in_chars = 95 })
-		fila(deslizador('nivelByn', 'n3', #bynTodas > 0))
+		fila(f:row {
+			f:spacer { width = 22 },
+			f:static_text { title = 'Pasar', enabled = #bynTodas > 0 },
+			f:edit_field { value = LrView.bind 'bynCuantas', min = 0, max = BYN_MAX_CUANTAS, precision = 0, width_in_digits = 2, enabled = #bynTodas > 0 },
+			f:static_text { title = 'a blanco y negro de cada', enabled = #bynTodas > 0 },
+			f:edit_field { value = LrView.bind 'bynDe', min = 2, max = BYN_MAX_DE, precision = 0, width_in_digits = 2, enabled = #bynTodas > 0 },
+			f:static_text { title = 'fotos casi iguales (0 = ninguna; la mejor nunca pasa)', enabled = #bynTodas > 0 },
+		})
 		fila(f:checkbox { value = LrView.bind 'encuadrar', enabled = next(recorte) ~= nil, title = LrView.bind 't4', width_in_chars = 95 })
 		fila(f:checkbox { value = LrView.bind 'rescatar', enabled = next(candidatos) ~= nil, title = LrView.bind 't5', width_in_chars = 95 })
 		fila(deslizador('nivelRescate', 'n5', next(candidatos) ~= nil))
@@ -673,34 +691,37 @@ local function todo(context, modo)
 		local combos = {}
 		for nR = 1, 5 do
 			for nS = 1, 5 do
-				local pl = calcular(nR, nS, p.nivelByn)
+				local pl = calcular(nR, nS, p.bynCuantas, p.bynDe)
 				combos[#combos + 1] = { nR = nR, nS = nS, rechazar = #pl.rechazar, dudosas = #pl.dudosas,
 					nRescates = pl.nRescates, nCopias = pl.nCopias, nRevelar = pl.nRevelar, byn = #pl.byn,
 					nGrupos = pl.nGrupos, nRecorte = pl.nRecorte, nPiel = #pl.piel, nLuz = #pl.luz }
 			end
 		end
-		local bynPorNivel = {} -- B&N segun "Cuantas a blanco y negro" (con el rechazo elegido ahora)
-		for nB = 1, 5 do
-			local pl = calcular(p.nivelRechazo, p.nivelRescate, nB)
-			bynPorNivel[nB] = { byn = #pl.byn, nGrupos = pl.nGrupos }
+		-- B&N para cada "C de cada D" (con el rechazo elegido ahora), para que la ventana lo muestre al cambiarlos
+		local bynCombos, base = {}, calcular(p.nivelRechazo, p.nivelRescate, 1, 3)
+		for d = 2, BYN_MAX_DE do
+			for c = 0, math.min(BYN_MAX_CUANTAS, d - 1) do
+				local lista, nG = elegirByn(base.seRechaza, c, d)
+				bynCombos[#bynCombos + 1] = { c = c, d = d, byn = #lista, nGrupos = nG }
+			end
 		end
 		local habilitado = { rechazar = hayCalidad and true or false, revelar = next(revelar) ~= nil, byn = #bynTodas > 0 or #mejoresTodas > 0,
 			encuadrar = next(recorte) ~= nil, rescatar = next(candidatos) ~= nil, piel = hayPiel, luz = hayLuz }
 		local ok, r = LrTasks.pcall(Ganchos.confirmar, {
-			titulo = TITULO, nFotos = #rutas, combos = combos, bynPorNivel = bynPorNivel, nombresByn = NOMBRES_BYN, habilitado = habilitado, notas = notas,
+			titulo = TITULO, nFotos = #rutas, combos = combos, bynCombos = bynCombos, habilitado = habilitado, notas = notas,
 			colRechazadas = COL_RECHAZADAS, colDudosas = COL_DUDOSAS, colEncuadre = COL_ENCUADRE,
 			presets = Comun.opcionesPreset(prefs.preset),
 			valores = { rechazar = p.rechazar and true or false, revelar = p.revelar and true or false,
 				byn = p.byn and true or false, encuadrar = p.encuadrar and true or false,
 				rescatar = p.rescatar and true or false, nivelRechazo = p.nivelRechazo, nivelRescate = p.nivelRescate,
-				ajusteFinal = p.ajusteFinal or '', piel = p.piel and true or false, nivelPiel = p.nivelPiel, nivelByn = p.nivelByn,
+				ajusteFinal = p.ajusteFinal or '', piel = p.piel and true or false, nivelPiel = p.nivelPiel, bynCuantas = p.bynCuantas, bynDe = p.bynDe,
 				luz = p.luz and true or false },
 		})
 		if not ok or type(r) ~= 'table' then return end -- cancelado, ventana cerrada o sin respuesta: no se toca nada
 		local function nivel(v, antes) return math.max(1, math.min(5, math.floor((tonumber(v) or antes) + 0.5))) end
 		p.nivelRechazo = nivel(r.nivelRechazo, p.nivelRechazo)
 		p.nivelRescate = nivel(r.nivelRescate, p.nivelRescate)
-		p.nivelByn = nivel(r.nivelByn, p.nivelByn)
+		p.bynCuantas, p.bynDe = bynValores(r.bynCuantas or p.bynCuantas, r.bynDe or p.bynDe)
 		p.rechazar = habilitado.rechazar and r.rechazar == true
 		p.revelar = habilitado.revelar and r.revelar == true
 		p.byn = habilitado.byn and r.byn == true
@@ -735,7 +756,7 @@ local function todo(context, modo)
 		prefs.todoRechazar, prefs.todoRevelar, prefs.todoByn, prefs.todoEncuadrar = p.rechazar, p.revelar, p.byn, p.encuadrar
 		prefs.todoRescatar, prefs.todoNivelRechazo, prefs.todoNivelRescate = p.rescatar, p.nivelRechazo, p.nivelRescate
 		prefs.todoPiel, prefs.todoNivelPiel, prefs.todoLuz = p.piel, Piel.nivel(p.nivelPiel), p.luz
-		prefs.todoNivelByn = p.nivelByn
+		prefs.todoBynCuantas, prefs.todoBynDe = bynValores(p.bynCuantas, p.bynDe)
 	end
 	if not (p.rechazar or p.revelar or p.byn or p.encuadrar or p.rescatar or p.piel or p.luz) then return end
 

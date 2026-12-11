@@ -194,7 +194,7 @@ local function correr(context)
 				encuadrar = prefs.todoEncuadrar ~= false, byn = prefs.todoByn ~= false, rescatar = prefs.todoRescatar ~= false,
 				nivelRechazo = tonumber(prefs.todoNivelRechazo) or 3, nivelRescate = tonumber(prefs.todoNivelRescate) or 3,
 				piel = prefs.todoPiel ~= false, nivelPiel = tonumber(prefs.todoNivelPiel) or 2, luz = prefs.todoLuz ~= false,
-				nivelByn = tonumber(prefs.todoNivelByn) or 4,
+				bynCuantas = tonumber(prefs.todoBynCuantas) or 1, bynDe = tonumber(prefs.todoBynDe) or 3,
 				perfil = prefs.perfil, preset = prefs.preset or '',
 				intensidad = math.floor(Comun.intensidad(prefs) * 100 + 0.5) },
 			perfiles = perfiles, presets = presets, progreso = prog, confirmacion = pendiente,
@@ -216,7 +216,10 @@ local function correr(context)
 		prefs.todoNivelRescate = math.max(1, math.min(5, tonumber(c.nivelRescate) or 3))
 		if c.piel then prefs.todoPiel = si('piel') end -- ventana vieja sin la casilla: se deja como estaba
 		if c.luz then prefs.todoLuz = si('luz') end
-		if tonumber(c.nivelByn) then prefs.todoNivelByn = math.max(1, math.min(5, math.floor(tonumber(c.nivelByn) + 0.5))) end
+		if tonumber(c.bynDe) then prefs.todoBynDe = math.max(2, math.min(20, math.floor(tonumber(c.bynDe) + 0.5))) end
+		if tonumber(c.bynCuantas) then
+			prefs.todoBynCuantas = math.max(0, math.min(9, (tonumber(prefs.todoBynDe) or 3) - 1, math.floor(tonumber(c.bynCuantas) + 0.5)))
+		end
 		if tonumber(c.nivelPiel) then prefs.todoNivelPiel = math.max(1, math.min(3, math.floor(tonumber(c.nivelPiel) + 0.5))) end
 		if NOMBRES_PERFIL[c.perfil] then prefs.perfil = c.perfil end
 		if c.preset then prefs.preset = c.preset end
@@ -246,7 +249,7 @@ local function correr(context)
 				return { rechazar = si('rechazar'), revelar = si('revelar'), byn = si('byn'), encuadrar = si('encuadrar'),
 					rescatar = si('rescatar'), nivelRechazo = tonumber(r.nivelRechazo), nivelRescate = tonumber(r.nivelRescate),
 					ajusteFinal = r.ajusteFinal or '', piel = si('piel'), nivelPiel = tonumber(r.nivelPiel), luz = si('luz'),
-					nivelByn = tonumber(r.nivelByn) }
+					bynCuantas = tonumber(r.bynCuantas), bynDe = tonumber(r.bynDe) }
 			end
 			Ganchos.progreso = function(tipo, a, b)
 				if tipo == 'caption' then prog.texto = a

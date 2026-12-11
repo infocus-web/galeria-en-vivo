@@ -147,3 +147,9 @@ button.aprenderBtn:hover { background: #f0bd38; border-color: #f0bd38; }
 .panel.destacado h2 { color: #f0bd38; }
 @keyframes resalte { from { box-shadow: 0 0 0 3px rgba(240, 189, 56, .8); } to { box-shadow: 0 0 0 0 rgba(240, 189, 56, 0); } }
 .panel.resalte { animation: resalte 1.6s ease-out; }
+
+/* "Pasar [1] a B&N de cada [3]": dos numeros chicos (1.19) */
+.byn { display: inline-flex; align-items: center; gap: 6px; flex: 1; }
+input.num { width: 3.2em; padding: 2px 4px; text-align: center; background: inherit; color: inherit;
+  border: 1px solid #555; border-radius: 4px; font: inherit; }
+input.num:disabled { opacity: .45; }

@@ -51,7 +51,7 @@
       <h2>Exigencia</h2>
       <div class="fila"><span class="etq" title="A la izquierda rechaza solo las muy movidas o fuera de foco; a la derecha también las un poco blandas">Fotos a rechazar</span><input type="range" id="nivelRechazo" min="1" max="5" step="1"><span class="valor" id="txtRechazo"></span></div>
       <div class="fila"><span class="etq" title="De las fotos malas, rescata las que tienen una cara nítida. A la izquierda rescata muchas aunque la cara esté algo blanda; a la derecha solo caras muy nítidas">Caras a rescatar</span><input type="range" id="nivelRescate" min="1" max="5" step="1"><span class="valor" id="txtRescate"></span></div>
-      <div class="fila"><span class="etq" title="En cada tanda de fotos casi iguales, cuántas pasan a blanco y negro. La mejor de la tanda (todos mirando y sonriendo) siempre queda en color">Cuántas a B&amp;N</span><input type="range" id="nivelByn" min="1" max="5" step="1"><span class="valor" id="txtByn"></span></div>
+      <div class="fila"><span class="etq" title="En cada tanda de fotos casi iguales, cuántas pasan a blanco y negro (0 = ninguna). La mejor de la tanda (todos mirando y sonriendo) siempre queda en color">Pasar a B&amp;N</span><span class="byn"><input type="number" class="num" id="bynCuantas" min="0" max="9" step="1"> de cada <input type="number" class="num" id="bynDe" min="2" max="20" step="1"> casi iguales</span><span class="valor" id="txtByn"></span></div>
       <div class="fila"><span class="etq">Piel suave</span><input type="range" id="nivelPiel" min="1" max="3" step="1"><span class="valor" id="txtPiel"></span></div>
     </div>
     <p class="resumen" id="resumen"></p>
@@ -73,7 +73,7 @@
       </div>
       <div class="cfFila" id="cff_byn">
         <label class="cfNom"><input type="checkbox" id="cf_byn"><span>Repetidas (estrellas y B&amp;N)</span></label>
-        <input type="range" class="fino" id="cf_nivelByn" min="1" max="5" step="1">
+        <span class="byn fino"><input type="number" class="num" id="cf_bynCuantas" min="0" max="9" step="1"> de cada <input type="number" class="num" id="cf_bynDe" min="2" max="20" step="1"></span>
         <span class="cant" id="cfc_byn"></span>
       </div>
       <div class="cfFila" id="cff_encuadrar">

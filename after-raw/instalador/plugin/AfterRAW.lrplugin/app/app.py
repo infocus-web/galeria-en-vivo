@@ -204,7 +204,7 @@ class Api:
 DEMO = {
     'nombre': 'After RAW', 'version': '1.15', 'donde': 'Fiesta (demo, sin Lightroom)', 'nFotos': 0,
     'prefs': {'rechazar': True, 'revelar': True, 'encuadrar': True, 'byn': True, 'rescatar': True,
-              'nivelRechazo': 3, 'nivelRescate': 3, 'piel': True, 'nivelPiel': 2, 'nivelByn': 4, 'luz': True, 'perfil': 'janos4', 'preset': '', 'intensidad': 100},
+              'nivelRechazo': 3, 'nivelRescate': 3, 'piel': True, 'nivelPiel': 2, 'bynCuantas': 1, 'bynDe': 3, 'luz': True, 'perfil': 'janos4', 'preset': '', 'intensidad': 100},
     'perfiles': [{'title': 'Estilo After RAW (de fábrica)', 'value': 'janos4'}],
     'presets': [{'title': 'Ninguno (solo After RAW)', 'value': ''}],
     'progreso': {'activo': False, 'texto': '', 'fraccion': 0},
