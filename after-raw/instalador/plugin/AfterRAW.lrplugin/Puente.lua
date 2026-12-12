@@ -164,7 +164,10 @@ local function correr(context)
 
 	local prog = { activo = false, texto = '', fraccion = 0 }
 	local pendiente, respConfirmacion = nil, nil -- resumen que espera confirmación en la ventana / lo que contestó
-	local ESPERA_MAXIMA = 600 -- segundos: sin respuesta, se cancela
+	-- segundos sin respuesta hasta descartar el analisis. Era 600: Pablo (2026-12-12, Cintia y Alex) dejo correr 47
+	-- minutos de analisis, no estaba en la compu justo al terminar y a los 10 minutos se perdio todo. Ahora espera
+	-- mientras la ventana siga abierta (12 horas como tope).
+	local ESPERA_MAXIMA = 12 * 3600
 	local cambioProg = true
 	-- mientras TodoNucleo escribe en el catálogo (withWriteAccessDo no deja ceder) este bucle no corre y la ventana no
 	-- recibe nada: el avance va además a este archivo, que app.py lee solo (porcentaje de "Aplicar", 2026-12-11)
@@ -254,7 +257,7 @@ local function correr(context)
 				local r = respConfirmacion
 				pendiente, respConfirmacion, cambioProg = nil, nil, true
 				if not r or r.decision ~= 'hacer' then
-					prog.texto = (not r and Puente.abierto) and 'Pasaron 10 minutos sin confirmar: no se cambió nada.' or prog.texto
+					prog.texto = (not r and Puente.abierto) and 'Pasaron 12 horas sin confirmar: no se cambió nada.' or prog.texto
 					return nil
 				end
 				prog.texto = 'Aplicando los cambios…'
