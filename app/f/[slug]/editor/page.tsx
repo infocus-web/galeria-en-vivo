@@ -189,7 +189,7 @@ export default async function EditorPublico({ params }: { params: Promise<{ slug
                         allowFullScreen
                       />
                     ) : (
-                      <video src={v.url} controls preload="metadata" playsInline />
+                      <video src={v.url} poster={v.poster} controls preload="metadata" playsInline />
                     )}
                   </div>
                   <figcaption>{v.titulo}</figcaption>
