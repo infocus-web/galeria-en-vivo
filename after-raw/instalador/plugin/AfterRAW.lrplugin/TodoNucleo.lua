@@ -821,7 +821,13 @@ local function todo(context, modo)
 				ajusteFinal = p.ajusteFinal or '', piel = p.piel and true or false, nivelPiel = p.nivelPiel, bynCuantas = p.bynCuantas, bynDe = p.bynDe,
 				luz = p.luz and true or false },
 		})
-		if not ok or type(r) ~= 'table' then return end -- cancelado, ventana cerrada o sin respuesta: no se toca nada
+		if ok and r == 'dialogo' then
+			-- la ventana dejo de contestar mientras esperaba (Pablo 2026-12-12: se cortaba sola y se perdia el
+			-- analisis): se confirma con el dialogo de Lightroom en lugar de descartar todo
+			respuesta = LrDialogs.presentModalDialog { title = TITULO, contents = contenido,
+				actionVerb = 'Hacer todo', cancelVerb = 'Cancelar' }
+		elseif not ok or type(r) ~= 'table' then return -- cancelado por vos o sin respuesta en 12 horas: no se toca nada
+		else
 		local function nivel(v, antes) return math.max(1, math.min(5, math.floor((tonumber(v) or antes) + 0.5))) end
 		p.nivelRechazo = nivel(r.nivelRechazo, p.nivelRechazo)
 		p.nivelRescate = nivel(r.nivelRescate, p.nivelRescate)
@@ -837,6 +843,7 @@ local function todo(context, modo)
 		p.nivelPiel = Piel.nivel(r.nivelPiel or p.nivelPiel)
 		if type(r.ajusteFinal) == 'string' then p.ajusteFinal = r.ajusteFinal end
 		respuesta = 'ok'
+		end
 	else
 		respuesta = LrDialogs.presentModalDialog { title = TITULO, contents = contenido,
 			actionVerb = soloRechazar and 'Rechazar' or 'Hacer todo', cancelVerb = 'Cancelar' }

@@ -6,7 +6,7 @@ La app no toca el catálogo: junta lo que elige el usuario y lo deja en una cola
   4. "ejecutar" guarda los pasos en las mismas preferencias que la ventana LrView y llama al Todo en un clic
      de siempre (TodoNucleo.lua). La confirmación (el resumen con una casilla por paso) se muestra en la
      ventana noche en lugar del diálogo gris: el plugin espera "confirmar" y recién con "Hacer todo" toca fotos.
-     Si la ventana se cierra, se corta la conexión o pasan 10 minutos sin respuesta, se cancela.
+     Si la ventana deja de contestar mientras espera la confirmación, se pregunta con el diálogo de Lightroom.
 Cuando la ventana se cierra la app deja de contestar y esta tarea termina sola.
 ]]
 local LrApplication = import 'LrApplication'
@@ -164,6 +164,7 @@ local function correr(context)
 
 	local prog = { activo = false, texto = '', fraccion = 0 }
 	local pendiente, respConfirmacion = nil, nil -- resumen que espera confirmación en la ventana / lo que contestó
+	local ultimoContacto = LrDate.currentTime() -- ultima vez que la ventana contesto
 	-- segundos sin respuesta hasta descartar el analisis. Era 600: Pablo (2026-12-12, Cintia y Alex) dejo correr 47
 	-- minutos de analisis, no estaba en la compu justo al terminar y a los 10 minutos se perdio todo. Ahora espera
 	-- mientras la ventana siga abierta (12 horas como tope).
@@ -253,7 +254,14 @@ local function correr(context)
 				-- aviso tambien en Lightroom: si la ventana quedo tapada, sin esto parecia que no habia pasado nada
 				LrDialogs.showBezel('After RAW: revisá su ventana y tocá «Hacer todo» para aplicar', 6)
 				local limite = LrDate.currentTime() + ESPERA_MAXIMA
-				while respConfirmacion == nil and Puente.abierto and LrDate.currentTime() < limite do LrTasks.sleep(0.3) end
+				while respConfirmacion == nil and LrDate.currentTime() < limite do
+					-- la ventana no contesta hace mas de 2 minutos (cerrada o colgada): se pregunta en Lightroom
+					if LrDate.currentTime() - ultimoContacto > 120 then
+						pendiente, cambioProg = nil, true
+						return 'dialogo'
+					end
+					LrTasks.sleep(0.3)
+				end
 				local r = respConfirmacion
 				pendiente, respConfirmacion, cambioProg = nil, nil, true
 				if not r or r.decision ~= 'hacer' then
@@ -363,12 +371,16 @@ local function correr(context)
 
 	local fallas, ultimoEnvio = 0, 0
 	while true do
-		local cuerpo = LrHttp.get(base .. 'siguiente' .. q, nil, 3)
+		local cuerpo = LrHttp.get(base .. 'siguiente' .. q, nil, 10)
 		if not cuerpo then
 			fallas = fallas + 1
-			if fallas >= 4 then break end -- la ventana se cerró
+			-- la ventana se cerro. Mientras hay algo corriendo no se corta nunca: con la compu muy cargada la ventana
+			-- tarda en contestar, y antes con 4 fallas (12 s) se daba por cerrada y se perdia el analisis (Pablo
+			-- 2026-12-12, Cintia y Alex a las 4:44). Si de verdad se cerro, la confirmacion pasa al dialogo de Lightroom.
+			if fallas >= 4 and not prog.activo then break end
 		else
 			fallas = 0
+			ultimoContacto = LrDate.currentTime()
 			local lineas = {}
 			for l in cuerpo:gmatch('[^\r\n]+') do lineas[#lineas + 1] = l end
 			if lineas[1] then
