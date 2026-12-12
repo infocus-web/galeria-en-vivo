@@ -262,6 +262,16 @@ def encuadrar(cara, otras, W, H):
 CABEZA = tuple(range(0, 11))
 BRAZOS = (11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22)  # hombros, codos, munecas y dedos
 CADERAS, RODILLAS = (23, 24), (25, 26)
+PIES = (27, 28, 29, 30, 31, 32)  # tobillos, talones y puntas
+# 2026-12-12, Pablo (DSC07426, Cintia y Alex: los novios bailando): el recorte cortaba a los dos por los muslos,
+# el velo de la novia y la espalda del novio. El novio no contaba porque de perfil no se le detectaba la cara.
+# Reglas de composicion que valen para todos los que quedan en el recorte:
+# - cuenta toda persona con la cabeza adentro y del tamano de la elegida (a la misma distancia), tenga o no
+#   cara detectada;
+# - el borde de abajo nunca pasa por las piernas (entre la cadera y los pies): o queda arriba de la cadera
+#   con las manos enteras, o baja hasta debajo de los pies (cuerpo entero apoyado en el piso);
+# - aire a los costados del cuerpo (velo, vestido, espalda, codos): no solo los puntos de la pose;
+# - si respetando todo eso el recorte ya no es "otra foto" (MAX_AREA), no se recorta.
 
 
 def personas(img, cs=()):
@@ -321,6 +331,8 @@ def _respetar(rect, vecinos, gente, W, H):
     prop = (rect[2] - rect[0]) / (rect[3] - rect[1])
     solo = rect[2] - rect[0]  # ancho del retrato de una persona (ley de la mirada)
     m = min(W, H)
+    # escala de la persona elegida (vecinos[0] es su cara): con ella se reconoce a quien esta a su misma distancia
+    s_ref = 1.6 * vecinos[0][2] if vecinos else 0.0
     r = rect
     for _ in range(5):
         # quienes estan: los vecinos con la cabeza adentro. Los borrosos de adelante (DSC09018, el chico del
@@ -334,10 +346,13 @@ def _respetar(rect, vecinos, gente, W, H):
             mx, my = np.mean(pts, axis=0)
             suya = [c for c in vecinos
                     if c[0] - 0.3 * c[2] <= mx <= c[0] + 1.3 * c[2] and c[1] - 0.3 * c[3] <= my <= c[1] + 1.3 * c[3]]
-            if not suya:
+            if suya:
+                # de perfil los hombros se ven angostos: la escala sale tambien de la cara (novia de DSC09003)
+                s = max(s, 1.6 * max(c[2] for c in suya))
+            elif s_ref and 0.6 * s_ref <= s <= 1.8 * s_ref:
+                s = max(s, s_ref)  # sin cara detectada (de perfil, el novio de DSC07426) pero a la misma distancia
+            else:
                 continue
-            # de perfil los hombros se ven angostos: la escala sale tambien de la cara (novia de DSC09003)
-            s = max(s, 1.6 * max(c[2] for c in suya))
             if r[0] - 0.15 * s <= mx <= r[2] + 0.15 * s and r[1] - 0.15 * s <= my <= r[3] + 0.15 * s:
                 cuerpos.append((p, s, my))
         if not cuerpos:
@@ -352,6 +367,11 @@ def _respetar(rect, vecinos, gente, W, H):
         for p, s, _ in cuerpos:
             cajas += _cajas(p, s, CABEZA, 0.35, W, H)
             cajas += _cajas(p, s, BRAZOS, 0.22, W, H)
+            # aire a los costados del cuerpo: velo, vestido, espalda (los puntos de la pose van por el centro)
+            for i in (11, 12, 23, 24):
+                x, y, v = p[i]
+                if v >= 0.5 and 0 <= x <= W and 0 <= y <= H:
+                    cajas.append((max(0.0, x - 0.6 * s), y, min(float(W), x + 0.6 * s), y))
             # la mano entera y lo que sostiene (ramo, copa): la pose marca muneca y nudillos, pero la mano y el
             # ramo siguen mas abajo (DSC09003: el borde pasaba por los dedos de la novia y cortaba el ramo)
             for i in (15, 16, 17, 18, 19, 20, 21, 22):
@@ -374,6 +394,17 @@ def _respetar(rect, vecinos, gente, W, H):
                     cajas.append((x, y, x, min(float(H), y + 0.4 * s)))
             if not any(_cruza(r, b) for b in cajas):
                 return r  # retrato de una sola persona que no corta nada: queda como estaba
+        # piernas: si el borde de abajo pasaria entre la cadera y los pies de alguien, baja hasta los pies
+        abajo = max(b[3] for b in cajas)
+        for p, s, _ in cuerpos:
+            cad = [p[i][1] for i in CADERAS if p[i][2] >= 0.5]
+            if not cad or abajo < min(cad) - 0.1 * s:
+                continue
+            pies = [p[i][1] for i in PIES if p[i][2] >= 0.3 and p[i][1] <= H]
+            fondo = min(float(H), max(pies) + 0.25 * s) if pies else float(H)
+            xs = [p[i][0] for i in CADERAS + RODILLAS + PIES if p[i][2] >= 0.3]
+            xc = float(np.mean(xs)) if xs else p[23][0]
+            cajas.append((max(0.0, xc - 0.5 * s), fondo, min(float(W), xc + 0.5 * s), fondo))
         x0 = min(b[0] for b in cajas)
         y0 = min(b[1] for b in cajas)
         x1 = max(b[2] for b in cajas)
@@ -496,8 +527,10 @@ def analizar(ruta, orientacion="", ref=None):
         # gente a la misma distancia que la cara elegida (cara de tamano parecido), nitida o no: no se la parte
         vecinos = [c] + otras + [o for o, _, _ in medidas if o is not c and 0.7 <= o[2] / max(w, 1) <= 1.4]
         # si con toda esa gente no entra (multitud, DSC09018), solo las nitidas; y si tampoco, el recorte de antes
-        rect = (respetar_cuerpos(rect, vecinos, gente, W, H) or respetar_cuerpos(rect, [c] + otras, gente, W, H)
-                or rect)
+        r2 = respetar_cuerpos(rect, vecinos, gente, W, H) or respetar_cuerpos(rect, [c] + otras, gente, W, H)
+        if r2 is None:
+            continue  # no hay recorte que no corte a nadie: mejor no recortar (Pablo, DSC07426)
+        rect = r2
         rw, rh = rect[2] - rect[0], rect[3] - rect[1]
         if rw * escala < RECORTE_MIN or rw * rh > MAX_AREA * W * H:
             continue
