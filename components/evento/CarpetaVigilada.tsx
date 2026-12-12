@@ -120,6 +120,25 @@ export default function CarpetaVigilada({ slug }: { slug: string }) {
     };
   }, [estado]);
 
+  // Mientras sube, cualquier enlace de la web se abre en una pestaña nueva: si esta página se cambiara, la subida se cortaría
+  useEffect(() => {
+    if (estado !== 'vigilando' && estado !== 'conectando') return;
+    const alClic = (e: MouseEvent) => {
+      if (e.defaultPrevented || e.button !== 0) return;
+      const a = (e.target as Element | null)?.closest?.('a[href]') as HTMLAnchorElement | null;
+      if (!a || a.hasAttribute('download') || (a.target && a.target !== '_self')) return;
+      const url = new URL(a.href, location.href);
+      if (url.origin !== location.origin) return;
+      if (url.pathname === location.pathname && url.search === location.search) return; // anclas de la misma página
+      if (url.pathname.startsWith('/api/')) return; // descargas (ZIP, QR): no cambian de página
+      e.preventDefault();
+      e.stopPropagation(); // que el enlace de Next no navegue en esta pestaña
+      window.open(url.href, '_blank', 'noopener');
+    };
+    document.addEventListener('click', alClic, true);
+    return () => document.removeEventListener('click', alClic, true);
+  }, [estado]);
+
   const empezar = useCallback(
     (d: DirHandle) => {
       setDir(d);
@@ -237,7 +256,7 @@ export default function CarpetaVigilada({ slug }: { slug: string }) {
               Detener
             </button>
           </div>
-          <p className="cv-nota">Dejá esta pestaña abierta. Si la cerrás, se deja de subir; al volver, tocá «Retomar». Para mover o borrar la carpeta, primero tocá Detener.</p>
+          <p className="cv-nota">Dejá esta pestaña abierta: mientras sube, lo que toques del menú se abre en otra pestaña. Si la cerrás, se deja de subir; al volver, tocá «Retomar». Para mover o borrar la carpeta, primero tocá Detener.</p>
         </>
       )}
 
