@@ -173,6 +173,7 @@ class Api:
         self.demo = demo
 
     def estado(self):
+        VIGIA['ultimo'] = time.time()
         with ESTADO.bloqueo:
             ctx = dict(ESTADO.contexto)
             resp = dict(ESTADO.respuestas)
@@ -227,6 +228,46 @@ class Api:
             w.destroy()
 
 
+# Vigia de la pagina (Pablo 2026-12-12, Glorias del Kantry): al terminar una corrida pesada la ventana quedo gris
+# y vacia. Es el gris de fondo de la ventana: WebView2 perdio la pagina (se le cayo el proceso que la dibuja) y el
+# JavaScript dejo de preguntar el estado. Si pasan 15 s sin que la pagina pregunte, se la vuelve a cargar.
+VIGIA = {'ultimo': 0.0, 'recargas': 0}
+
+
+def _anotar(texto):
+    try:
+        with open(os.path.join(os.environ.get('TEMP', AQUI), 'after_raw_ventana.log'), 'a', encoding='utf-8') as fh:
+            fh.write(time.strftime('%Y-%m-%d %H:%M:%S ') + texto + '\n')
+    except OSError:
+        pass
+
+
+def _vigilar(ventana, url):
+    # pywebview sirve la pagina por su propio servidor local: para recargar hace falta esa direccion, no el archivo
+    while not VIGIA['ultimo']:
+        time.sleep(1)
+        if not webview.windows:
+            return
+    try:
+        url = ventana.get_current_url() or url
+    except Exception:  # noqa: BLE001
+        pass
+    while True:
+        time.sleep(5)
+        if not webview.windows:
+            return
+        ultimo = VIGIA['ultimo']
+        if ultimo and time.time() - ultimo > 15:
+            VIGIA['recargas'] += 1
+            _anotar(f'la pagina no contesta hace {time.time() - ultimo:.0f} s: se recarga (vez {VIGIA["recargas"]})')
+            VIGIA['ultimo'] = time.time()  # le da tiempo a cargar antes de volver a intentar
+            try:
+                # misma direccion = WebView2 no hace nada: se le agrega ?r=N para que la cargue de nuevo
+                ventana.load_url(f"{url.split('?')[0]}?r={VIGIA['recargas']}")
+            except Exception as e:  # noqa: BLE001
+                _anotar(f'no se pudo recargar: {e!r}')
+
+
 DEMO = {
     'nombre': 'After RAW', 'version': '1.15', 'donde': 'Fiesta (demo, sin Lightroom)', 'nFotos': 0,
     'prefs': {'rechazar': True, 'revelar': True, 'encuadrar': True, 'byn': True, 'rescatar': True,
@@ -254,11 +295,13 @@ def main():
             json.dump({'puerto': servidor.server_address[1], 'token': TOKEN, 'pid': os.getpid()}, fh)
         os.replace(tmp, a.sesion)  # el plugin nunca lee un archivo a medias
 
+    url = os.path.join(AQUI, 'ui', 'index.html')
     ventana = webview.create_window(
-        'After RAW', os.path.join(AQUI, 'ui', 'index.html'), js_api=Api(demo),
+        'After RAW', url, js_api=Api(demo),
         width=760, height=840, min_size=(680, 600), background_color='#353535')
     try:
-        webview.start(private_mode=True)
+        webview.start(lambda: threading.Thread(target=_vigilar, args=(ventana, url), daemon=True).start(),
+                      private_mode=True)
     finally:
         servidor.shutdown()
         if a.sesion:
