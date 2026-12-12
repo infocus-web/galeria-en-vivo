@@ -1,0 +1,186 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<title>After RAW</title>
+<link rel="stylesheet" href="estilo.css">
+</head>
+<body>
+<header class="barra">
+  <img src="logo.png" alt="" class="logo">
+  <div class="marca">
+    <div class="nombre">After RAW</div>
+    <div class="sub" id="sub">Conectando con Lightroom…</div>
+  </div>
+  <button class="aprenderBtn" id="btnAprenderArriba" title="Elegí fotos que ya editaste y After RAW aprende tu estilo">Aprender de mis ediciones</button>
+  <div class="conexion" id="conexion"><span class="punto"></span><span id="conexionTxt">Sin conexión</span></div>
+</header>
+<div class="aviso listo" id="avisoListo" hidden>✓ Terminado: todo quedó aplicado en Lightroom. Tocá acá para ver el resumen.</div>
+<div class="aviso" id="aviso" hidden>Esperando tu confirmación: revisá el resumen y tocá «Hacer todo» o «Cancelar».</div>
+
+<nav class="pestanas" id="pestanas">
+  <button data-p="todo" class="activa">Todo en un clic</button>
+  <button data-p="progreso">Progreso</button>
+  <button data-p="revisar">Revisar y deshacer</button>
+  <button data-p="estilo">Mi estilo</button>
+  <button data-p="licencia">Licencia</button>
+</nav>
+
+<main>
+  <!-- Todo en un clic -->
+  <section id="p-todo" class="pagina activa">
+    <div class="panel">
+      <h2>Pasos</h2>
+      <label class="casilla"><input type="checkbox" id="rechazar"><span>Rechazar desenfocadas, movidas y con ojos cerrados</span></label>
+      <label class="casilla"><input type="checkbox" id="revelar"><span>Revelar con mi estilo</span></label>
+      <label class="casilla apagada"><input type="checkbox" id="balance" disabled><span>Balance de blancos por cámara <em>(va incluido en "Revelar")</em></span></label>
+      <label class="casilla"><input type="checkbox" id="encuadrar"><span>Encuadre automático</span></label>
+      <label class="casilla"><input type="checkbox" id="byn"><span>Repetidas: estrellas a la mejor y blanco y negro</span></label>
+      <label class="casilla"><input type="checkbox" id="rescatar"><span>Rescatar caras nítidas de las rechazadas</span></label>
+      <label class="casilla"><input type="checkbox" id="piel"><span>Piel suave en las caras (textura y ojeras)</span></label>
+      <label class="casilla"><input type="checkbox" id="luz"><span>Aclarar el sujeto a contraluz y bajar el cielo quemado (máscaras IA)</span></label>
+    </div>
+
+    <div class="panel">
+      <h2>Estilo de revelado</h2>
+      <div class="fila"><span class="etq">Estilo</span><select id="perfil"></select></div>
+      <div class="fila"><span class="etq">Ajuste final</span><select id="preset"></select></div>
+    </div>
+
+    <div class="panel">
+      <h2>Exigencia</h2>
+      <div class="fila"><span class="etq" title="A la izquierda rechaza solo las muy movidas o fuera de foco; a la derecha también las un poco blandas">Fotos a rechazar</span><input type="range" id="nivelRechazo" min="1" max="5" step="1"><span class="valor" id="txtRechazo"></span></div>
+      <div class="fila"><span class="etq" title="De las fotos malas, rescata las que tienen una cara nítida. A la izquierda rescata muchas aunque la cara esté algo blanda; a la derecha solo caras muy nítidas">Caras a rescatar</span><input type="range" id="nivelRescate" min="1" max="5" step="1"><span class="valor" id="txtRescate"></span></div>
+      <div class="fila"><span class="etq" title="En cada tanda de fotos casi iguales, cuántas pasan a blanco y negro. A la izquierda ninguna; a la derecha 1 de cada 2. La mejor de la tanda (todos mirando y sonriendo) siempre queda en color">Cuántas a B&amp;N</span><input type="range" id="bynNivel" min="0" max="9" step="1"><span class="valor" id="txtByn"></span></div>
+      <div class="fila"><span class="etq">Piel suave</span><input type="range" id="nivelPiel" min="1" max="3" step="1"><span class="valor" id="txtPiel"></span></div>
+    </div>
+    <p class="resumen" id="resumen"></p>
+  </section>
+
+  <!-- Progreso -->
+  <section id="p-progreso" class="pagina">
+    <div class="panel confirmar" id="panelConfirmar" hidden>
+      <h2 id="cfTitulo">Confirmá antes de aplicar</h2>
+      <div class="cfFila" id="cff_rechazar">
+        <label class="cfNom"><input type="checkbox" id="cf_rechazar"><span>Rechazar</span></label>
+        <input type="range" class="fino" id="cf_nivelRechazo" min="1" max="5" step="1">
+        <span class="cant" id="cfc_rechazar"></span>
+      </div>
+      <div class="cfFila" id="cff_revelar">
+        <label class="cfNom"><input type="checkbox" id="cf_revelar"><span>Editar</span></label>
+        <select class="compacto" id="cf_ajusteFinal"></select>
+        <span class="cant" id="cfc_revelar"></span>
+      </div>
+      <div class="cfFila" id="cff_byn">
+        <label class="cfNom"><input type="checkbox" id="cf_byn"><span>Repetidas (estrellas y B&amp;N)</span></label>
+        <input type="range" class="fino" id="cf_bynNivel" min="0" max="9" step="1">
+        <span class="cant" id="cfc_byn"></span>
+      </div>
+      <div class="cfFila" id="cff_encuadrar">
+        <label class="cfNom"><input type="checkbox" id="cf_encuadrar"><span>Encuadrar</span></label>
+        <span class="relleno"></span>
+        <span class="cant" id="cfc_encuadrar"></span>
+      </div>
+      <div class="cfFila" id="cff_rescatar">
+        <label class="cfNom"><input type="checkbox" id="cf_rescatar"><span>Rescatar caras</span></label>
+        <input type="range" class="fino" id="cf_nivelRescate" min="1" max="5" step="1">
+        <span class="cant" id="cfc_rescatar"></span>
+      </div>
+      <div class="cfFila" id="cff_piel">
+        <label class="cfNom"><input type="checkbox" id="cf_piel"><span>Piel suave</span></label>
+        <input type="range" class="fino" id="cf_nivelPiel" min="1" max="3" step="1">
+        <span class="cant" id="cfc_piel"></span>
+      </div>
+      <div class="cfFila" id="cff_luz">
+        <label class="cfNom"><input type="checkbox" id="cf_luz"><span>Sujeto y cielo</span></label>
+        <span class="relleno"></span>
+        <span class="cant" id="cfc_luz"></span>
+      </div>
+      <div class="cfPie">
+        <span class="mini conTip" id="cfDeshacer">Un Ctrl+Z deshace todo</span>
+        <span class="mini conTip" id="cfAvisos" hidden></span>
+        <span class="relleno"></span>
+        <button class="pastilla" id="cfCancelar">Cancelar</button>
+        <button class="principal" id="cfHacer">Hacer todo</button>
+      </div>
+    </div>
+    <div class="tip" id="tip" hidden></div>
+    <div class="panel final" id="panelFinal" hidden>
+      <div class="finCabeza">
+        <span class="finIcono" id="finIcono">✓</span>
+        <div>
+          <div class="finTitulo" id="finTitulo">Terminado</div>
+          <div class="finSub" id="finSub"></div>
+        </div>
+      </div>
+      <div class="finCifras" id="finCifras"></div>
+      <p class="finNota" id="finNota">Si algo no te gusta: Ctrl+Z en Lightroom deshace todo en un paso.</p>
+    </div>
+    <div class="panel">
+      <h2 id="etapasTitulo">Etapas</h2>
+      <ol class="etapas" id="etapas"></ol>
+      <p id="progTexto" class="nota">No hay nada corriendo.</p>
+    </div>
+    <div class="panel">
+      <h2>Última ejecución</h2>
+      <pre id="ultimo" class="texto"></pre>
+    </div>
+  </section>
+
+  <!-- Revisar y deshacer -->
+  <section id="p-revisar" class="pagina">
+    <div class="panel">
+      <h2 id="fotoNombre">Foto elegida</h2>
+      <pre id="fotoCambios" class="texto"></pre>
+      <div class="fila"><button class="pastilla" disabled>Deshacer en esta foto</button><span class="nota">Próximamente. Por ahora: Ctrl+Z, o el panel Historial de Revelar.</span></div>
+    </div>
+    <div class="panel">
+      <h2>Colecciones de After RAW en este catálogo</h2>
+      <pre id="colecciones" class="texto"></pre>
+    </div>
+  </section>
+
+  <!-- Mi estilo -->
+  <section id="p-estilo" class="pagina">
+    <div class="panel destacado" id="panelAprender">
+      <h2>Aprender de mis ediciones</h2>
+      <p class="nota">Elegí fotos que ya editaste a tu gusto (como las entregarías). After RAW aprende de sus ajustes finales (balance, exposición y tono) y desde ahí edita parecido a vos. Podés seleccionarlas en Lightroom o juntarlas de a poco en la colección <b id="apNombreCol">After RAW - Para aprender</b>.</p>
+      <div class="fila"><span class="etq">Nombre del evento</span><input type="text" id="apEvento" placeholder="(la carpeta de las fotos)"></div>
+      <div class="fila botones">
+        <button class="principal" id="apSel">Aprender de las seleccionadas</button>
+        <button class="pastilla" id="apCol">Aprender de la colección</button>
+        <button class="pastilla" id="apCrear" hidden>Crear la colección</button>
+      </div>
+      <pre id="apUltimo" class="texto"></pre>
+    </div>
+    <div class="panel">
+      <h2>Estilo activo</h2>
+      <p id="estiloActivo" class="texto"></p>
+      <div class="fila"><span class="etq">Intensidad</span><input type="range" id="intensidad" min="0" max="100" step="5" value="100"><span class="valor" id="txtIntensidad">100 %</span></div>
+      <p class="nota">Cuánto cambia After RAW cada foto en Todo en un clic (exposición, tono y balance por la piel). Tu ajuste final se aplica siempre entero. Se guarda al tocar Ejecutar.</p>
+    </div>
+    <div class="panel">
+      <h2>Lo que aprendió de tus ediciones</h2>
+      <pre id="aprendido" class="texto"></pre>
+    </div>
+  </section>
+
+  <!-- Licencia -->
+  <section id="p-licencia" class="pagina">
+    <div class="panel">
+      <h2>Versión de prueba</h2>
+      <p id="licencia" class="texto"></p>
+      <div class="fila apagada"><span class="etq">Clave</span><input type="text" disabled placeholder="XXXX-XXXX-XXXX"><button class="pastilla" disabled>Activar</button></div>
+      <p class="nota">Próximamente. La cuenta se maneja en Archivo &gt; Administrador de módulos &gt; After RAW.</p>
+    </div>
+  </section>
+</main>
+
+<footer class="pie">
+  <span class="nota" id="pieNota"></span>
+  <button class="pastilla" id="btnCerrar">Cerrar</button>
+  <button class="principal" id="btnEjecutar">Ejecutar</button>
+</footer>
+<script src="app.js"></script>
+</body>
+</html>

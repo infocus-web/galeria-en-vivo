@@ -1,0 +1,145 @@
+"""Balance de blancos por la piel (segunda pasada de "Todo en un clic", Pablo 2026-12-10).
+
+Lee una lista "numero<tab>jpg<tab>escena<tab>temperatura": JPG chicos que el plugin exporto DESPUES de aplicar el
+revelado y el Ajuste final, la escena de cada foto (cortes por hora) y la temperatura (Kelvin) que tenia al exportar.
+Mide la piel de la cara mas grande de cada foto y calcula, por escena, la temperatura que deja la piel en el
+objetivo de Pablo. Escribe "numero<tab>Temperature<tab>caras" (la temperatura de la escena de esa foto).
+
+De donde salen los numeros (medidos con este mismo codigo, scratchpad de la sesion 2026-12-10):
+- OBJETIVO_B: amarillo de la piel (b* de Lab, OpenCV 8 bits menos 128) en ~10.200 caras de 323 eventos que Pablo
+  edito en 2023-2025: mediana 11, +-2.5 entre eventos. (El magenta, a* ~13.5, no se corrige: mover tinte y
+  temperatura a la vez salio inestable.)
+- B_POR_MIRED: cuanto cambia ese b* por cada mired (1e6/K) en Lightroom con su ajuste, medido en Cintia y Alex
+  (19 fotos de dia, mismas fotos a 4650 y 5050 K). Mas mired = mas frio = menos amarillo.
+- Escenas con menos de MIN_CARAS caras se mezclan con el valor del evento entero; el cambio se limita a
+  MAX_MIRED para que una cara rara no mande la escena a cualquier lado.
+"""
+import os
+import statistics as st
+import sys
+
+import cv2
+import numpy as np
+
+OBJETIVO_B = 11.0
+B_POR_MIRED = -0.528
+MIN_CARAS = 3
+MAX_MIRED = 60
+LIMITES_K = (2500, 9000)
+# Piel quemada (Pablo 2026-12-11, acto del jardin: caras a L* 84-95 con la exposicion del modelo mas los blancos
+# del ajuste; la que aprobo tenia la piel a L* 72). Si la mediana de la piel de una escena pasa L_MAX, se baja la
+# exposicion de toda la escena lo que haga falta para llevarla a L_OBJETIVO (por luminancia: 1 EV = el doble de Y),
+# nunca mas de BAJA_MAX EV. Nunca se sube.
+L_OBJETIVO = 74.0
+L_MAX = 78.0
+BAJA_MAX = 1.2
+CARA_MIN_LUZ = 20  # px (en la imagen de 1000): las caras chicas de las fotos de grupo tambien cuentan para la luz
+MODELO = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'modelos', 'face_detection_yunet_2023mar.onnx')
+
+
+def _y(l):
+    """Luminancia relativa (0-1) de un L* de Lab."""
+    f = (l + 16) / 116
+    return f ** 3 if f > 6 / 29 else (l / 903.3)
+
+
+def ev_para_bajar(l):
+    """EV (negativo o 0) que lleva una piel de L* l a L_OBJETIVO."""
+    if l <= L_MAX:
+        return 0.0
+    return max(-BAJA_MAX, float(np.log2(_y(L_OBJETIVO) / _y(min(l, 99.0)))))
+
+
+def piel(ruta, detector):
+    """(b*, L*) del centro de la cara mas grande: b* (amarillo) o None si no hay una cara usable para el color,
+    L* (claridad, sin descartar lo quemado) o None si no hay ninguna cara."""
+    datos = np.fromfile(ruta, np.uint8)
+    img = cv2.imdecode(datos, cv2.IMREAD_COLOR)
+    if img is None:
+        return None, None
+    h, w = img.shape[:2]
+    f = 1000 / max(h, w)
+    if f != 1:
+        img = cv2.resize(img, (int(w * f), int(h * f)), interpolation=cv2.INTER_AREA)
+        h, w = img.shape[:2]
+    detector.setInputSize((w, h))
+    _, caras = detector.detect(img)
+    if caras is None:
+        return None, None
+    lab = cv2.cvtColor(img, cv2.COLOR_BGR2LAB).astype(np.float32)
+    mejor, luz = None, None
+    for c in caras:
+        x, y, cw, ch = c[:4]
+        if cw < CARA_MIN_LUZ:
+            continue
+        # franja central de la cara (mejillas y nariz, sin ojos ni boca), igual que en la medicion del objetivo
+        x0, x1 = int(x + cw * .25), int(x + cw * .75)
+        y0, y1 = int(y + ch * .35), int(y + ch * .65)
+        r = lab[max(y0, 0):y1, max(x0, 0):x1].reshape(-1, 3)
+        if len(r) == 0:
+            continue
+        L = r[:, 0] * 100 / 255
+        if luz is None or cw > luz[0]:
+            luz = (cw, float(np.median(L)))
+        if cw < 40:
+            continue
+        r = r[(L > 30) & (L < 90)]
+        if len(r) < 100:
+            continue
+        if mejor is None or cw > mejor[0]:
+            mejor = (cw, float(np.median(r[:, 2]) - 128))
+    return (mejor[1] if mejor else None), (luz[1] if luz else None)
+
+
+def main():
+    lista, salida = sys.argv[1], sys.argv[2]
+    filas = []
+    with open(lista, encoding='utf-8-sig') as fh:
+        for linea in fh:
+            partes = linea.rstrip('\r\n').split('\t')
+            if len(partes) >= 4:
+                filas.append((partes[0], partes[1], partes[2], float(partes[3])))
+    detector = cv2.FaceDetectorYN.create(MODELO, '', (320, 320), 0.7)
+    por_escena = {}  # escena -> [mired objetivo de cada cara]
+    luz_escena = {}  # escena -> [L* de la piel de cada foto]
+    mired_actual = {}  # escena -> [mired con el que se exporto]
+    for n, jpg, escena, temp in filas:
+        mired = 1e6 / temp
+        mired_actual.setdefault(escena, []).append(mired)
+        try:
+            b, l = piel(jpg, detector)
+        except Exception:
+            b, l = None, None
+        if l is not None:
+            luz_escena.setdefault(escena, []).append(l)
+        if b is not None:
+            por_escena.setdefault(escena, []).append(mired + (OBJETIVO_B - b) / B_POR_MIRED)
+    todas = [m for v in por_escena.values() for m in v]
+    tmp = salida + '.tmp'
+    with open(tmp, 'w', encoding='utf-8', newline='\n') as fh:
+        fh.write('numero\tTemperature\tcaras\tExposicion\tluz\n')
+        evento = st.median(todas) if todas else None
+        for n, _, escena, temp in filas:
+            luces = luz_escena.get(escena, [])
+            # con pocas caras la bajada se achica en proporcion (una sola cara rara no oscurece la escena)
+            ev = ev_para_bajar(st.median(luces)) * min(len(luces), MIN_CARAS) / MIN_CARAS if luces else 0.0
+            luz = f'{st.median(luces):.0f}' if luces else '-'
+            if evento is None:
+                fh.write(f'{n}\t-\t0\t{ev:.2f}\t{luz}\n')
+                continue
+            if True:
+                caras = por_escena.get(escena, [])
+                m = st.median(caras) if caras else evento
+                peso = min(len(caras), MIN_CARAS) / MIN_CARAS
+                m = peso * m + (1 - peso) * evento
+                base = st.median(mired_actual[escena])
+                m = max(base - MAX_MIRED, min(base + MAX_MIRED, m))
+                k = max(LIMITES_K[0], min(LIMITES_K[1], 1e6 / m))
+                fh.write(f'{n}\t{int(round(k / 10) * 10)}\t{len(caras)}\t{ev:.2f}\t{luz}\n')
+    os.replace(tmp, salida)
+    print(f'{len(todas)} caras en {len(por_escena)} de {len(mired_actual)} escenas; '
+          f'piel por escena: {{{", ".join(f"{e}: {st.median(v):.0f}" for e, v in luz_escena.items())}}}')
+
+
+if __name__ == '__main__':
+    main()

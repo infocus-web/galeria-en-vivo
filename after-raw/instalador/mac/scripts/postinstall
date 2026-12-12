@@ -1,0 +1,63 @@
+#!/bin/bash
+# Lo corre el instalador de Mac (como administrador) despues de copiar los archivos en
+# /Library/Application Support/AfterRAW/paquete. Deja el plugin en la cuenta de quien instala,
+# baja el Python propio del plugin y sus paquetes, y copia los presets. El usuario no ve nada de esto.
+set -u
+BASE="/Library/Application Support/AfterRAW"
+PAQUETE="$BASE/paquete"
+REG="$BASE/instalacion.log"
+exec >>"$REG" 2>&1
+echo "== $(date) =="
+
+USUARIO="$(stat -f%Su /dev/console)"
+[ -z "$USUARIO" ] || [ "$USUARIO" = root ] && USUARIO="${USER:-}"
+CASA="$(dscl . -read "/Users/$USUARIO" NFSHomeDirectory 2>/dev/null | awk '{print $2}')"
+[ -d "$CASA" ] || { echo "no encuentro la carpeta de $USUARIO"; exit 1; }
+GRUPO="$(id -gn "$USUARIO")"
+SOPORTE="$CASA/Library/Application Support"
+MODULOS="$SOPORTE/Adobe/Lightroom/Modules"
+PLUGIN="$MODULOS/AfterRAW.lrplugin"
+ENTORNO="$SOPORTE/AfterRAW"
+PY="$ENTORNO/python"
+
+# 1. Python propio del plugin (version fija; las direcciones las completa construir-mac.sh)
+if [ "$(uname -m)" = arm64 ]; then
+    URL_PY="__URL_PY_ARM__"; REQ="$PAQUETE/requirements.txt"
+else
+    URL_PY="__URL_PY_INTEL__"; REQ="$PAQUETE/requirements-intel.txt"
+fi
+rm -rf "$PY" "$ENTORNO/python-nuevo"
+mkdir -p "$ENTORNO/python-nuevo"
+curl -fsSL --retry 3 "$URL_PY" | tar -xz -C "$ENTORNO/python-nuevo" || { echo 'no se pudo bajar Python'; exit 1; }
+mv "$ENTORNO/python-nuevo/python" "$PY" && rm -rf "$ENTORNO/python-nuevo"
+PYBIN="$PY/bin/python3"
+"$PYBIN" -m pip install --disable-pip-version-check --no-warn-script-location -q -r "$REQ" || { echo 'fallo pip'; exit 1; }
+"$PYBIN" -m pip install --disable-pip-version-check --no-warn-script-location -q --no-deps mediapipe==1.3.0 absl-py flatbuffers sounddevice &&
+    "$PYBIN" -m pip install --disable-pip-version-check --no-warn-script-location -q matplotlib ||
+    echo 'aviso: sin MediaPipe'
+
+# 2. Plugin en la carpeta de plugins de Lightroom
+mkdir -p "$MODULOS"
+rm -rf "$PLUGIN" "$MODULOS/EditarComoJanos.lrplugin"
+cp -R "$PAQUETE/AfterRAW.lrplugin" "$PLUGIN"
+printf '%s' "$PYBIN" > "$PLUGIN/python.txt"
+
+# 3. Presets (no pisa uno que ya exista)
+AJUSTES="$SOPORTE/Adobe/CameraRaw/Settings"
+mkdir -p "$AJUSTES"
+for p in "$PAQUETE"/presets/*.xmp; do
+    [ -e "$p" ] || continue
+    [ -e "$AJUSTES/$(basename "$p")" ] || cp "$p" "$AJUSTES/"
+done
+
+# todo queda a nombre del usuario, no del administrador
+chown -R "$USUARIO:$GRUPO" "$ENTORNO" "$PLUGIN" "$AJUSTES"
+for d in "$SOPORTE/Adobe" "$SOPORTE/Adobe/Lightroom" "$MODULOS" "$SOPORTE/Adobe/CameraRaw"; do
+    chown "$USUARIO:$GRUPO" "$d" 2>/dev/null || true
+done
+xattr -dr com.apple.quarantine "$PLUGIN" "$PY" 2>/dev/null || true
+
+# 4. Prueba
+sudo -u "$USUARIO" "$PYBIN" -c "import sys; sys.path.insert(0, '''$PLUGIN'''); import pandas, rawpy, cv2, sklearn, remoto; print('OK')" || exit 1
+echo 'Listo'
+exit 0

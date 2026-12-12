@@ -1,0 +1,95 @@
+name: Publicar After RAW
+# Cuando cambia la versión del plugin (Info.lua), arma los dos instaladores, los sube al bucket privado
+# "editor" de Supabase (los que descarga afterraw.app/listo) y recién ahí anota la versión nueva para que
+# el plugin avise «Hay una versión nueva». Nadie tiene que subir nada a mano.
+# Necesita un solo secreto: SUPABASE_SERVICE_ROLE_KEY (Supabase "Venta Fotos online" > API keys > service_role).
+on:
+  push:
+    branches: [instalador-after-raw]
+    paths:
+      - 'after-raw/instalador/plugin/AfterRAW.lrplugin/Info.lua'
+      - '.github/workflows/publicar-after-raw.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: publicar-after-raw
+  cancel-in-progress: false
+env:
+  SUPABASE_URL: https://pccykyctpqjyvxjhovoc.supabase.co
+jobs:
+  version:
+    runs-on: ubuntu-latest
+    env:
+      KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
+    outputs:
+      v: ${{ steps.v.outputs.v }}
+      nueva: ${{ steps.v.outputs.nueva }}
+    steps:
+      - uses: actions/checkout@v4
+      - id: v
+        run: |
+          I=after-raw/instalador/plugin/AfterRAW.lrplugin/Info.lua
+          MA=$(grep -o 'major = [0-9]*' $I | grep -o '[0-9]*'); MI=$(grep -o 'minor = [0-9]*' $I | grep -o '[0-9]*')
+          # la version vive solo en Info.lua: Comun.lua la lee de ahi (no tiene que tener un numero escrito a mano)
+          ! grep -q 'Comun.VERSION = { [0-9]' after-raw/instalador/plugin/AfterRAW.lrplugin/Comun.lua || { echo "Comun.lua tiene la version escrita a mano: tiene que leerla de Info.lua"; exit 1; }
+          [ -n "$MA" ] && [ -n "$MI" ] || { echo "No pude leer la version de Info.lua"; exit 1; }
+          echo "v=$MA.$MI" >> "$GITHUB_OUTPUT"
+          # solo se publica si la version es mas nueva que la publicada (un cambio de menu sin subir el numero no sale)
+          # la version publicada se lee de Supabase; si no se puede leer, no se publica (se puede forzar a mano)
+          P=$(curl -fsS "$SUPABASE_URL/rest/v1/editor_ajustes?clave=eq.version_plugin&select=valor" \
+                -H "Authorization: Bearer $KEY" -H "apikey: $KEY" | grep -o 'version[^0-9]*[0-9][0-9.]*' | grep -o '[0-9][0-9.]*$' || true)
+          [ -n "$P" ] || { echo "No pude leer la version publicada: no se publica nada."; echo "nueva=false" >> "$GITHUB_OUTPUT"; exit 0; }
+          echo "publicada: $P, en la rama: $MA.$MI"
+          if [ "$(printf '%s\n%s\n' "$P" "$MA.$MI" | sort -V | tail -1)" = "$MA.$MI" ] && [ "$P" != "$MA.$MI" ]; then
+            echo "nueva=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "nueva=false" >> "$GITHUB_OUTPUT"; echo "La $MA.$MI ya esta publicada: no se arma nada."
+          fi
+  windows:
+    needs: version
+    if: needs.version.outputs.nueva == 'true' || github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: sudo apt-get update -q && sudo apt-get install -yq nsis
+      - run: bash after-raw/instalador/windows/construir-exe.sh "${{ needs.version.outputs.v }}.0"
+      - uses: actions/upload-artifact@v4
+        with: { name: windows, path: after-raw/instalador/windows/salida/AfterRAW-Instalador.exe, retention-days: 7 }
+  mac:
+    needs: version
+    if: needs.version.outputs.nueva == 'true' || github.event_name == 'workflow_dispatch'
+    runs-on: macos-15-intel
+    steps:
+      - uses: actions/checkout@v4
+      - run: bash after-raw/instalador/mac/construir-mac.sh "${{ needs.version.outputs.v }}.0"
+        env:
+          GH_TOKEN: ${{ github.token }}
+      - uses: actions/upload-artifact@v4
+        with: { name: mac, path: after-raw/instalador/mac/salida/AfterRAW-Instalador.pkg, retention-days: 7 }
+  publicar:
+    needs: [version, windows, mac]
+    runs-on: ubuntu-latest
+    env:
+      KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
+    steps:
+      - uses: actions/download-artifact@v4
+      - name: Subir al bucket "editor"
+        run: |
+          [ -n "$KEY" ] || { echo "Falta el secreto SUPABASE_SERVICE_ROLE_KEY"; exit 1; }
+          subir() {
+            curl -fsS -X POST "$SUPABASE_URL/storage/v1/object/editor/$2" \
+              -H "Authorization: Bearer $KEY" -H "apikey: $KEY" -H "x-upsert: true" \
+              -H "Content-Type: application/octet-stream" --data-binary "@$1" -o /dev/null
+            echo "subido $2 ($(stat -c %s "$1") bytes)"
+          }
+          subir windows/AfterRAW-Instalador.exe instalador-windows.exe
+          subir mac/AfterRAW-Instalador.pkg instalador-mac.pkg
+      - name: Avisar la versión nueva
+        run: |
+          V="${{ needs.version.outputs.v }}"
+          curl -fsS -X POST "$SUPABASE_URL/rest/v1/editor_ajustes?on_conflict=clave" \
+            -H "Authorization: Bearer $KEY" -H "apikey: $KEY" -H "Content-Type: application/json" \
+            -H "Prefer: resolution=merge-duplicates" \
+            -d "{\"clave\":\"version_plugin\",\"valor\":\"{\\\"version\\\":\\\"$V\\\",\\\"descargar\\\":\\\"https://afterraw.app/listo\\\"}\"}"
+          echo "Versión $V publicada"
