@@ -61,7 +61,8 @@ def caracteristicas(path):
     if path.lower().endswith(EXTS_JPG):
         return caracteristicas_jpg(path)
     # rutas con acentos/enes: LibRaw en Windows no siempre las abre por nombre, se le pasa el archivo abierto
-    with rawpy.imread(path if path.isascii() else open(path, "rb")) as r:
+    import lectura  # de a un archivo por vez: en un disco USB, 8 procesos leyendo a la vez lo frenan (ver lectura.py)
+    with rawpy.imread(lectura.abrir(path)) as r:
         raw = r.raw_image_visible.astype(np.float32)
         cols = r.raw_colors_visible
         bl = np.array(r.black_level_per_channel, dtype=np.float32)

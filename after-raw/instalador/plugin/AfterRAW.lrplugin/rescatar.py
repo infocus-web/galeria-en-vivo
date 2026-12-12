@@ -75,7 +75,8 @@ def leer(ruta, orientacion=""):
     else:
         if rawpy is None:
             raise ValueError("falta rawpy para leer RAW")
-        with rawpy.imread(ruta if ruta.isascii() else open(ruta, "rb")) as r:
+        import lectura  # de a un archivo por vez (ver lectura.py)
+        with rawpy.imread(lectura.abrir(ruta)) as r:
             giros = calidad.GIROS_LIBRAW.get(int(r.sizes.flip), 0)
             rgb = r.postprocess(half_size=True, user_flip=0, output_bps=8, use_camera_wb=True)
             img = cv2.cvtColor(rgb, cv2.COLOR_RGB2BGR)
@@ -597,9 +598,12 @@ def _uno(item):
         return num, None, str(ex)
 
 
-def _init(muestras):
+def _init(muestras, candado=None):
     global _MUESTRAS
     _MUESTRAS = muestras
+    if candado is not None:
+        import lectura
+        lectura.iniciar(candado)
 
 
 def correr(items, muestras=None):
@@ -608,7 +612,8 @@ def correr(items, muestras=None):
         return [_uno(i) for i in items]
     from multiprocessing import Pool
     procesos = max(1, min(8, (os.cpu_count() or 4) - 2))
-    with Pool(procesos, initializer=_init, initargs=(muestras,)) as p:
+    import lectura
+    with Pool(procesos, initializer=_init, initargs=(muestras, lectura.candado())) as p:
         return list(p.imap(_uno, items, chunksize=1))
 
 

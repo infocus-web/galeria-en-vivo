@@ -73,7 +73,9 @@ PROCESOS_MAX = 8  # cada proceso abre un RAW entero (~1 GB con 60 MP): con mas s
 def extraer(rutas, procesos=None):
     """Caracteristicas de cada RAW: lista de (ruta, {dato: valor}). Los que no se leen no aparecen."""
     from caracteristicas import _seguro  # aca y no arriba: el servidor no lee RAW (no tiene rawpy)
-    with Pool(procesos or max(1, min(len(rutas), (os.cpu_count() or 2) - 2, PROCESOS_MAX))) as pool:
+    import lectura
+    with Pool(procesos or max(1, min(len(rutas), (os.cpu_count() or 2) - 2, PROCESOS_MAX)),
+              initializer=lectura.iniciar, initargs=(lectura.candado(),)) as pool:
         return [(r, f) for r, f in zip(rutas, pool.imap(_seguro, rutas, chunksize=2)) if f]
 
 
