@@ -118,6 +118,20 @@ export default async function EditorPublico({ params }: { params: Promise<{ slug
         </div>
       </section>
 
+      {editor.promo && (
+        <section id="presentacion" className="pf-sec">
+          <div className="pf-sec-cab">
+            <p className="pf-kicker">Presentación</p>
+            <h2>{editor.promo.titulo}</h2>
+          </div>
+          <figure className="pf-ed-video">
+            <div className="pf-ed-video-marco">
+              <video src={editor.promo.video} poster={editor.promo.poster} controls preload="metadata" playsInline />
+            </div>
+          </figure>
+        </section>
+      )}
+
       <section id="como-funciona" className="pf-sec">
         <div className="pf-sec-cab">
           <p className="pf-kicker">Cómo funciona</p>
