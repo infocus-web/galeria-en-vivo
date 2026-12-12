@@ -198,13 +198,29 @@ local function rescatar(context)
 		end
 	end
 
-	local msg = string.format('%d fotos recortadas a la cara (+%d copias virtuales)', #hechas, #copias)
+	-- mostrar las rescatadas: con el filtro de rechazadas puesto, desaparecian de la vista y parecia que no
+	-- habia hecho nada (Pablo 2026-12-12). Se abre la coleccion con ellas seleccionadas y se avisa con un cartel.
+	local todas = {}
+	for _, f in ipairs(hechas) do todas[#todas + 1] = f end
+	for _, c in ipairs(copias) do todas[#todas + 1] = c.foto end
+	pcall(function()
+		local col
+		catalogo:withReadAccessDo(function()
+			for _, c in ipairs(catalogo:getChildCollections()) do
+				if c:getName() == Rescate.COLECCION then col = c end
+			end
+		end)
+		if col then catalogo:setActiveSources { col } end
+		if #todas > 0 then catalogo:setSelectedPhotos(todas[1], todas) end
+	end)
+	local msg = string.format('Rescaté %d fotos rechazadas: las recorté a la cara nítida y les saqué la bandera de rechazo.', #hechas)
+	if #copias > 0 then msg = msg .. string.format('\n\nArmé %d copias virtuales para las otras caras nítidas.', #copias) end
+	msg = msg .. '\n\nEstán en la colección "' .. Rescate.COLECCION .. '", que te dejo abierta.'
 	if fallidas > 0 then
-		LrDialogs.message(TITULO, msg .. '.\n\n' .. fallidas .. ' copias virtuales no se pudieron crear.'
-			.. (Rescate.ultimoError and ('\n\nError de Lightroom: ' .. Rescate.ultimoError) or ''), 'warning')
-	else
-		LrDialogs.showBezel(msg)
+		msg = msg .. '\n\n' .. fallidas .. ' copias virtuales no se pudieron crear.'
+			.. (Rescate.ultimoError and ('\n\nError de Lightroom: ' .. Rescate.ultimoError) or '')
 	end
+	LrDialogs.message(TITULO, msg, nil, fallidas > 0 and 'warning' or 'info')
 end
 
 LrFunctionContext.postAsyncTaskWithContext(TITULO, rescatar)
