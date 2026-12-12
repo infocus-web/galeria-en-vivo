@@ -272,6 +272,12 @@ PIES = (27, 28, 29, 30, 31, 32)  # tobillos, talones y puntas
 #   con las manos enteras, o baja hasta debajo de los pies (cuerpo entero apoyado en el piso);
 # - aire a los costados del cuerpo (velo, vestido, espalda, codos): no solo los puntos de la pose;
 # - si respetando todo eso el recorte ya no es "otra foto" (MAX_AREA), no se recorta.
+# Ejemplos de composicion que mando Pablo (composicion-fotografica.zip, 12 escenas con recortes buenos y malos):
+# - plano entero: margen sobre la cabeza y debajo de los pies (no pegar el borde al pelo ni a los zapatos);
+# - plano americano / medio: el borde de abajo lejos de las rodillas y de la cadera, nunca justo encima;
+# - primer plano: no cortar la parte alta de la cabeza;
+# - mirada y movimiento: el aire queda hacia donde mira o avanza (ley de la mirada, ver encuadrar()).
+AIRE_CABEZA = 0.45 # sobre los ojos, en anchos de hombros: pelo y un poco de aire (escena "entero")
 
 
 def personas(img, cs=()):
@@ -366,6 +372,11 @@ def _respetar(rect, vecinos, gente, W, H):
                 cajas.append(cab)
         for p, s, _ in cuerpos:
             cajas += _cajas(p, s, CABEZA, 0.35, W, H)
+            # aire sobre la cabeza: el pelo sigue mas arriba que los puntos de la cara
+            ys = [p[i][1] for i in (1, 2, 3, 4, 5, 6) if p[i][2] >= 0.5]
+            if ys:
+                xc = p[0][0]
+                cajas.append((xc, max(0.0, min(ys) - AIRE_CABEZA * s), xc, max(0.0, min(ys) - AIRE_CABEZA * s)))
             cajas += _cajas(p, s, BRAZOS, 0.22, W, H)
             # aire a los costados del cuerpo: velo, vestido, espalda (los puntos de la pose van por el centro)
             for i in (11, 12, 23, 24):
