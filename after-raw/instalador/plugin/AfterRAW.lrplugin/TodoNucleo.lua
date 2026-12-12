@@ -934,7 +934,7 @@ local function todo(context, modo)
 	-- 002_4225.NEF): el balance automatico, la piel, el encuadre y las copias van antes.
 	local mascarasPendientes = {} -- { foto, ajustes }
 	local paraBalance = {} -- RAW revelados con color (sin B&N ni Estilo cine): balance por la piel despues
-	local estado = catalogo:withWriteAccessDo(TITULO, function()
+	local function cuerpoAplicar()
 		if p.rechazar then
 			for _, foto in ipairs(rechazar) do
 				if not rescata[foto] then
@@ -1036,7 +1036,17 @@ local function todo(context, modo)
 		end
 		hechasAplicar = totalAplicar
 		avanceAplicar()
-	end, { timeout = 300 })
+	end
+	-- si Lightroom esta ocupado y no deja escribir, se espera y se reintenta en lugar de tirar todo el analisis
+	-- (Pablo 2026-12-12, Glorias del Kantry: a los 5 minutos se cancelaba sola con "no se cambio nada").
+	-- Si nunca llego a escribir, el cuerpo no corrio, asi que reintentar es seguro. Solo se corta si tocas Cancelar.
+	local estado
+	while true do
+		estado = catalogo:withWriteAccessDo(TITULO, cuerpoAplicar, { timeout = 60 })
+		if estado ~= 'aborted' or progreso2:isCanceled() then break end
+		progreso2:setCaption('Lightroom está ocupado: esperando para poder escribir (no toques nada)')
+		LrTasks.sleep(2)
+	end
 	progreso2:done()
 	if estado == 'aborted' then
 		LrDialogs.message(TITULO, 'Lightroom no dejó escribir en el catálogo (estaba ocupado). No se cambió nada; probá de nuevo.', nil, 'critical')
