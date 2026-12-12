@@ -922,6 +922,10 @@ local function todo(context, modo)
 	local editadas = 0
 	local editadasFotos, jpgDe = {}, {} -- para anotar lo que quedo y aprender de lo que corrijas despues
 	local copiasPendientes = {} -- { foto, ruta, r, base }: copias virtuales del paso 5, se crean despues
+	-- mascaras IA (sujeto, cielo, piel): se escriben AL FINAL de todo. Lightroom las calcula aparte y, mientras
+	-- tanto, cualquier otro ajuste a esa foto choca con "se esta ejecutando un proceso de IA" (Pablo 2026-12-11,
+	-- 002_4225.NEF): el balance automatico, la piel, el encuadre y las copias van antes.
+	local mascarasPendientes = {} -- { foto, ajustes }
 	local paraBalance = {} -- RAW revelados con color (sin B&N ni Estilo cine): balance por la piel despues
 	local estado = catalogo:withWriteAccessDo(TITULO, function()
 		if p.rechazar then
@@ -976,7 +980,9 @@ local function todo(context, modo)
 						listas.luz[#listas.luz + 1] = foto
 					end
 					if pielSet[foto] and not presetPiel and foto == original[ruta] then nuevas[#nuevas + 1] = Piel.correccion(nivelPiel) end
-					if #nuevas > 0 then foto:applyDevelopSettings(Mascaras.lista(datos[ruta].ds, nuevas), 'After RAW: máscaras') end
+					if #nuevas > 0 then
+						mascarasPendientes[#mascarasPendientes + 1] = { foto = foto, ajustes = Mascaras.lista(datos[ruta].ds, nuevas) }
+					end
 					if pielSet[foto] and (presetPiel or foto == original[ruta]) then
 						if presetPiel then foto:applyDevelopPreset(presetPiel, _PLUGIN) end -- un ajuste suma su mascara
 						listas.piel[#listas.piel + 1] = foto
@@ -1077,6 +1083,15 @@ local function todo(context, modo)
 				if col then col:addPhotos(fotos) end
 			end, { timeout = 120 })
 		end
+	end
+
+	-- las mascaras IA, lo ultimo que se escribe (ver mascarasPendientes)
+	if #mascarasPendientes > 0 then
+		catalogo:withWriteAccessDo(TITULO .. ': máscaras', function()
+			for _, m in ipairs(mascarasPendientes) do
+				pcall(function() m.foto:applyDevelopSettings(m.ajustes, 'After RAW: máscaras') end)
+			end
+		end, { timeout = 300 })
 	end
 
 	if soloRechazar then
