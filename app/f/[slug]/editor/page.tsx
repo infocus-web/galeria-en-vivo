@@ -84,6 +84,7 @@ export default async function EditorPublico({ params }: { params: Promise<{ slug
           {editor.videos && editor.videos.length > 0 && <a href="#videos">Videos</a>}
           {editor.ejemplos.length > 0 && <a href="#ejemplos">Ejemplos</a>}
           {editor.venta && <a href={`${base}/editor/estilos`}>Estilos</a>}
+          {editor.venta && <a href={base ? `${base}/editor/comunidad` : '/comunidad'}>Comunidad</a>}
           <a href="#precio">Precio</a>
         </nav>
       </Barra>

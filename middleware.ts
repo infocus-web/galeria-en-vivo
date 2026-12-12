@@ -46,8 +46,8 @@ function dominioPortfolio(req: NextRequest, slug: string) {
 }
 
 /**
- * Dominio propio del editor (ej. afterraw.app): la portada es la página del editor; /editor/listo y
- * /editor/estilos se ven ahí mismo. Lo demás va al portfolio del estudio (o a la plataforma).
+ * Dominio propio del editor (ej. afterraw.app): la portada es la página del editor; /editor/listo,
+ * /editor/estilos y /comunidad se ven ahí mismo. Lo demás va al portfolio del estudio (o a la plataforma).
  */
 function dominioEditor(req: NextRequest, slug: string) {
   const { pathname } = req.nextUrl;
@@ -65,6 +65,8 @@ function dominioEditor(req: NextRequest, slug: string) {
     return NextResponse.redirect(url, 308);
   }
   if (pathname === '/admin') return conSesion(req, `/f/${slug}/editor/admin`);
+  // Comunidad: lista, ingreso, publicar, cada publicación y la descarga del perfil (con la sesión al día)
+  if (/^\/comunidad(\/(entrar|publicar|[0-9a-f-]{36}(\/perfil)?))?$/.test(pathname)) return conSesion(req, `/f/${slug}/editor${pathname}`);
   if (pathname.startsWith('/contrato/')) return NextResponse.next();
   const portfolio = dominioDeSlug(slug);
   const destino = portfolio

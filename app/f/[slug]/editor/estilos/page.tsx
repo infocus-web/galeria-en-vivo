@@ -48,6 +48,7 @@ export default async function Estilos({ params }: { params: Promise<{ slug: stri
         </a>
         <nav aria-label="Secciones">
           <a href={`${base}/editor`}>{editor.nombre}</a>
+          <a href={base ? `${base}/editor/comunidad` : '/comunidad'}>Comunidad</a>
           <a href={`${base}/editor#precio`}>Probar gratis</a>
         </nav>
       </Barra>
