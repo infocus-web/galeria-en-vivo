@@ -5,6 +5,7 @@ import { liberarEquipo, marcarSugerencia, quitarRegalo, reenviarRegalo } from '.
 import BotonClave from './BotonClave';
 import CambiarCobro from './CambiarCobro';
 import { FormRegalo } from './FormRegalo';
+import ComunidadAdmin, { pendientesComunidad } from './ComunidadAdmin';
 import './after-raw.css';
 
 const fecha = (iso: string) =>
@@ -50,12 +51,13 @@ async function usuariosAfterRaw(conLicencia: Set<string>, conSub: Set<string>) {
 /** Admin de After RAW: inscriptos, pagos, sugerencias y regalos. Solo para admins: quien la muestra ya lo verificó. */
 export default async function Licencias() {
   const sb = db();
-  const [{ data: lics }, { data: subsData }, { data: sugsData }, { data: eqData }, { data: altasData }] = await Promise.all([
+  const [{ data: lics }, { data: subsData }, { data: sugsData }, { data: eqData }, { data: altasData }, porAprobar] = await Promise.all([
     sb.from('licencias').select('user_id,estado,vence,nota,creado').limit(5000),
     sb.from('editor_suscripciones').select('mp_preapproval_id,user_id,estado,proximo_cobro,creado').order('creado', { ascending: false }),
     sb.from('editor_sugerencias').select('id,email,texto,origen,leida,creado').order('creado', { ascending: false }).limit(200),
     sb.from('editor_equipos').select('user_id,equipo,nombre,visto').order('creado').limit(10000),
     sb.from('editor_altas').select('user_id,ip,creado').gte('creado', new Date(Date.now() - 60 * 86400000).toISOString()).limit(10000),
+    pendientesComunidad(),
   ]);
   // Varias cuentas creadas desde la misma conexión (IP) en los últimos 60 días: solo un aviso
   const porIp = new Map<string, Alta[]>();
@@ -140,6 +142,7 @@ export default async function Licencias() {
         <a href="#inscriptos">Inscriptos</a>
         <a href="#pagos">Pagos</a>
         <a href="#sugerencias">Sugerencias{nuevas > 0 ? ` (${nuevas} nuevas)` : ''}</a>
+        <a href="#comunidad">Comunidad{porAprobar > 0 ? ` (${porAprobar} para aprobar)` : ''}</a>
         <a href="#regalar">Regalar</a>
       </nav>
 
@@ -281,6 +284,8 @@ export default async function Licencias() {
           </ul>
         )}
       </section>
+
+      <ComunidadAdmin />
 
       <section id="regalar" className="pn-card cm-sec">
         <h2>Regalar After RAW</h2>

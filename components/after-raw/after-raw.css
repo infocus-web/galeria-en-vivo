@@ -32,3 +32,8 @@
 
 .ar-cobro { display: inline-flex; align-items: center; gap: 0.4rem; font-size: 0.85rem; }
 .ar-cobro input { background: transparent; color: inherit; border: 1px solid rgba(242, 239, 233, 0.25); border-radius: 6px; padding: 0.25rem 0.4rem; color-scheme: dark; }
+
+/* Comunidad en el admin */
+#comunidad h3 { margin: 22px 0 8px; font-size: 15px; }
+.ar-cm-mini { width: 64px; height: 64px; object-fit: cover; border-radius: 8px; flex: none; }
+.ar-borrar { color: #f85149; }

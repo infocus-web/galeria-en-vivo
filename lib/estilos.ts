@@ -24,7 +24,9 @@ export type EstiloEditorial = {
     /** Precio en texto ("$ 25.000" o "USD 29"). Sin precio, se consulta por WhatsApp. */
     precio?: string;
     /** Videos (link de YouTube o ruta de un .mp4 en /public). Sin videos, esa sección no aparece. */
-    videos?: { titulo: string; url: string }[];
+    videos?: { titulo: string; url: string; poster?: string }[];
+    /** Video de presentación debajo de la portada (con controles y su imagen de tapa). */
+    promo?: { video: string; poster: string; titulo: string };
     /** Venta con Mercado Pago (suscripción mensual con prueba gratis). Sin esto, el botón lleva a WhatsApp. */
     venta?: { precio: number; diasPrueba: number };
     /** Si es suscripción, cada cuánto se paga ("por mes"). Sin período, es un solo pago. */
@@ -49,8 +51,9 @@ export const ESTILOS: Record<string, EstiloEditorial> = {
         { src: '/portfolio/pablo-alderete/after-raw-hero-6-2560.jpg', chico: '/portfolio/pablo-alderete/after-raw-hero-6-1280.jpg', pos: '55% 45%', brillo: 0.78 },
       ],
       ejemplos: [],
+      promo: { video: '/after-raw/promo/after-raw-promo.mp4', poster: '/after-raw/promo/after-raw-promo.jpg', titulo: 'After RAW en un minuto' },
       videos: [
-        { titulo: 'After RAW de principio a fin: instalación y uso en Lightroom', url: '/videos/after-raw-completo.mp4' },
+        { titulo: 'After RAW de principio a fin: instalación y uso en Lightroom', url: '/videos/after-raw-completo.mp4', poster: '/videos/after-raw-completo.jpg' },
       ],
       precio: '$ 25.000',
       periodo: 'por mes',

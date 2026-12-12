@@ -84,6 +84,7 @@ export default async function EditorPublico({ params }: { params: Promise<{ slug
           {editor.videos && editor.videos.length > 0 && <a href="#videos">Videos</a>}
           {editor.ejemplos.length > 0 && <a href="#ejemplos">Ejemplos</a>}
           {editor.venta && <a href={`${base}/editor/estilos`}>Estilos</a>}
+          {editor.venta && <a href={base ? `${base}/editor/comunidad` : '/comunidad'}>Comunidad</a>}
           <a href="#precio">Precio</a>
         </nav>
       </Barra>
@@ -117,6 +118,20 @@ export default async function EditorPublico({ params }: { params: Promise<{ slug
           </div>
         </div>
       </section>
+
+      {editor.promo && (
+        <section id="presentacion" className="pf-sec">
+          <div className="pf-sec-cab">
+            <p className="pf-kicker">Presentación</p>
+            <h2>{editor.promo.titulo}</h2>
+          </div>
+          <figure className="pf-ed-video">
+            <div className="pf-ed-video-marco">
+              <video src={editor.promo.video} poster={editor.promo.poster} controls preload="metadata" playsInline />
+            </div>
+          </figure>
+        </section>
+      )}
 
       <section id="como-funciona" className="pf-sec">
         <div className="pf-sec-cab">
@@ -189,7 +204,7 @@ export default async function EditorPublico({ params }: { params: Promise<{ slug
                         allowFullScreen
                       />
                     ) : (
-                      <video src={v.url} controls preload="metadata" playsInline />
+                      <video src={v.url} poster={v.poster} controls preload="metadata" playsInline />
                     )}
                   </div>
                   <figcaption>{v.titulo}</figcaption>
