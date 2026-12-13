@@ -565,6 +565,9 @@ local function todo(context, modo)
 	for _, ruta in ipairs(rutas) do
 		if not soloRechazar and original[ruta] and estricto.seRechaza[original[ruta]] then aRescatar[#aRescatar + 1] = ruta end
 	end
+	-- 2026-12-13, Pablo: "no puede aplicarse automaticamente a un lote completo". La imagen dentro de la imagen
+	-- queda solo como comando aparte (ImagenDentro.lua), sobre las fotos que se eligen a mano.
+	aRescatar = {}
 	local scriptRescate = Rescate.script()
 	if #aRescatar > 0 and not scriptRescate then
 		avisos[#avisos + 1] = 'No encontré rescatar.py ("La imagen dentro de la imagen"): no se rescatan caras.'
@@ -785,8 +788,6 @@ local function todo(context, modo)
 			f:static_text { title = LrView.bind 'n3', width_in_chars = 34, enabled = #bynTodas > 0 },
 		})
 		fila(f:checkbox { value = LrView.bind 'encuadrar', enabled = next(recorte) ~= nil, title = LrView.bind 't4', width_in_chars = 95 })
-		fila(f:checkbox { value = LrView.bind 'rescatar', enabled = next(candidatos) ~= nil, title = LrView.bind 't5', width_in_chars = 95 })
-		fila(deslizador('nivelRescate', 'n5', next(candidatos) ~= nil))
 		fila(f:checkbox { value = LrView.bind 'piel', enabled = hayPiel, title = LrView.bind 't6', width_in_chars = 95 })
 		fila(f:row {
 			f:spacer { width = 22 },

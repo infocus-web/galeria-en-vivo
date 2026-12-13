@@ -110,7 +110,7 @@ function pintar(e) {
 const ETAPAS = [
   { k: 'analizar', nom: 'Analizar las fotos', desc: 'sin tocar nada' },
   { k: 'confirmar', nom: 'Tu confirmación', desc: 'nada se aplica hasta «Hacer todo»' },
-  { k: 'aplicar', nom: 'Aplicar en Lightroom', desc: 'rechazar, editar, B&N, encuadrar, rescatar' },
+  { k: 'aplicar', nom: 'Aplicar en Lightroom', desc: 'rechazar, editar, B&N, encuadrar' },
   { k: 'piel', nom: 'Balance por la piel', desc: 'segunda pasada sobre las editadas' },
   { k: 'copias', nom: 'Copias virtuales', desc: 'para las caras rescatadas que sobran' },
 ];
@@ -129,7 +129,7 @@ function nuevaCorrida() {
   $('panelFinal').hidden = true;
   $('avisoListo').hidden = true;
   $('pieNota').classList.remove('ok');
-  corrida = { etapa: 0, plan: { piel: $('revelar').checked, copias: $('rescatar').checked, seguro: false }, fin: null };
+  corrida = { etapa: 0, plan: { piel: $('revelar').checked, copias: false, seguro: false }, fin: null };
 }
 
 function cerrarCorrida(estado, x) {

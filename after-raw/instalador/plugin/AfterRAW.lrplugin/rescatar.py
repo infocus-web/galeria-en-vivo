@@ -56,7 +56,7 @@ CARA_MIN = 260         # px de ancho de cara en el archivo original (menos: el r
 RECORTE_MIN = 1800     # px de ancho minimo del recorte en el archivo original
 MAX_AREA = 0.72        # si el recorte ocupa mas que esto de la foto, no es "otra foto": se saltea
 CARA_EN_ANCHO = {True: 0.10, False: 0.15}   # ancho de cara / ancho del recorte (horizontal, vertical)
-MAX_CARAS = 3
+MAX_CARAS = 8  # una copia por cada cara nitida (Pablo, 2026-12-13); antes 3
 EV_MAX = 0.8
 OJOS_CERRADOS = 0.5      # eyeBlink de MediaPipe en los dos ojos: cerrados
 CONFIANZA_SIN_OJOS = 0.88  # cara sin ojos para MediaPipe: solo si YuNet esta asi de seguro
@@ -255,36 +255,45 @@ def encuadrar(cara, otras, W, H):
 
 
 def primer_plano(cara, otras, todas, W, H, escala):
-    """Cabeza y hombros, para cuando el plano con el cuerpo entero no entra (JPH08924: el chico de la guitarra
-    tiene las manos a la altura de la cadera y respetar manos y piernas pedia la foto entera). El borde de
-    abajo pasa por el pecho, entre articulaciones; la cara en el tercio de arriba y aire hacia donde mira."""
+    """Cabeza y hombros de una cara, para cuando el plano con el cuerpo entero no entra (JPH08924: el chico de
+    la guitarra tiene las manos a la altura de la cadera y respetar manos y piernas pedia la foto entera) y en
+    las fotos de grupo: una copia por cada cara nitida (Pablo, 2026-12-13), aunque toque a los de al lado.
+    El borde de abajo pasa por el pecho; la cara en el tercio de arriba y aire hacia donde mira. De las
+    posiciones posibles a lo ancho, la que menos cabezas parte por la mitad."""
     x, y, w, h, ex, ey = cara[:6]
     prop = W / H
     cw = max(w / 0.22, RECORTE_MIN / escala)
     ch = cw / prop
     if cw > W or ch > H:
         return None
-    m = mirada(cara)
-    fx = 0.5 if m is None else (2 / 3 if m < 0 else 1 / 3)
-    x0 = min(max(0.0, x + w / 2 - fx * cw), W - cw)
     y0 = min(max(0.0, ey - ch / 3), H - ch)
     if y0 > y - 0.3 * h:  # no cortar la parte de arriba de la cabeza
         return None
-    rect = no_cortar((x0, y0, x0 + cw, y0 + ch), otras, W, H)
-    # nadie mas de su tamano (a la misma distancia), nitido o no, puede quedar adentro ni partido
-    for o in todas:
-        if o is cara:
-            continue
-        # la cabeza con pelo, no solo la caja de la cara
-        cx0, cy0, cx1, cy1 = o[0] - 0.2 * o[2], o[1] - 0.3 * o[3], o[0] + 1.2 * o[2], o[1] + 1.1 * o[3]
-        ix = max(0.0, min(rect[2], cx1) - max(rect[0], cx0))
-        iy = max(0.0, min(rect[3], cy1) - max(rect[1], cy1 - (cy1 - cy0)))
-        area = (cx1 - cx0) * (cy1 - cy0)
-        # ni partida ni adentro: el primer plano es de una sola persona; en las fotos de grupo dejaba medias
-        # caras en los bordes, y ahi vale la regla de DSC07426 (si no entra el grupo, no se recorta)
-        if ix * iy > 0.02 * area and 0.5 <= o[2] / max(w, 1) <= 2.0:
-            return None
-    return rect
+    m = mirada(cara)
+    orden = [0.5, 1 / 3, 2 / 3] if m is None else ([2 / 3, 0.5, 1 / 3] if m < 0 else [1 / 3, 0.5, 2 / 3])
+
+    def partidas(r):
+        n = 0
+        for o in todas:
+            if o is cara:
+                continue
+            # la cabeza con pelo, no solo la caja de la cara
+            cx0, cy0, cx1, cy1 = o[0] - 0.2 * o[2], o[1] - 0.3 * o[3], o[0] + 1.2 * o[2], o[1] + 1.1 * o[3]
+            ix = max(0.0, min(r[2], cx1) - max(r[0], cx0))
+            iy = max(0.0, min(r[3], cy1) - max(r[1], cy0))
+            area = (cx1 - cx0) * (cy1 - cy0)
+            if 0.05 * area < ix * iy < 0.95 * area:
+                n += 1
+        return n
+
+    mejor = None
+    for k, fx in enumerate(orden):
+        x0 = min(max(0.0, x + w / 2 - fx * cw), W - cw)
+        r = (x0, y0, x0 + cw, y0 + ch)
+        clave = (partidas(r), k)
+        if mejor is None or clave < mejor[0]:
+            mejor = (clave, r)
+    return mejor[1]
 
 
 # ---------------------------------------------------------------- cuerpos (pose)
@@ -579,23 +588,27 @@ def analizar(ruta, orientacion="", ref=None):
         vecinos = [c] + otras + [o for o, _, _ in medidas if o is not c and 0.7 <= o[2] / max(w, 1) <= 1.4]
         # si con toda esa gente no entra (multitud, DSC09018), solo las nitidas, y los de cara borrosa no cuentan
         borrosas = [o for o, opf, _ in medidas if o is not c and opf < NITIDA_ACOMPANANTE]
+        plano = False
         r2 = respetar_cuerpos(rect, vecinos, gente, W, H) or respetar_cuerpos(rect, [c] + otras, gente, W, H, borrosas)
         if r2 is None:
             # el plano con los cuerpos no entra: primer plano de la cara (Pablo, 2026-12-13: "la idea es que
             # cree copias virtuales y encuadre rostros"; antes no recortaba nada, regla de DSC07426)
             r2 = primer_plano(c, otras, [m[0] for m in medidas], W, H, escala)
+            plano = True
         if r2 is None:
             continue
         rect = r2
         rw, rh = rect[2] - rect[0], rect[3] - rect[1]
         if rw * escala < RECORTE_MIN or rw * rh > MAX_AREA * W * H:
             continue
-        elegidas.append({"cara": c, "rect": rect, "nitidez": pf})
+        elegidas.append({"cara": c, "rect": rect, "nitidez": pf, "plano": plano})
     # las mas nitidas primero; si dos recortes casi coinciden, uno solo que tome a las dos
     elegidas.sort(key=lambda e: -e["nitidez"])
     finales = []
     for e in elegidas:
-        junta = next((f for f in finales if iou(f["rect"], e["rect"]) > 0.5), None)
+        # dos recortes casi iguales se juntan; los primeros planos de un grupo se solapan pero cada uno es de su cara
+        tope = 0.85 if e.get("plano") else 0.5
+        junta = next((f for f in finales if iou(f["rect"], e["rect"]) > tope), None)
         if junta:
             junta["otras"] = junta.get("otras", 0) + 1
             continue

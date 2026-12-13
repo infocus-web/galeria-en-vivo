@@ -1,5 +1,7 @@
 --[[ Extras de plugin > La imagen dentro de la imagen
-Sobre las fotos elegidas (o todas las de la vista), incluso las ya rechazadas: busca caras nitidas aunque el
+Herramienta A MANO (Pablo, 2026-12-13: "no puede aplicarse automaticamente a un lote completo"): ya no corre en
+Todo en un clic y solo trabaja sobre las fotos ELEGIDAS, hasta LIMITE. Sin seleccion no hace nada.
+Sobre las fotos elegidas, incluso las ya rechazadas: busca caras nitidas aunque el
 sujeto principal este movido o fuera de foco (rescatar.py, Rescate.lua). Con una cara nitida, la foto se recorta
 a esa cara y se le saca el rechazo; con 2 o mas, la original va a la mas nitida y cada otra cara es una copia
 virtual "Rescate 2", "Rescate 3". Todas van a la coleccion "After RAW - Imagen dentro de la imagen".
@@ -23,6 +25,13 @@ local Rescate = require 'Rescate'
 
 local TITULO = 'La imagen dentro de la imagen'
 local TANDA = 60
+local LIMITE = 30 -- fotos elegidas como maximo: es para rescatar algunas, no para pasarla por un evento entero
+
+local CUANDO = 'Para qué sirve: una foto que no sirve entera (el sujeto principal movido o fuera de foco, o una foto '
+	.. 'de grupo) pero que tiene una o más caras nítidas. Recorta la original a la cara más nítida y arma una copia '
+	.. 'virtual por cada otra cara nítida, cada una con su primer plano.\n\n'
+	.. 'Cuándo usarla: después de revisar el evento, eligiendo a mano las fotos que querés aprovechar así '
+	.. '(hasta ' .. LIMITE .. '). No se aplica sola a todo el lote ni forma parte de Todo en un clic.'
 local NOMBRES = { 'muy suave', 'suave', 'normal', 'estricta', 'muy estricta' }
 
 -- el Python del plugin; en la PC donde se desarrollo, el del proyecto hermano rechazar-fotos-malas si esta
@@ -47,10 +56,21 @@ local function rescatar(context)
 		return
 	end
 
+	-- solo las fotos elegidas a mano: sin seleccion, getTargetPhotos devolveria toda la vista
+	local elegidas = catalogo:getTargetPhoto() and catalogo:getTargetPhotos() or {}
+	if #elegidas == 0 then
+		LrDialogs.message(TITULO, 'Primero elegí las fotos que querés aprovechar.\n\n' .. CUANDO, nil, 'info')
+		return
+	end
+	if #elegidas > LIMITE then
+		LrDialogs.message(TITULO, string.format('Elegiste %d fotos. Esta herramienta es para algunas fotos puntuales '
+			.. '(hasta %d), no para un evento entero.\n\n', #elegidas, LIMITE) .. CUANDO, nil, 'warning')
+		return
+	end
 	-- solo originales (las copias virtuales comparten archivo y ya tienen su recorte)
 	local rutas, fotoDe, datos = {}, {}, {}
 	local otras = 0
-	for _, foto in ipairs(catalogo:getTargetPhotos()) do
+	for _, foto in ipairs(elegidas) do
 		if foto:getRawMetadata('isVideo') or not Comun.FORMATOS_EDITAR[foto:getRawMetadata('fileFormat')] then
 			otras = otras + 1
 		elseif not foto:getRawMetadata('isVirtualCopy') then
@@ -132,6 +152,8 @@ local function rescatar(context)
 	p:addObserver('nivel', actualizar)
 
 	local filas = { bind_to_object = p, spacing = f:control_spacing(),
+		f:static_text { title = CUANDO, width_in_chars = 90, height_in_lines = 5 },
+		f:separator { fill_horizontal = 1 },
 		f:static_text { title = string.format('Miré %d fotos.', #rutas) },
 		f:static_text { title = LrView.bind 'texto', width_in_chars = 90 },
 		f:row {
