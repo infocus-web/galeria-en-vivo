@@ -140,7 +140,9 @@ end
 -- Agrupa las fotos en escenas (cortes de mas de 15 minutos), exporta hasta MUESTRAS_ESCENA JPG chicos por escena
 -- con lo ya revelado, piel_balance.py mide la piel y devuelve la temperatura de cada escena, y se escribe en
 -- todas las fotos de la escena. Es un paso aparte del historial. Devuelve cuantas fotos cambio, o nil y el problema.
-local MUESTRAS_ESCENA, CORTE_ESCENA = 12, 15 * 60
+-- 2026-12-13: se exportan TODAS (antes 12 por escena): la piel quemada se corrige foto por foto, cada una con su
+-- cara (con 12 de muestra y la mediana de la escena, en Entrega Diplomas muchas caras quemadas quedaban igual)
+local MUESTRAS_ESCENA, CORTE_ESCENA = 100000, 15 * 60
 local TEMP_MIN, TEMP_MAX, CAMBIO_MAX_TEMP = 2500, 12000, 1500
 -- "Cuantas a blanco y negro" (1.19): el fotografo elige "C de cada D" fotos casi iguales (C = 0: ninguna). Por defecto
 -- la regla de Pablo: 1 de cada 3. La mejor de la tanda nunca pasa.
@@ -268,7 +270,7 @@ local function balancePorPiel(context, catalogo, prefs, fotos, progreso)
 			LR_export_destinationType = 'specificFolder', LR_export_destinationPathPrefix = carpeta,
 			LR_export_useSubfolder = false, LR_collisionHandling = 'rename', LR_reimportExportedPhoto = false,
 			LR_format = 'JPEG', LR_jpeg_quality = 0.8, LR_export_colorSpace = 'sRGB',
-			LR_size_doConstrain = true, LR_size_resizeType = 'longEdge', LR_size_maxWidth = 1000, LR_size_maxHeight = 1000,
+			LR_size_doConstrain = true, LR_size_resizeType = 'longEdge', LR_size_maxWidth = 800, LR_size_maxHeight = 800,
 			LR_size_units = 'pixels', LR_size_doNotEnlarge = true, LR_outputSharpeningOn = false,
 			LR_useWatermark = false, LR_minimizeEmbeddedMetadata = true, LR_export_postProcessing = 'doNothing',
 		},
@@ -292,17 +294,19 @@ local function balancePorPiel(context, catalogo, prefs, fotos, progreso)
 	LrFileUtils.delete(carpeta)
 	anotar('exportadas para medir: %d', #lineas)
 	if not res then anotar('piel_balance.py fallo: %s', tostring(problema)); guardar(); return nil, problema end
-	local tempEscena, evEscena = {}, {}
+	local tempEscena, evEscena, evFoto = {}, {}, {}
 	for i, f in ipairs(filas) do
 		local t = res[i] and tonumber(res[i].Temperature)
 		if t then tempEscena[f.escena] = t end
 		local ev = res[i] and tonumber(res[i].Exposicion)
-		if ev and ev < 0 then evEscena[f.escena] = ev end
+		if ev and ev < 0 then evEscena[f.escena] = true; evFoto[f.foto] = ev end
 	end
 	local nT, nE = 0, 0
 	for _ in pairs(tempEscena) do nT = nT + 1 end
-	for e, v in pairs(evEscena) do nE = nE + 1; anotar('escena %s: bajar %.2f EV', tostring(e), v) end
-	anotar('escenas con temperatura por la piel: %d, con piel quemada: %d', nT, nE)
+	for _ in pairs(evEscena) do nE = nE + 1 end
+	local nF = 0
+	for _ in pairs(evFoto) do nF = nF + 1 end
+	anotar('escenas con temperatura por la piel: %d, con piel quemada: %d, fotos a bajar: %d', nT, nE, nF)
 	if not next(tempEscena) and not next(evEscena) then guardar(); return 0 end -- sin caras: queda como estaba
 	local k = Comun.intensidad(prefs) -- Mi estilo > Intensidad: parte de la correccion, en mired
 	-- la piel dice cuanto correr la escena entera (en mired, desde la mediana de la escena) y cada foto se corre eso
@@ -327,7 +331,7 @@ local function balancePorPiel(context, catalogo, prefs, fotos, progreso)
 				cambiadas = cambiadas + 1
 			end
 			-- piel quemada (2026-12-11): la escena entera baja la exposicion que dijo piel_balance.py
-			local ev = evEscena[f.escena]
+			local ev = evFoto[f.foto]
 			if ev and f.exp then
 				-- entera, sin Intensidad: es un tope de seguridad, no parte del estilo (con Intensidad 45 bajaba 0,31 de 0,70)
 				local e = math.floor((f.exp + ev) * 100 + 0.5) / 100

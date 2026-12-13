@@ -107,6 +107,7 @@ def main():
     detector = cv2.FaceDetectorYN.create(MODELO, '', (320, 320), 0.7)
     por_escena = {}  # escena -> [mired objetivo de cada cara]
     luz_escena = {}  # escena -> [L* de la piel de cada foto]
+    luz_foto = {}  # n -> L* de la piel de esa foto
     mired_actual = {}  # escena -> [mired con el que se exporto]
     fotos_escena = {}
     for n, jpg, escena, temp in filas:
@@ -119,6 +120,7 @@ def main():
             b, l = None, None
         if l is not None:
             luz_escena.setdefault(escena, []).append(l)
+            luz_foto[n] = l
         if b is not None:
             por_escena.setdefault(escena, []).append(mired + (OBJETIVO_B - b) / B_POR_MIRED)
     todas = [m for v in por_escena.values() for m in v]
@@ -133,6 +135,11 @@ def main():
             # con una sola foto se bajaba un tercio y no se notaba)
             ev = (ev_para_bajar(st.median(luces)) * min(len(luces), MIN_CARAS) / min(fotos_escena[escena], MIN_CARAS)
                   if luces else 0.0)
+            # 2026-12-13 (Pablo: "no corrige los rostros quemados en todas las fotos"): la luz cambia de foto a foto
+            # en un escenario; si la foto tiene su propia cara medida, va con la suya y no con la mediana de la escena
+            if n in luz_foto:
+                ev = ev_para_bajar(luz_foto[n])
+                luz = f'{luz_foto[n]:.0f}'
             luz = f'{st.median(luces):.0f}' if luces else '-'
             if evento is None:
                 fh.write(f'{n}\t-\t0\t{ev:.2f}\t{luz}\n')
