@@ -37,6 +37,8 @@ def paso(nombre, args, salida=None, minimo=1):
     if mal:
         print("      " + texto[-3000:].replace("\n", "\n      "))
         fallas.append(nombre)
+        if os.environ.get("GITHUB_ACTIONS"):  # que se lea en el resumen de la corrida
+            print("::error title=" + nombre.split(" (")[0] + "::" + texto[-900:].replace("%", "%25").replace("\n", "%0A"))
     elif salida and lineas:
         with open(salida, encoding="utf-8") as fh:
             print("      " + "      ".join(fh.readlines()[:4]).rstrip())

@@ -16,16 +16,17 @@ sudo installer -pkg "$PKG" -target /
 R=$?
 LOG="/Library/Application Support/AfterRAW/instalacion.log"
 sudo cat "$LOG"
-[ $R -eq 0 ] || { echo "FALLA: el instalador termino con error $R"; exit 1; }
-sudo grep -q '^Listo' "$LOG" || { echo "FALLA: la instalacion no llego al final"; exit 1; }
-if sudo grep -q 'sin MediaPipe' "$LOG"; then echo "FALLA: se instalo sin MediaPipe (sin ojos cerrados ni poses)"; MAL=1; fi
+echo "::notice::instalacion: $(sudo tail -c 800 "$LOG" | tr '\n' ' ')"
+[ $R -eq 0 ] || { echo "::error::FALLA: el instalador termino con error $R"; exit 1; }
+sudo grep -q '^Listo' "$LOG" || { echo "::error::FALLA: la instalacion no llego al final"; exit 1; }
+if sudo grep -q 'sin MediaPipe' "$LOG"; then echo "::error::FALLA: se instalo sin MediaPipe (sin ojos cerrados ni poses)"; MAL=1; fi
 
 PLUGIN="$CASA/Library/Application Support/Adobe/Lightroom/Modules/AfterRAW.lrplugin"
-[ -f "$PLUGIN/Info.lua" ] || { echo "FALLA: el plugin no quedo en $PLUGIN"; exit 1; }
+[ -f "$PLUGIN/Info.lua" ] || { echo "::error::FALLA: el plugin no quedo en $PLUGIN"; exit 1; }
 grep -o 'major = [0-9]*, minor = [0-9]*' "$PLUGIN/Info.lua"
-[ "$(stat -f%Su "$PLUGIN")" = "$USUARIO" ] || { echo "FALLA: el plugin quedo a nombre de $(stat -f%Su "$PLUGIN")"; MAL=1; }
+[ "$(stat -f%Su "$PLUGIN")" = "$USUARIO" ] || { echo "::error::FALLA: el plugin quedo a nombre de $(stat -f%Su "$PLUGIN")"; MAL=1; }
 PY="$(cat "$PLUGIN/python.txt")"
-[ -x "$PY" ] || { echo "FALLA: no esta el Python del plugin ($PY)"; exit 1; }
+[ -x "$PY" ] || { echo "::error::FALLA: no esta el Python del plugin ($PY)"; exit 1; }
 
 # fotos de prueba: las del portfolio publico de la web (una cara, grupos de 2 a 8) y un RAW de muestra de rawpy
 FOTOS="$(mktemp -d)"
