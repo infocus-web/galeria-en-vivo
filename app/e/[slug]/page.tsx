@@ -4,6 +4,7 @@ import { estadoConexion, mpConfigurado } from '@/lib/mp';
 import Gallery from './Gallery';
 import { albumStatus } from '@/lib/album';
 import { linkRed } from '@/lib/redes';
+import { tieneCaras } from '@/lib/caras';
 
 export const dynamic = 'force-dynamic';
 
@@ -103,7 +104,11 @@ export default async function EventPage({ params, searchParams }: Props) {
     );
   }
 
-  const [photos, credito] = await Promise.all([allPhotos(ev.id).then((l) => l.map(toClient)), creditoDe(ev.fotografo_id)]);
+  const [photos, credito, selfie] = await Promise.all([
+    allPhotos(ev.id).then((l) => l.map(toClient)),
+    creditoDe(ev.fotografo_id),
+    tieneCaras(ev.id).catch(() => false),
+  ]);
   const venta = await ventaDe(ev, credito?.nombre ?? null, credito?.whatsapp ?? null);
 
   return (
@@ -122,6 +127,7 @@ export default async function EventPage({ params, searchParams }: Props) {
       credito={credito}
       venta={venta}
       compartidas={compartidas}
+      selfie={selfie}
     />
   );
 }

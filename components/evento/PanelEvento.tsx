@@ -12,6 +12,7 @@ import Reexportadas from './Reexportadas';
 import VentaEvento from './VentaEvento';
 import VentasEvento from './VentasEvento';
 import { estadoConexion } from '@/lib/mp';
+import IndexarCaras from './IndexarCaras';
 
 /**
  * Panel de un evento: lo usan /admin/[id] (admin) y /panel/eventos/[id] (fotógrafo dueño).
@@ -169,6 +170,8 @@ export default async function PanelEvento({ ev, admin }: { ev: EventRow; admin: 
               subís una, la muestra primero con el QR en la esquina. Doble clic o la tecla F para pantalla completa.
             </p>
           </section>
+
+          <IndexarCaras eventId={ev.id} />
 
           {admin && (
           <section className="pn-card" style={{ display: 'grid', gap: 10 }}>

@@ -819,3 +819,34 @@ a { color: inherit; }
 .enc-estado.riesgo { color: #d9a400; }
 .enc-ajustar { padding: 4px 0; font-size: 13px; color: var(--fg); text-decoration: underline; text-underline-offset: 3px; }
 @media (prefers-reduced-motion: reduce) { .enc { animation: none; } .enc-img, .enc-marco { transition: none; } }
+/* ───────── Búsqueda por selfie (13/12/2026) ───────── */
+.sf-boton {
+  display: inline-flex; align-items: center; gap: 8px;
+  font-size: 14px; font-weight: 600; padding: 9px 16px; border-radius: 999px;
+  background: var(--fg); color: var(--bg); border: 0; margin: 4px 4px 0;
+  transition: transform .15s var(--ease), filter .2s;
+}
+.sf-boton:active { transform: scale(.97); }
+@media (hover: hover) and (pointer: fine) { .sf-boton:hover { filter: brightness(1.12); } }
+.sf-fondo {
+  position: fixed; inset: 0; z-index: 70; display: grid; place-items: end center;
+  background: rgba(0,0,0,.55); animation: lbIn .2s var(--ease);
+}
+@media (min-width: 640px) { .sf-fondo { place-items: center; } }
+.sf-caja {
+  width: min(100%, 440px); background: var(--bg); color: var(--fg);
+  border-radius: 22px 22px 0 0; padding: 26px 22px max(22px, env(safe-area-inset-bottom));
+  display: grid; gap: 14px; box-shadow: 0 -10px 40px rgba(0,0,0,.25);
+}
+@media (min-width: 640px) { .sf-caja { border-radius: 22px; } }
+.sf-titulo { margin: 0; font-size: 20px; font-weight: 600; }
+.sf-texto { margin: 0; font-size: 15px; line-height: 1.5; color: var(--fg-2, var(--fg)); display: flex; gap: 10px; align-items: flex-start; }
+.sf-acciones { display: grid; gap: 8px; }
+.sf-principal { padding: 13px; border-radius: 999px; border: 0; background: var(--fg); color: var(--bg); font-size: 16px; font-weight: 600; }
+.sf-cancelar { padding: 10px; border: 0; background: none; color: var(--muted, var(--fg)); font-size: 15px; }
+.sf-girando {
+  flex: none; width: 18px; height: 18px; margin-top: 2px; border-radius: 50%;
+  border: 2px solid var(--line-2, rgba(128,128,128,.3)); border-top-color: var(--fg);
+  animation: sfGira .8s linear infinite;
+}
+@keyframes sfGira { to { transform: rotate(360deg); } }

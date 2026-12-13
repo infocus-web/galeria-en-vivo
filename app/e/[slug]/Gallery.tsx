@@ -6,6 +6,7 @@ import { compararCaptura, compararManual } from '@/lib/exif';
 import { montarLupa, type LupaMontada } from '@/lib/lupaNitida';
 import { BarraCarrito, BotonVisor, MarcaTile, PanelCarrito, VentaCabecera, useCarrito, type VentaInfo } from './Carrito';
 import { BarraCompartir, BotonSeleccionar, CheckTile, GuardarLink, useSeleccion } from './Compartir';
+import BuscarSelfie from './Selfie';
 
 type Props = {
   slug: string;
@@ -26,6 +27,8 @@ type Props = {
   venta?: VentaInfo | null;
   /** Link compartido con algunas fotos (?fotos=id,id): se muestran solo esas */
   compartidas?: string[] | null;
+  /** Hay caras analizadas: se ofrece «Encontrá tus fotos con una selfie» */
+  selfie?: boolean;
 };
 
 /** Link de WhatsApp: números argentinos sin código de país pasan a 549… */
@@ -152,7 +155,15 @@ export default function Gallery(props: Props) {
   const [filtro, setFiltro] = useState<Set<string> | null>(() =>
     props.compartidas?.length ? new Set(props.compartidas) : null
   );
+  // El filtro vino de la búsqueda por selfie (cambia el texto)
+  const [filtroSelfie, setFiltroSelfie] = useState(false);
+  const verMias = useCallback((ids: string[]) => {
+    setFiltro(new Set(ids));
+    setFiltroSelfie(true);
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  }, []);
   const verTodas = useCallback(() => {
+    setFiltroSelfie(false);
     setFiltro(null);
     history.replaceState(history.state, '', location.pathname);
     window.scrollTo({ top: 0 });
@@ -419,11 +430,18 @@ export default function Gallery(props: Props) {
         {venta && <VentaCabecera venta={venta} total={total} carrito={carrito} abrir={() => setVerCarrito(true)} />}
         {filtro ? (
           <p className="gs-filtro">
-            Te compartieron {shown.length} {shown.length === 1 ? 'foto' : 'fotos'}
+            {filtroSelfie
+              ? `Encontramos ${shown.length} ${shown.length === 1 ? 'foto tuya' : 'fotos tuyas'}`
+              : `Te compartieron ${shown.length} ${shown.length === 1 ? 'foto' : 'fotos'}`}
             <button onClick={verTodas}>Ver todas las fotos</button>
           </p>
         ) : (
-          photos.length > 0 && <BotonSeleccionar seleccion={seleccion} />
+          photos.length > 0 && (
+            <>
+              {props.selfie && <BuscarSelfie slug={slug} onEncontradas={verMias} />}
+              <BotonSeleccionar seleccion={seleccion} />
+            </>
+          )
         )}
       </header>
 

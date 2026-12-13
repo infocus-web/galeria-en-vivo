@@ -51,6 +51,14 @@ export default function Privacidad() {
         , incluidos los requisitos de uso limitado.
       </p>
 
+      <h2>Búsqueda por selfie</h2>
+      <p>
+        En algunas galerías podés buscar tus fotos con una selfie. La selfie se analiza en tu propio celular y no se sube ni se guarda:
+        al servidor solo llega una serie de números que describe la cara, se usa para buscar en las fotos de ese evento y no se
+        conserva. Las caras de las fotos del evento se guardan de la misma forma (solo números, no imágenes) y se borran junto con
+        las fotos cuando vence el álbum. Usar la búsqueda es opcional: si no querés, podés ver todas las fotos sin hacerlo.
+      </p>
+
       <h2>Servicios que usamos</h2>
       <p>
         Supabase (base de datos y almacenamiento de las versiones web), Vercel (alojamiento del sitio), Google Drive (fotos en alta),
