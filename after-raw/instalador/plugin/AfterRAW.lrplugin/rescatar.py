@@ -254,6 +254,39 @@ def encuadrar(cara, otras, W, H):
     return mejor[1]
 
 
+def primer_plano(cara, otras, todas, W, H, escala):
+    """Cabeza y hombros, para cuando el plano con el cuerpo entero no entra (JPH08924: el chico de la guitarra
+    tiene las manos a la altura de la cadera y respetar manos y piernas pedia la foto entera). El borde de
+    abajo pasa por el pecho, entre articulaciones; la cara en el tercio de arriba y aire hacia donde mira."""
+    x, y, w, h, ex, ey = cara[:6]
+    prop = W / H
+    cw = max(w / 0.22, RECORTE_MIN / escala)
+    ch = cw / prop
+    if cw > W or ch > H:
+        return None
+    m = mirada(cara)
+    fx = 0.5 if m is None else (2 / 3 if m < 0 else 1 / 3)
+    x0 = min(max(0.0, x + w / 2 - fx * cw), W - cw)
+    y0 = min(max(0.0, ey - ch / 3), H - ch)
+    if y0 > y - 0.3 * h:  # no cortar la parte de arriba de la cabeza
+        return None
+    rect = no_cortar((x0, y0, x0 + cw, y0 + ch), otras, W, H)
+    # nadie mas de su tamano (a la misma distancia), nitido o no, puede quedar adentro ni partido
+    for o in todas:
+        if o is cara:
+            continue
+        # la cabeza con pelo, no solo la caja de la cara
+        cx0, cy0, cx1, cy1 = o[0] - 0.2 * o[2], o[1] - 0.3 * o[3], o[0] + 1.2 * o[2], o[1] + 1.1 * o[3]
+        ix = max(0.0, min(rect[2], cx1) - max(rect[0], cx0))
+        iy = max(0.0, min(rect[3], cy1) - max(rect[1], cy1 - (cy1 - cy0)))
+        area = (cx1 - cx0) * (cy1 - cy0)
+        # ni partida ni adentro: el primer plano es de una sola persona; en las fotos de grupo dejaba medias
+        # caras en los bordes, y ahi vale la regla de DSC07426 (si no entra el grupo, no se recorta)
+        if ix * iy > 0.02 * area and 0.5 <= o[2] / max(w, 1) <= 2.0:
+            return None
+    return rect
+
+
 # ---------------------------------------------------------------- cuerpos (pose)
 # 2026-12-11, Pablo (JPH08825, Entrega de diplomas del jardin 10-12): con tres senoras nitidas el recorte
 # cortaba brazos y manos abajo, pasaba por la cadera y dejaba mucho aire a los costados. Su recorte: las
@@ -327,7 +360,7 @@ def _cruza(r, b):
     return adentro and not entera
 
 
-def _respetar(rect, vecinos, gente, W, H):
+def _respetar(rect, vecinos, gente, W, H, borrosas=()):
     """Ajusta el recorte para que nadie de vecinos (la cara elegida y la gente a su misma distancia) cuya
     cabeza entre quede cortado: cabeza, brazos y manos enteros, y
     con dos o mas personas, hasta debajo de la cadera (como el recorte de Pablo en JPH08825). Lo centra en
@@ -353,6 +386,12 @@ def _respetar(rect, vecinos, gente, W, H):
             mx, my = np.mean(pts, axis=0)
             suya = [c for c in vecinos
                     if c[0] - 0.3 * c[2] <= mx <= c[0] + 1.3 * c[2] and c[1] - 0.3 * c[3] <= my <= c[1] + 1.3 * c[3]]
+            # alguien cuya cara se ve pero esta fuera de foco: en el segundo intento no cuenta (JPH08924, Entrega
+            # Diplomas Primaria: el chico nitido de la guitarra no salia porque el companero borroso de al lado,
+            # a la misma distancia, no entraba en el recorte)
+            if any(c[0] - 0.3 * c[2] <= mx <= c[0] + 1.3 * c[2] and c[1] - 0.3 * c[3] <= my <= c[1] + 1.3 * c[3]
+                   for c in borrosas):
+                continue
             if suya:
                 # de perfil los hombros se ven angostos: la escala sale tambien de la cara (novia de DSC09003)
                 s = max(s, 1.6 * max(c[2] for c in suya))
@@ -445,8 +484,8 @@ def _respetar(rect, vecinos, gente, W, H):
     return r
 
 
-def respetar_cuerpos(rect, vecinos, gente, W, H):
-    r = _respetar(rect, vecinos, gente, W, H)
+def respetar_cuerpos(rect, vecinos, gente, W, H, borrosas=()):
+    r = _respetar(rect, vecinos, gente, W, H, borrosas)
     if r is None or (r[2] - r[0]) * (r[3] - r[1]) > MAX_AREA * W * H:
         return None
     return r
@@ -538,10 +577,15 @@ def analizar(ruta, orientacion="", ref=None):
             gente = personas(img, [m[0] for m in medidas])
         # gente a la misma distancia que la cara elegida (cara de tamano parecido), nitida o no: no se la parte
         vecinos = [c] + otras + [o for o, _, _ in medidas if o is not c and 0.7 <= o[2] / max(w, 1) <= 1.4]
-        # si con toda esa gente no entra (multitud, DSC09018), solo las nitidas; y si tampoco, el recorte de antes
-        r2 = respetar_cuerpos(rect, vecinos, gente, W, H) or respetar_cuerpos(rect, [c] + otras, gente, W, H)
+        # si con toda esa gente no entra (multitud, DSC09018), solo las nitidas, y los de cara borrosa no cuentan
+        borrosas = [o for o, opf, _ in medidas if o is not c and opf < NITIDA_ACOMPANANTE]
+        r2 = respetar_cuerpos(rect, vecinos, gente, W, H) or respetar_cuerpos(rect, [c] + otras, gente, W, H, borrosas)
         if r2 is None:
-            continue  # no hay recorte que no corte a nadie: mejor no recortar (Pablo, DSC07426)
+            # el plano con los cuerpos no entra: primer plano de la cara (Pablo, 2026-12-13: "la idea es que
+            # cree copias virtuales y encuadre rostros"; antes no recortaba nada, regla de DSC07426)
+            r2 = primer_plano(c, otras, [m[0] for m in medidas], W, H, escala)
+        if r2 is None:
+            continue
         rect = r2
         rw, rh = rect[2] - rect[0], rect[3] - rect[1]
         if rw * escala < RECORTE_MIN or rw * rh > MAX_AREA * W * H:
