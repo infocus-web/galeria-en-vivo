@@ -16,6 +16,7 @@ const I = {
   pedidos: 'M6 9V3h12v6M6 18H4v-7h16v7h-2M8 14h8v7H8z',
   portfolio: 'M3 6h4l2-2h6l2 2h4v13H3zM12 16.5a4 4 0 1 0 0-8 4 4 0 0 0 0 8z',
   contratos: 'M7 3h7l5 5v13H7zM14 3v5h5M10 13h6M10 17h4',
+  clientes: 'M8 11a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM2.5 19a5.5 5.5 0 0 1 11 0M16 11a3 3 0 1 0 0-6M15.5 13.6A5.5 5.5 0 0 1 21.5 19',
   estudio: 'M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM4 21a8 8 0 0 1 16 0',
   ayuda: 'M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18zM9.5 9a2.5 2.5 0 1 1 3.5 2.3c-.6.3-1 .9-1 1.6V14M12 17.5v.01',
   fotografos: 'M9 11a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7zM2.5 20a6.5 6.5 0 0 1 13 0M16 4.5a3.5 3.5 0 0 1 0 6.5M21.5 20a6.5 6.5 0 0 0-4-6',
@@ -64,6 +65,7 @@ export default function MenuPlataforma({
     { href: '/panel/pedidos', texto: 'Pedidos', icono: I.pedidos, badge: pedidos },
   ];
   const cuenta: Item[] = [
+    { href: '/panel/clientes', texto: 'Clientes', icono: I.clientes },
     { href: '/panel/portfolio', texto: 'Portfolio', icono: I.portfolio },
     { href: '/panel/contratos', texto: 'Contratos', icono: I.contratos },
     { href: '/panel/estudio', texto: 'Mi estudio', icono: I.estudio },
