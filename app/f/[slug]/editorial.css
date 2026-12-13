@@ -184,8 +184,14 @@
 .pf-ed-paso .pf-btn { justify-self: start; margin-top: 6px; }
 
 /* Estilos de la comunidad (/editor/estilos) */
-.pf[data-estilo='editorial'] .pf-estilos-lista { display: grid; gap: 1px; background: var(--pf-line); border: 1px solid var(--pf-line); grid-template-columns: repeat(auto-fill, minmax(min(100%, 280px), 1fr)); margin-bottom: 64px; }
-.pf[data-estilo='editorial'] .pf-estilo { background: #0e0d0c; padding: 32px 28px; display: grid; gap: 8px; align-content: start; }
+.pf[data-estilo='editorial'] .pf-estilos-lista { display: grid; gap: 16px; grid-template-columns: repeat(auto-fill, minmax(min(100%, 340px), 1fr)); margin-bottom: 64px; }
+.pf[data-estilo='editorial'] .pf-estilo { background: #0e0d0c; border: 1px solid var(--pf-line); padding: 32px 28px; display: grid; gap: 8px; align-content: start; }
+.pf[data-estilo='editorial'] .pf-estilo-usar { margin-top: 16px; }
+.pf[data-estilo='editorial'] .pf-estilo-usar summary { list-style: none; cursor: pointer; display: inline-block; }
+.pf[data-estilo='editorial'] .pf-estilo-usar summary::-webkit-details-marker { display: none; }
+.pf[data-estilo='editorial'] .pf-estilo-usar[open] summary { opacity: .6; }
+.pf[data-estilo='editorial'] .pf-estilo-usar ol { margin: 16px 0 8px; padding-left: 20px; display: grid; gap: 6px; color: rgba(242,239,233,.85); }
+.pf[data-estilo='editorial'] .pf-estilo-usar a { color: var(--pf-acc); }
 .pf[data-estilo='editorial'] .pf-estilo h3 { font-family: 'Cormorant Garamond', serif; font-weight: 500; font-size: 30px; margin: 0; text-transform: uppercase; letter-spacing: .04em; }
 .pf[data-estilo='editorial'] .pf-estilo p { margin: 0; color: rgba(242,239,233,.78); }
 .pf[data-estilo='editorial'] .pf-estilo .pf-estilo-autor { color: var(--pf-acc); font-size: 14px; letter-spacing: .08em; }

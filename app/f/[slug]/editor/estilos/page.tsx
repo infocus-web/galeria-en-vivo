@@ -73,6 +73,22 @@ export default async function Estilos({ params }: { params: Promise<{ slug: stri
                 <p className="pf-estilo-datos">
                   Aprendido de {n(s.fotos)} fotos{s.eventos ? ` de ${n(s.eventos)} ${s.eventos === 1 ? 'evento' : 'eventos'}` : ''}
                 </p>
+                {/* Un estilo no se descarga: es el modelo de quien lo comparte y queda en el servidor; se elige dentro del
+                    plugin. El botón dice cómo, con el nombre de este estilo (Pablo 2026-12-13: "no hay donde darle clic"). */}
+                <details className="pf-estilo-usar">
+                  <summary className="pf-btn">Usar este estilo</summary>
+                  <ol>
+                    <li>En Lightroom: Archivo › Gestor de plugins › {editor.nombre}.</li>
+                    <li>En «Estilo» elegí «Un estilo de la comunidad» y tocá «Elegir estilo…».</li>
+                    <li>
+                      Elegí <strong>«{s.nombre}»</strong> y corré «Todo en un clic». No hace falta descargar nada: el estilo se usa desde el
+                      plugin.
+                    </li>
+                  </ol>
+                  <p className="pf-estilo-datos">
+                    ¿Todavía no tenés {editor.nombre}? <a href={`${base}/editor#precio`}>Probalo {editor.venta?.diasPrueba} días gratis</a>.
+                  </p>
+                </details>
               </article>
             ))}
           </div>
