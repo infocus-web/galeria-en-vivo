@@ -3,7 +3,9 @@
 import { useEffect, useMemo, useRef, useState, useTransition } from 'react';
 import type { ClientPhoto, TipoLupa } from '@/lib/server';
 import { cotizar, digitalesACobrar, pesos, totalCopias, type Copia, type EntregaCopias, type PrecioLista } from '@/lib/precios';
+import { medidasPapel, validarEncuadre, type Encuadre } from '@/lib/encuadre';
 import { iniciarCompra } from './comprar';
+import { EditorEncuadre, VistaEncuadre } from './Encuadre';
 
 export type VentaInfo = {
   precios: PrecioLista[];
@@ -21,6 +23,13 @@ const formasEntrega = (e: EntregaCopias) => ({ retiro: e.retiro || !e.envio, env
 type Estado = { fotos: string[]; todas: boolean; copias: Copia[] };
 const VACIO: Estado = { fotos: [], todas: false, copias: [] };
 
+/** Copias guardadas en el navegador: se descarta un encuadre roto o viejo (la copia sigue, sin ajuste). */
+const copiasGuardadas = (lista: unknown): Copia[] =>
+  (Array.isArray(lista) ? lista : []).map((c: Copia) => {
+    const e = validarEncuadre(c?.encuadre);
+    return e && e !== 'invalido' ? { foto: c.foto, tamano: c.tamano, cant: c.cant, encuadre: e } : { foto: c.foto, tamano: c.tamano, cant: c.cant };
+  });
+
 /** Carrito del invitado. Se guarda en el navegador para no perderlo si recarga o vuelve más tarde. */
 export function useCarrito(eventId: string, precios: PrecioLista[], entregaEv?: EntregaCopias) {
   const clave = `carrito-${eventId}`;
@@ -33,7 +42,7 @@ export function useCarrito(eventId: string, precios: PrecioLista[], entregaEv?: 
   useEffect(() => {
     try {
       const g = JSON.parse(localStorage.getItem(clave) || 'null');
-      if (g && Array.isArray(g.fotos)) setC({ fotos: g.fotos, todas: !!g.todas, copias: Array.isArray(g.copias) ? g.copias : [] });
+      if (g && Array.isArray(g.fotos)) setC({ fotos: g.fotos, todas: !!g.todas, copias: copiasGuardadas(g.copias) });
     } catch {}
     listo.current = true;
   }, [clave]);
@@ -68,9 +77,17 @@ export function useCarrito(eventId: string, precios: PrecioLista[], entregaEv?: 
     setTodas: (todas: boolean) => setC((s) => ({ ...s, todas })),
     setCopia: (foto: string, tamano: string | null, cant = 1) =>
       setC((s) => {
+        const antes = s.copias.find((x) => x.foto === foto);
         const resto = s.copias.filter((x) => x.foto !== foto);
-        return { ...s, copias: tamano ? [...resto, { foto, tamano, cant }] : resto };
+        // El encuadre se conserva si solo cambia la cantidad; con otro tamaño cambia la proporción del papel
+        const encuadre = antes?.encuadre && antes.tamano === tamano ? antes.encuadre : undefined;
+        return { ...s, copias: tamano ? [...resto, { foto, tamano, cant, ...(encuadre ? { encuadre } : {}) }] : resto };
       }),
+    setEncuadre: (foto: string, encuadre: Encuadre | null) =>
+      setC((s) => ({
+        ...s,
+        copias: s.copias.map((x) => (x.foto !== foto ? x : encuadre ? { ...x, encuadre } : { foto: x.foto, tamano: x.tamano, cant: x.cant })),
+      })),
     quitarNoDisponibles: (existe: (id: string) => boolean) =>
       setC((s) => ({ ...s, fotos: s.fotos.filter(existe), copias: s.copias.filter((x) => existe(x.foto)) })),
     vaciar: () => setC(VACIO),
@@ -183,6 +200,8 @@ export function PanelCarrito({
   const [error, setError] = useState<string | null>(null);
   const [pending, start] = useTransition();
   const [saliendo, setSaliendo] = useState(false);
+  /** Foto cuya copia se está encuadrando (editor abierto). */
+  const [editando, setEditando] = useState<string | null>(null);
   const tamanos = venta.precios.filter((p) => p.tipo === 'copia');
   const todasPrecio = precioDe(venta.precios, 'todas');
   const { cot } = carrito;
@@ -298,6 +317,23 @@ export function PanelCarrito({
                           )}
                         </div>
                       )}
+                      {copia && medidasPapel(copia.tamano) && (
+                        <div className="enc-linea">
+                          {copia.encuadre && (
+                            <button className="enc-vista-btn" onClick={() => setEditando(p.id)} aria-label="Cambiar el encuadre">
+                              <VistaEncuadre src={p.thumb} e={copia.encuadre} w={p.w} h={p.h} alto={44} />
+                            </button>
+                          )}
+                          <span className={`enc-estado${copia.encuadre?.aceptaRiesgo ? ' riesgo' : ''}`}>
+                            {copia.encuadre
+                              ? `${copia.encuadre.aceptaRiesgo ? 'Más zoom del recomendado' : 'Encuadre ajustado'}${copia.encuadre.byn ? ' · Blanco y negro' : ''}`
+                              : 'Encuadre automático · Color'}
+                          </span>
+                          <button className="enc-ajustar" onClick={() => setEditando(p.id)}>
+                            {copia.encuadre ? 'Cambiar' : 'Ajustar encuadre / B&N'}
+                          </button>
+                        </div>
+                      )}
                     </div>
                     <button className="vc-quitar" onClick={() => carrito.alternar(p.id)} aria-label="Quitar">
                       <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8">
@@ -410,6 +446,23 @@ export function PanelCarrito({
           )}
         </div>
       </aside>
+      {editando &&
+        (() => {
+          const p = fotos.get(editando);
+          const copia = carrito.copias.find((x) => x.foto === editando);
+          if (!p || !copia) return null;
+          return (
+            <EditorEncuadre
+              src={p.web}
+              tamano={copia.tamano}
+              inicial={copia.encuadre ?? null}
+              cerrar={(r) => {
+                if (r !== undefined) carrito.setEncuadre(editando, r);
+                setEditando(null);
+              }}
+            />
+          );
+        })()}
     </div>
   );
 }
