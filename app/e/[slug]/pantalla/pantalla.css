@@ -1,0 +1,221 @@
+/* Pantalla en vivo (/e/[slug]/pantalla): para proyector o tele, siempre en negro */
+.pv-wrap {
+  position: fixed;
+  inset: 0;
+  background: #000;
+  color: #fff;
+  overflow: hidden;
+  font-family: var(--sans);
+  user-select: none;
+}
+.pv-sin-cursor,
+.pv-sin-cursor * {
+  cursor: none !important;
+}
+/* El botón de modo día/noche de la plataforma no va en la pantalla */
+body:has(.pv-wrap) .modo-btn {
+  display: none !important;
+}
+
+.pv-foto {
+  position: absolute;
+  inset: 0;
+  margin: 0;
+  animation: pv-entra 1.2s var(--ease) both;
+}
+.pv-fondo {
+  position: absolute;
+  inset: -6%;
+  width: 112%;
+  height: 112%;
+  object-fit: cover;
+  filter: blur(48px) brightness(0.45) saturate(1.2);
+}
+.pv-img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  animation: pv-zoom var(--dur, 9s) linear both;
+}
+@keyframes pv-entra {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+@keyframes pv-zoom {
+  from {
+    transform: scale(1);
+  }
+  to {
+    transform: scale(1.045);
+  }
+}
+
+.pv-nueva {
+  position: absolute;
+  top: 3.2vh;
+  left: 50%;
+  transform: translateX(-50%);
+  background: var(--live, #d9442b);
+  color: #fff;
+  font-weight: 600;
+  font-size: clamp(14px, 1.6vw, 24px);
+  letter-spacing: 0.04em;
+  padding: 0.45em 1.1em;
+  border-radius: 999px;
+  box-shadow: 0 6px 24px rgba(0, 0, 0, 0.35);
+  animation: pv-latido 1.6s ease-in-out 3;
+}
+@keyframes pv-latido {
+  50% {
+    transform: translateX(-50%) scale(1.06);
+  }
+}
+
+.pv-marca {
+  position: absolute;
+  left: 3vw;
+  bottom: 3.5vh;
+  max-width: 30vw;
+  filter: drop-shadow(0 2px 12px rgba(0, 0, 0, 0.6));
+}
+.pv-logo {
+  max-height: 9vh;
+  max-width: 100%;
+  object-fit: contain;
+}
+.pv-nombre {
+  font-family: var(--marca);
+  font-size: clamp(20px, 2.6vw, 44px);
+}
+
+.pv-qr {
+  position: absolute;
+  right: 2.4vw;
+  bottom: 3.5vh;
+  display: flex;
+  align-items: center;
+  gap: 1.1vw;
+  background: rgba(255, 255, 255, 0.96);
+  color: #111;
+  padding: 1vw 1.4vw 1vw 1vw;
+  border-radius: 1.2vw;
+  box-shadow: 0 10px 40px rgba(0, 0, 0, 0.4);
+}
+.pv-qr-svg {
+  width: clamp(90px, 10vw, 190px);
+  aspect-ratio: 1;
+}
+.pv-qr-svg svg,
+.pv-qr-grande svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+.pv-cta {
+  margin: 0;
+  font-weight: 700;
+  font-size: clamp(14px, 1.45vw, 26px);
+  line-height: 1.15;
+  max-width: 12em;
+}
+.pv-qr .pv-url {
+  margin: 0.4em 0 0;
+  font-size: clamp(11px, 0.9vw, 16px);
+  color: #555;
+}
+
+/* Sin fotos o evento en venta: QR grande al centro */
+.pv-vacia {
+  display: grid;
+  place-items: center;
+}
+.pv-mosaico {
+  position: absolute;
+  inset: -4%;
+  display: grid;
+  grid-template-columns: repeat(8, 1fr);
+  gap: 6px;
+  filter: blur(6px) brightness(0.35);
+  animation: pv-deriva 60s linear infinite alternate;
+}
+.pv-mosaico img {
+  width: 100%;
+  aspect-ratio: 1;
+  object-fit: cover;
+}
+@keyframes pv-deriva {
+  to {
+    transform: translateY(-6%) scale(1.05);
+  }
+}
+.pv-centro {
+  position: relative;
+  display: grid;
+  justify-items: center;
+  gap: 2.4vh;
+  text-align: center;
+  padding: 4vh 4vw;
+}
+.pv-titulo {
+  margin: 0;
+  font-family: var(--marca);
+  font-weight: 400;
+  font-size: clamp(32px, 5vw, 84px);
+}
+.pv-logo-grande {
+  max-height: 16vh;
+  max-width: 50vw;
+  object-fit: contain;
+}
+.pv-qr-grande {
+  width: min(42vh, 60vw);
+  aspect-ratio: 1;
+  background: #fff;
+  padding: 2.4vh;
+  border-radius: 2vh;
+}
+.pv-cta-grande {
+  margin: 0;
+  font-weight: 600;
+  font-size: clamp(20px, 2.6vw, 44px);
+}
+.pv-vacia .pv-url {
+  margin: 0;
+  color: rgba(255, 255, 255, 0.7);
+  font-size: clamp(14px, 1.4vw, 24px);
+}
+.pv-aviso {
+  color: rgba(255, 255, 255, 0.7);
+  font-size: 22px;
+}
+
+.pv-btn {
+  position: absolute;
+  top: 2.4vh;
+  right: 2vw;
+  background: rgba(255, 255, 255, 0.14);
+  color: #fff;
+  border: 1px solid rgba(255, 255, 255, 0.25);
+  padding: 0.6em 1.1em;
+  border-radius: 999px;
+  font: 500 15px var(--sans);
+  cursor: pointer;
+  backdrop-filter: blur(8px);
+}
+.pv-btn:hover {
+  background: rgba(255, 255, 255, 0.24);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .pv-img,
+  .pv-mosaico,
+  .pv-nueva {
+    animation: none;
+  }
+}

@@ -160,7 +160,14 @@ export default async function PanelEvento({ ev, admin }: { ev: EventRow; admin: 
               <Link className="btn ghost" href={`${base}/cartel`}>
                 Cartel A5
               </Link>
+              <a className="btn ghost" href={`/e/${ev.slug}/pantalla`} target="_blank" rel="noopener">
+                Pantalla en vivo
+              </a>
             </div>
+            <p style={{ fontSize: 13, color: 'var(--muted)', margin: 0 }}>
+              La <b>pantalla en vivo</b> es para proyectar en el salón o mostrar en una tele: va pasando las fotos y, apenas
+              subís una, la muestra primero con el QR en la esquina. Doble clic o la tecla F para pantalla completa.
+            </p>
           </section>
 
           {admin && (
