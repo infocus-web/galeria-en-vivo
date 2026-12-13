@@ -237,7 +237,7 @@ local function balancePorPiel(context, catalogo, prefs, fotos, progreso)
 		if ok and ds then
 			local t = tonumber(ds.Temperature)
 			if not t then sinTemp = sinTemp + 1 end
-			lista[#lista + 1] = { foto = foto, hora = hora, temp = t, exp = tonumber(ds.Exposure2012) }
+			lista[#lista + 1] = { foto = foto, hora = hora, temp = t, exp = tonumber(ds.Exposure2012), con = tonumber(ds.Contrast2012) }
 		elseif not ok and not errorDs then
 			errorDs = tostring(ds)
 		end
@@ -332,7 +332,11 @@ local function balancePorPiel(context, catalogo, prefs, fotos, progreso)
 				-- entera, sin Intensidad: es un tope de seguridad, no parte del estilo (con Intensidad 45 bajaba 0,31 de 0,70)
 				local e = math.floor((f.exp + ev) * 100 + 0.5) / 100
 				if e < f.exp - 0.04 then
-					f.foto:applyDevelopSettings({ Exposure2012 = e }, 'After RAW: piel no quemada')
+					-- y algo de contraste para que no quede plana (Pablo 2026-12-13, JPH08893: bajo 0,94 EV y subio el
+					-- contraste de 3 a 21, unos 20 puntos por EV). Como mucho +25.
+					local cambio = { Exposure2012 = e }
+					if f.con then cambio.Contrast2012 = math.min(100, f.con + math.min(25, math.floor((f.exp - e) * 20 + 0.5))) end
+					f.foto:applyDevelopSettings(cambio, 'After RAW: piel no quemada')
 					cambiadas = cambiadas + 1
 				end
 			end

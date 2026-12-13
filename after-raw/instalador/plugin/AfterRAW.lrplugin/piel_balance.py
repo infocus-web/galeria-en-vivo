@@ -33,8 +33,10 @@ LIMITES_K = (2500, 9000)
 # 2026-12-13 (Pablo, abanderada de Entrega Diplomas: "la exposicion de los rostros es muy alta"): mas bajo
 # Calibrado con la abanderada (19:15:24) que Pablo corrigio a mano: en pantalla la piel paso de L* 88 (After RAW)
 # a 72 (la de el) = -0.74 EV. La exportacion que se mide aca da 82 para la de After RAW, asi que el objetivo es 67.
-L_OBJETIVO = 67.0
-L_MAX = 70.0
+# 2026-12-13, segunda referencia (JPH08893, editada por Pablo): en pantalla su piel tambien da 72. Con el contraste
+# que se suma al bajar (TodoNucleo) la piel sube un poco, asi que el objetivo baja 2.
+L_OBJETIVO = 65.0
+L_MAX = 68.0
 BAJA_MAX = 1.2
 CARA_MIN_LUZ = 20  # px (en la imagen de 1000): las caras chicas de las fotos de grupo tambien cuentan para la luz
 MODELO = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'modelos', 'face_detection_yunet_2023mar.onnx')
