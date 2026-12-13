@@ -224,8 +224,10 @@ local function compartirEstilo(props, prefs)
 		if LrFileUtils.exists(archivo) then LrFileUtils.delete(archivo) end
 		local ok = Comun.linea(salida, 'PUBLICADO')
 		if ok then
-			LrDialogs.message('Compartir mi estilo', 'Listo, tu estilo "' .. nombre .. '" ya está compartido.',
-				'Aparece en ' .. WEB_ESTILOS .. ' y en "' .. ESTILOS .. '" del programa de los demás.', 'info')
+			-- 2026-12-13 (Pablo: "no me muestra donde"): el texto de abajo no siempre se ve; se ofrece abrir la pagina
+			local r = LrDialogs.confirm('Listo, tu estilo "' .. nombre .. '" ya está compartido en ' .. WEB_ESTILOS .. '.',
+				'Ahí lo ven todos, y también en "' .. ESTILOS .. '" del programa de los demás.', 'Ver en la web', 'Cerrar')
+			if r == 'ok' then (import 'LrHttp').openUrlInBrowser('https://' .. WEB_ESTILOS) end
 		else
 			LrDialogs.message('Compartir mi estilo', Comun.problema(salida), nil, 'critical')
 		end
