@@ -3,9 +3,12 @@
  * para mostrar el total al instante, y el servidor, que siempre recalcula antes de cobrar.
  */
 
+import type { Encuadre } from './encuadre';
+
 export type PrecioLista = { tipo: 'foto' | 'paquete' | 'todas' | 'copia'; cantidad: number | null; tamano: string | null; precio: number };
 
-export type Copia = { foto: string; tamano: string; cant: number };
+/** `encuadre`: 13/12/2026, parte de la foto a imprimir y blanco y negro (sin él, se imprime como siempre). */
+export type Copia = { foto: string; tamano: string; cant: number; encuadre?: Encuadre };
 
 export type Linea = { titulo: string; cantidad: number; unitario: number };
 

@@ -1,7 +1,7 @@
 import 'server-only';
 import { Resend } from 'resend';
 import { buscarPagoDeVenta, leerPago, tokenDe } from '@/lib/mp';
-import { pesos, type Linea } from '@/lib/precios';
+import { pesos, type Copia, type Linea } from '@/lib/precios';
 import { db } from '@/lib/server';
 import { CAMPOS_HD, FILTRO_HD } from '@/lib/hd';
 
@@ -15,7 +15,7 @@ export type Venta = {
   items: Linea[];
   todas: boolean;
   fotos: string[];
-  copias: { foto: string; tamano: string; cant: number }[];
+  copias: Copia[];
   entrega: 'retiro' | 'envio' | null;
   direccion: string | null;
   total: number;
@@ -171,14 +171,14 @@ async function avisarVenta(v: Venta, base: string) {
         `${v.comprador_nombre} (${v.comprador_email}${v.comprador_whatsapp ? `, ${v.comprador_whatsapp}` : ''}) compró:\n` +
         v.items.map((l) => `${l.cantidad} × ${l.titulo}`).join('\n') +
         `\n\nTotal: ${pesos(v.total)}` +
-        (hayCopias ? `\n\nIncluye copias impresas: tenés que prepararlas. ${entregaFotografo}.` : '') +
+        (hayCopias ? `\n\nIncluye copias impresas: tenés que prepararlas. ${entregaFotografo}.\nBajalas listas para imprimir (con el encuadre que eligió): ${base}/panel/pedidos` : '') +
         `\n\nPanel: ${base}/panel/eventos/${v.event_id}`,
       html:
         `<div style="font:15px Arial;color:#1c1c1e;max-width:520px"><h2 style="font-weight:400">Nueva venta · ${evento}</h2>` +
         `<p><b>${v.comprador_nombre}</b> · ${v.comprador_email}${v.comprador_whatsapp ? ` · ${v.comprador_whatsapp}` : ''}</p>` +
         `<table style="border-collapse:collapse">${tablaItems(v.items)}</table>` +
         `<p style="font-size:17px"><b>Total: ${pesos(v.total)}</b></p>` +
-        (hayCopias ? `<p style="background:#c4f5ce;padding:10px 14px;border-radius:10px">Incluye copias impresas: tenés que prepararlas.<br><b>${entregaFotografo}</b></p>` : '') +
+        (hayCopias ? `<p style="background:#c4f5ce;padding:10px 14px;border-radius:10px">Incluye copias impresas: tenés que prepararlas.<br><b>${entregaFotografo}</b><br><a href="${base}/panel/pedidos">Bajalas listas para imprimir</a></p>` : '') +
         `<p><a href="${base}/panel/eventos/${v.event_id}">Ver en el panel</a></p></div>`,
     });
   } catch {}

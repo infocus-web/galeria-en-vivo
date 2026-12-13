@@ -5,6 +5,7 @@ import { comisionDe, cotizar, digitalesACobrar, totalCopias, type Copia } from '
 import { db, getEventBySlug, getPrecios } from '@/lib/server';
 import { comisionPct } from '@/lib/ventas';
 import { FILTRO_HD } from '@/lib/hd';
+import { medidasPapel, validarEncuadre } from '@/lib/encuadre';
 
 export type PedidoCompra = {
   slug: string;
@@ -59,11 +60,19 @@ export async function iniciarCompra(p: PedidoCompra): Promise<{ url: string | nu
   const fotosOk = fotos.filter((id) => validas.has(id));
   const precios = await getPrecios(ev.id);
   const tamanos = new Set(precios.filter((x) => x.tipo === 'copia').map((x) => x.tamano));
-  const copias = copiasIn
+  const copias: Copia[] = copiasIn
     .filter((c) => validas.has(c.foto) && tamanos.has(c.tamano))
-    .map((c) => ({ foto: c.foto, tamano: c.tamano, cant: Math.max(1, Math.min(20, Math.round(Number(c.cant)) || 1)) }));
+    .map((c) => {
+      const copia: Copia = { foto: c.foto, tamano: c.tamano, cant: Math.max(1, Math.min(20, Math.round(Number(c.cant)) || 1)) };
+      // 13/12/2026: encuadre y blanco y negro elegidos por el invitado (solo en tamaños con medidas entendibles)
+      const e = medidasPapel(c.tamano) ? validarEncuadre(c.encuadre) : null;
+      if (e && e !== 'invalido') copia.encuadre = e;
+      return copia;
+    });
   if (fotosOk.length < fotos.length || copias.length < copiasIn.length)
     return { url: null, error: 'Alguna foto del carrito ya no está disponible. Recargá la página y revisalo.' };
+  if (copiasIn.some((c) => c.encuadre && validarEncuadre(c.encuadre) === 'invalido'))
+    return { url: null, error: 'No se pudo leer el encuadre de una copia. Abrí «Cambiar» en esa copia y tocá «Listo» de nuevo.' };
   if (todas && !precios.some((x) => x.tipo === 'todas')) return { url: null, error: 'Este evento no vende todas las fotos juntas.' };
 
   // Copias impresas: pedido mínimo y forma de entrega

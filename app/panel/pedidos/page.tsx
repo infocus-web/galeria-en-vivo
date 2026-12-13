@@ -4,6 +4,7 @@ import { requireFotografo } from '@/lib/acceso';
 import { estadoCopiasVenta, setOrderStatus } from '@/app/admin/actions';
 import { db, fechaAR, publicUrl, sizeSummary, type PrintOrder } from '@/lib/server';
 import type { Venta } from '@/lib/ventas';
+import { estiloVista } from '@/lib/encuadre';
 
 export const dynamic = 'force-dynamic';
 export const metadata: Metadata = { title: 'Pedidos · Fotos en vivo' };
@@ -34,9 +35,13 @@ export default async function Pedidos() {
   // Miniaturas de las fotos con copias pedidas
   const fotoIds = [...new Set(copias.flatMap((v) => v.copias.map((c) => c.foto)))];
   const mini = new Map<string, string>();
+  const medida = new Map<string, [number, number]>();
   for (let i = 0; i < fotoIds.length; i += 200) {
-    const { data } = await sb.from('gv_photos').select('id,thumb_path').in('id', fotoIds.slice(i, i + 200));
-    data?.forEach((p) => mini.set(p.id as string, publicUrl(p.thumb_path as string)));
+    const { data } = await sb.from('gv_photos').select('id,thumb_path,width,height').in('id', fotoIds.slice(i, i + 200));
+    data?.forEach((p) => {
+      mini.set(p.id as string, publicUrl(p.thumb_path as string));
+      medida.set(p.id as string, [p.width as number, p.height as number]);
+    });
   }
 
   const nada = copias.length === 0 && ordenes.length === 0;
@@ -84,14 +89,31 @@ export default async function Pedidos() {
                     <span className={`pn-tag ${v.estado_copias === 'en_proceso' ? 'on' : 'print'}`}>{c.txt}</span>
                   </div>
                   <div className="vs-thumbs">
-                    {v.copias.map((x) => (
-                      <span key={`${x.foto}-${x.tamano}`}>
-                        {mini.get(x.foto) && <img src={mini.get(x.foto)} alt="" loading="lazy" />}
-                        <small>
-                          {x.tamano} × {x.cant}
-                        </small>
-                      </span>
-                    ))}
+                    {v.copias.map((x) => {
+                      const src = mini.get(x.foto);
+                      const [w, h] = medida.get(x.foto) ?? [3, 2];
+                      return (
+                        <span key={`${x.foto}-${x.tamano}`}>
+                          {src &&
+                            (x.encuadre ? (
+                              // 13/12/2026: la parte que eligió el invitado, en blanco y negro si la pidió así
+                              <span
+                                className="enc-vista"
+                                role="img"
+                                aria-label={`Encuadre elegido${x.encuadre.byn ? ', blanco y negro' : ''}`}
+                                style={estiloVista(src, x.encuadre, w, h, 56)}
+                              />
+                            ) : (
+                              <img src={src} alt="" loading="lazy" />
+                            ))}
+                          <small>
+                            {x.tamano} × {x.cant}
+                            {x.encuadre?.byn ? ' · B y N' : ''}
+                            {x.encuadre?.aceptaRiesgo ? ' · ⚠ zoom' : ''}
+                          </small>
+                        </span>
+                      );
+                    })}
                   </div>
                   <p className="pd-entrega">
                     {v.entrega === 'envio' ? (
@@ -106,6 +128,9 @@ export default async function Pedidos() {
                     )}
                   </p>
                   <div className="row">
+                    <a className="btn" href={`/api/panel/copias/${v.id}`} download>
+                      Descargar para imprimir
+                    </a>
                     <form action={estadoCopiasVenta}>
                       <input type="hidden" name="id" value={v.id} />
                       <input type="hidden" name="estado" value={c.sig} />
