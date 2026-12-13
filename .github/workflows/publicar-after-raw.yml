@@ -67,8 +67,22 @@ jobs:
           GH_TOKEN: ${{ github.token }}
       - uses: actions/upload-artifact@v4
         with: { name: mac, path: after-raw/instalador/mac/salida/AfterRAW-Instalador.pkg, retention-days: 7 }
+  probar-mac:
+    # el .pkg recien armado se instala en una Mac M y una Intel y pasa fotos por el Python (mac/probar-mac.sh):
+    # si falla en alguna, no se publica nada
+    needs: mac
+    strategy:
+      fail-fast: false
+      matrix:
+        mac: [macos-15, macos-15-intel]
+    runs-on: ${{ matrix.mac }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with: { name: mac }
+      - run: bash after-raw/instalador/mac/probar-mac.sh AfterRAW-Instalador.pkg
   publicar:
-    needs: [version, windows, mac]
+    needs: [version, windows, mac, probar-mac]
     runs-on: ubuntu-latest
     env:
       KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
