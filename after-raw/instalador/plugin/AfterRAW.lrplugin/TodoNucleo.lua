@@ -227,17 +227,23 @@ local function balancePorPiel(context, catalogo, prefs, fotos, progreso)
 		if fh then fh:write(os.date('%Y-%m-%d %H:%M:%S'), '\n', table.concat(reg, '\n'), '\n'); fh:close() end
 	end
 	local lista = {}
-	local sinTemp = 0
+	local sinTemp, errorDs = 0, nil
 	for _, foto in ipairs(fotos) do
-		local ok, ds = pcall(function() return foto:getDevelopSettings() end)
+		local ok, ds = LrTasks.pcall(function() return foto:getDevelopSettings() end)
 		local hora = foto:getRawMetadata('dateTimeOriginal') or foto:getRawMetadata('dateTime') or 0
-		if ok and ds and tonumber(ds.Temperature) then
-			lista[#lista + 1] = { foto = foto, hora = hora, temp = tonumber(ds.Temperature), exp = tonumber(ds.Exposure2012) }
-		else
-			sinTemp = sinTemp + 1
+		-- 2026-12-13 (Pablo: caras muy claras en Entrega Diplomas): con pcall comun getDevelopSettings fallaba siempre
+		-- ("temperatura legible: 0" en 948 y 1010 fotos) y esta pasada no hacia nada, ni la de piel quemada.
+		-- Ahora LrTasks.pcall, y sin temperatura igual se mide la piel para la exposicion.
+		if ok and ds then
+			local t = tonumber(ds.Temperature)
+			if not t then sinTemp = sinTemp + 1 end
+			lista[#lista + 1] = { foto = foto, hora = hora, temp = t, exp = tonumber(ds.Exposure2012) }
+		elseif not ok and not errorDs then
+			errorDs = tostring(ds)
 		end
 	end
-	anotar('fotos: %d, con temperatura legible: %d, sin: %d', #fotos, #lista, sinTemp)
+	anotar('fotos: %d, legibles: %d, sin temperatura: %d', #fotos, #lista, sinTemp)
+	if errorDs then anotar('error al leer los ajustes: %s', errorDs) end
 	if #lista == 0 then guardar(); return 0 end
 	table.sort(lista, function(x, y) return x.hora < y.hora end)
 	local escenas, escena = {}, nil
@@ -275,7 +281,7 @@ local function balancePorPiel(context, catalogo, prefs, fotos, progreso)
 		progreso:setCaption(string.format('Balance por la piel: mirando %d de %d fotos', hechas, #fotosMuestra))
 		local f = deFoto[rendicion.photo]
 		if ok and ruta and f then
-			lineas[#lineas + 1] = ruta .. '\t' .. f.escena .. '\t' .. f.temp
+			lineas[#lineas + 1] = ruta .. '\t' .. f.escena .. '\t' .. (f.temp or 5500)
 			filas[#filas + 1] = f
 		end
 	end
@@ -305,13 +311,13 @@ local function balancePorPiel(context, catalogo, prefs, fotos, progreso)
 	local miredEscena, porEscena = {}, {}
 	for _, f in ipairs(lista) do
 		porEscena[f.escena] = porEscena[f.escena] or {}
-		table.insert(porEscena[f.escena], 1e6 / f.temp)
+		if f.temp then table.insert(porEscena[f.escena], 1e6 / f.temp) end
 	end
 	for e, v in pairs(porEscena) do table.sort(v); miredEscena[e] = v[math.floor((#v + 1) / 2)] end
 	local cambiadas = 0
 	catalogo:withWriteAccessDo(TITULO .. ': balance por la piel', function()
 		for _, f in ipairs(lista) do
-			local t = tempEscena[f.escena]
+			local t = f.temp and miredEscena[f.escena] and tempEscena[f.escena]
 			-- solo Temperature: el matiz queda el que tenia (el del automatico)
 			if t then t = math.floor(1e6 / (1e6 / f.temp + k * (1e6 / t - miredEscena[f.escena])) / 10 + 0.5) * 10 end
 			-- topes de seguridad (1.19): temperatura razonable y nunca mas de 1500 K de diferencia con lo que tenia
@@ -359,7 +365,7 @@ local function todo(context, modo)
 			if not fotosDe[ruta] then
 				fotosDe[ruta] = {}
 				rutas[#rutas + 1] = ruta
-				local okDs, ds = pcall(function() return foto:getDevelopSettings() end)
+				local okDs, ds = LrTasks.pcall(function() return foto:getDevelopSettings() end)
 				local hora = foto:getRawMetadata('dateTimeOriginal') or foto:getRawMetadata('dateTime')
 				datos[ruta] = { orientacion = okDs and ds and type(ds.orientation) == 'string' and ds.orientation or '',
 					hora = hora and string.format('%.1f', hora) or '', bandera = '0', ds = okDs and ds or nil,
@@ -954,7 +960,7 @@ local function todo(context, modo)
 					local a = revelar[ruta]
 					if p.revelar and a then
 						local okDs, dsAntes = false, nil
-						if cine then okDs, dsAntes = pcall(function() return foto:getDevelopSettings() end) end
+						if cine then okDs, dsAntes = LrTasks.pcall(function() return foto:getDevelopSettings() end) end
 						foto:applyDevelopSettings(a, 'After RAW')
 						if preset then
 							foto:applyDevelopPreset(preset, _PLUGIN) -- el ajuste del usuario va despues del revelado
