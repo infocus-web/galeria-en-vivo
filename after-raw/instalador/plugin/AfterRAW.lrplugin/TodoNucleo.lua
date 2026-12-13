@@ -329,7 +329,8 @@ local function balancePorPiel(context, catalogo, prefs, fotos, progreso)
 			-- piel quemada (2026-12-11): la escena entera baja la exposicion que dijo piel_balance.py
 			local ev = evEscena[f.escena]
 			if ev and f.exp then
-				local e = math.floor((f.exp + k * ev) * 100 + 0.5) / 100
+				-- entera, sin Intensidad: es un tope de seguridad, no parte del estilo (con Intensidad 45 bajaba 0,31 de 0,70)
+				local e = math.floor((f.exp + ev) * 100 + 0.5) / 100
 				if e < f.exp - 0.04 then
 					f.foto:applyDevelopSettings({ Exposure2012 = e }, 'After RAW: piel no quemada')
 					cambiadas = cambiadas + 1

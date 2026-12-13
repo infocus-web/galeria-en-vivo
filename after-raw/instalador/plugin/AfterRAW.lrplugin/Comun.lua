@@ -54,8 +54,11 @@ function Comun.mezclarIntensidad(a, antes, k)
 	antes = antes or {}
 	for clave, v in pairs(a) do
 		if type(v) == 'number' then
+			-- 2026-12-13: los de tono parten SIEMPRE de 0, no de lo que tenia la foto. Desde lo que tenia, cada corrida
+			-- se acercaba otro 45% al modelo y se acumulaba (abanderada de Pablo: altas luces -31, -48, -57, -62 y
+			-- sombras 21, 33, 39, 43 en cuatro corridas: cada vez mas plana y clara). Asi volver a correr da lo mismo.
 			local b = tonumber(antes[clave])
-			if b == nil and EMPIEZA_EN_CERO[clave] then b = 0 end
+			if EMPIEZA_EN_CERO[clave] then b = 0 end
 			if b then
 				local m = b + k * (v - b)
 				a[clave] = clave == 'Exposure2012' and math.floor(m * 100 + 0.5) / 100 or math.floor(m + 0.5)
