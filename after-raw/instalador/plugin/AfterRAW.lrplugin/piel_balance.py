@@ -30,8 +30,9 @@ LIMITES_K = (2500, 9000)
 # del ajuste; la que aprobo tenia la piel a L* 72). Si la mediana de la piel de una escena pasa L_MAX, se baja la
 # exposicion de toda la escena lo que haga falta para llevarla a L_OBJETIVO (por luminancia: 1 EV = el doble de Y),
 # nunca mas de BAJA_MAX EV. Nunca se sube.
-L_OBJETIVO = 74.0
-L_MAX = 78.0
+# 2026-12-13 (Pablo, abanderada de Entrega Diplomas: "la exposicion de los rostros es muy alta"): mas bajo
+L_OBJETIVO = 70.0
+L_MAX = 73.0
 BAJA_MAX = 1.2
 CARA_MIN_LUZ = 20  # px (en la imagen de 1000): las caras chicas de las fotos de grupo tambien cuentan para la luz
 MODELO = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'modelos', 'face_detection_yunet_2023mar.onnx')
@@ -103,7 +104,9 @@ def main():
     por_escena = {}  # escena -> [mired objetivo de cada cara]
     luz_escena = {}  # escena -> [L* de la piel de cada foto]
     mired_actual = {}  # escena -> [mired con el que se exporto]
+    fotos_escena = {}
     for n, jpg, escena, temp in filas:
+        fotos_escena[escena] = fotos_escena.get(escena, 0) + 1
         mired = 1e6 / temp
         mired_actual.setdefault(escena, []).append(mired)
         try:
@@ -122,7 +125,10 @@ def main():
         for n, _, escena, temp in filas:
             luces = luz_escena.get(escena, [])
             # con pocas caras la bajada se achica en proporcion (una sola cara rara no oscurece la escena)
-            ev = ev_para_bajar(st.median(luces)) * min(len(luces), MIN_CARAS) / MIN_CARAS if luces else 0.0
+            # (2026-12-13: si en la escena se midieron todas las fotos, va entera aunque sean menos de MIN_CARAS:
+            # con una sola foto se bajaba un tercio y no se notaba)
+            ev = (ev_para_bajar(st.median(luces)) * min(len(luces), MIN_CARAS) / min(fotos_escena[escena], MIN_CARAS)
+                  if luces else 0.0)
             luz = f'{st.median(luces):.0f}' if luces else '-'
             if evento is None:
                 fh.write(f'{n}\t-\t0\t{ev:.2f}\t{luz}\n')
