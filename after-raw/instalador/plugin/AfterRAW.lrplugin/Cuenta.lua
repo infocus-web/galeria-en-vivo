@@ -9,6 +9,8 @@ local LrDialogs = import 'LrDialogs'
 local LrFileUtils = import 'LrFileUtils'
 local LrFunctionContext = import 'LrFunctionContext'
 local LrHttp = import 'LrHttp'
+local LrPathUtils = import 'LrPathUtils'
+local LrTasks = import 'LrTasks'
 local LrView = import 'LrView'
 
 local cargarPrefs = require 'Config'
@@ -225,21 +227,31 @@ end
 -- Mira en afterraw.app si hay una versión nueva y, si la hay, ofrece instalarla.
 -- alAbrir = true: al abrir Lightroom (pregunta cada vez que se abre, hasta que la instale).
 -- Si no, al usar un comando: como mucho una vez por día. Nunca frena nada: sin internet, sigue de largo.
+-- OJO: LrHttp.get y LrDialogs.confirm ceden el control (yield): envueltos en pcall comun fallan callados
+-- ("attempt to yield across C-call boundary") y el aviso nunca salia (Pablo, 1.25, 14/12). Va LrTasks.pcall.
+-- Cada control deja una linea en aviso-version.txt (carpeta de lo aprendido) para ver que paso.
 local URL_VERSION = 'https://afterraw.app/after-raw/version.json'
+local function anotar(texto)
+	pcall(function()
+		local fh = io.open(LrPathUtils.child(Comun.carpetaAprendido(), 'aviso-version.txt'), 'w')
+		if fh then fh:write(os.date('%Y-%m-%d %H:%M:%S'), ' ', texto, '\n'); fh:close() end
+	end)
+end
 function Cuenta.avisarVersion(alAbrir)
 	local prefs = cargarPrefs()
 	local ahora = os.time()
 	if not alAbrir and prefs.versionControlada and ahora - prefs.versionControlada < 24 * 3600 then return end
 	prefs.versionControlada = ahora
-	local ok, cuerpo = pcall(LrHttp.get, URL_VERSION, nil, 8)
-	if not ok or type(cuerpo) ~= 'string' then return end
+	local ok, cuerpo = LrTasks.pcall(LrHttp.get, URL_VERSION, nil, 8)
+	if not ok or type(cuerpo) ~= 'string' then anotar('sin respuesta: ' .. tostring(cuerpo)); return end
 	local mayor, menor = cuerpo:match('"version"%s*:%s*"(%d+)%.(%d+)')
 	local descargar = cuerpo:match('"descargar"%s*:%s*"(https://[^"]+)"') or 'https://afterraw.app/listo'
 	if not mayor then return end
 	mayor, menor = tonumber(mayor), tonumber(menor)
 	local v = Comun.VERSION
 	if v[1] == 0 then return end -- no se pudo leer Info.lua: mejor no avisar que avisar de mas
-	if mayor < v[1] or (mayor == v[1] and menor <= v[2]) then return end
+	if mayor < v[1] or (mayor == v[1] and menor <= v[2]) then anotar('al dia: ' .. v[1] .. '.' .. v[2]); return end
+	anotar('hay ' .. mayor .. '.' .. menor .. ', tiene ' .. v[1] .. '.' .. v[2])
 	local r = LrDialogs.confirm('Hay una actualización de After RAW (' .. mayor .. '.' .. menor .. '). ¿Deseás instalarla?',
 		'Tenés la ' .. v[1] .. '.' .. v[2] .. '. Con «Aceptar» se abre la página de descarga: bajá el instalador y abrilo. '
 		.. 'Reemplaza al anterior y no perdés tu cuenta, lo aprendido ni tus ajustes. Después cerrá y abrí Lightroom.',
@@ -254,7 +266,7 @@ function Cuenta.asegurar()
 	end
 	local ok, problema = Cuenta.licencia()
 	if ok then
-		pcall(Cuenta.avisarVersion)
+		LrTasks.pcall(Cuenta.avisarVersion)
 		return true
 	end
 	if Cuenta.faltaSesion(problema) then
