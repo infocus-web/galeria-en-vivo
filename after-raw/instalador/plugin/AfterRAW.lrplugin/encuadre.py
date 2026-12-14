@@ -220,8 +220,18 @@ def puntos_clave(img, cs, ps=None, pies=None):
         caja(MANOS, 0.25, 0.25, 0.25, 0.25)
         caja(RODILLAS, 0.15, 0.15, 0.15, 0.15)
         caja(PIES, 0.25, 0.25, 0.15, 0.3)     # aire abajo de los pies
+        # un pie se cuida entero (tobillo, talon y punta): si una parte se ve bien, las otras tambien cuentan
+        # aunque el modelo las marque con poca seguridad (Pablo, DSC08450 de Guada: la punta de la bota
+        # de la pierna cruzada salio con 0,49 y el recorte la dejo afuera)
+        for lado in ((27, 29, 31), (28, 30, 32)):
+            if max(p[i][2] for i in lado) >= 0.4:
+                for i in lado:
+                    x, y, v = p[i]
+                    if 0.15 <= v < 0.5 and 0 <= x <= W and 0 <= y <= H:
+                        cajas.append((max(0.0, x - 0.25 * s), max(0.0, y - 0.15 * s),
+                                      min(float(W), x + 0.25 * s), min(float(H), y + 0.3 * s)))
         if pies is not None:
-            ys = [p[i][1] for i in PIES if p[i][2] >= 0.5 and 0 <= p[i][1] <= H and 0 <= p[i][0] <= W]
+            ys = [p[i][1] for i in PIES if p[i][2] >= 0.4 and 0 <= p[i][1] <= H and 0 <= p[i][0] <= W]
             if ys:
                 pies.append((max(ys), s))
     return cajas
@@ -503,12 +513,24 @@ def _recorte_con_angulo(img, ang, cs, cajas, pies=()):
         # horizontal: centrado en las personas; vertical: ojos en el tercio de arriba
         cx = sx
         cy = ojos + (0.5 - 1 / 3) * (w / prop)
-        # cuerpo entero (se ven los pies): el piso manda. El borde de abajo va justo debajo de los pies y el
-        # aire sobra arriba (Pablo, JPH08386, chicos con la bandera en el escenario: con los ojos en el tercio
-        # el recorte bajaba hasta el borde y metia la fila de discos plateados de adelante)
-        if pies:
-            suelo = max(y + 0.45 * e for y, e in pies)
-            cy = min(cy, suelo - (w / prop) / 2)
+        # cuerpo entero (se ven los pies): ojos en el tercio de arriba (37% del alto) y piso con aire: debajo
+        # de los pies queda un 15% del alto del recorte, o hasta el borde de la foto si no hay tanto.
+        # Pablo, 13/12 (Guada): DSC08383 lo cerro al 92% con el borde de abajo en el de la foto y los ojos al
+        # 38%; en DSC08435 y DSC08450 los ojos ya estaban en el tercio y cerrar al piso era "inutil". En el
+        # escenario (JPH08386) el borde sube hasta dejar ese 15% y saca los discos plateados de adelante.
+        # Si para eso hay que cerrar menos de un 4%, no se cierra.
+        if pies and len(cs) <= 3 and (x1 - x0) < W * 0.55:
+            pie = max(y for y, e in pies)
+            aire = max(0.45 * e for y, e in pies)
+            h_min = max(w_max * 0.86, (x1 - x0) * 1.2) / prop
+            h = max(h_min, (pie + aire - ojos) / 0.63, (pie - ojos) / 0.48)
+            if pie + max(aire, 0.15 * h) > H:
+                h = max(h_min, (H - ojos) / 0.63)
+            h = min(h, w_max / prop)
+            if h * prop > w_max * 0.96:
+                h = w_max / prop
+            w = h * prop
+            cy = min(float(H), pie + max(aire, 0.15 * h)) - h / 2
         # que no corte a nadie: el recorte tiene que contener la caja de las personas (con lo que se pueda)
         h = w / prop
         if (x1 - x0) <= w:
