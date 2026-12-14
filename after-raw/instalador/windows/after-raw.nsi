@@ -64,6 +64,7 @@ VIAddVersionKey /LANG=0 "ProductVersion" "${VERSION}"
 
 ; Lightroom abierto: se avisa hasta que lo cierren (tasklist corre oculto, sin ventana)
 !macro EsperarLightroom
+  StrCpy $4 0
   ${Do}
     nsExec::ExecToStack 'tasklist /FI "IMAGENAME eq Lightroom.exe" /NH'
     Pop $0
@@ -82,8 +83,20 @@ VIAddVersionKey /LANG=0 "ProductVersion" "${VERSION}"
     ${If} $3 != "Lightroom.exe"
       ${ExitDo}
     ${EndIf}
-    MessageBox MB_RETRYCANCEL|MB_ICONEXCLAMATION "Lightroom está abierto.$\r$\n$\r$\nCerralo y hacé clic en Reintentar." IDRETRY +2
+    ; ya se le pidio a Lightroom que cierre: se espera (guarda el catalogo y puede preguntar por el respaldo)
+    ${If} $4 > 0
+      IntOp $4 $4 - 1
+      Sleep 2000
+      ${Continue}
+    ${EndIf}
+    ; Pablo, 14/12: que el instalador ofrezca cerrar Lightroom en vez de solo pedirlo
+    MessageBox MB_YESNOCANCEL|MB_ICONEXCLAMATION "Lightroom está abierto.$\r$\n$\r$\nSí: cerrar Lightroom y seguir (Lightroom guarda el catálogo al cerrarse).$\r$\nNo: lo cierro yo y reintento.$\r$\nCancelar: salir del instalador." IDYES cerrarLr IDNO reintentarLr
     Quit
+    cerrarLr:
+    nsExec::Exec 'taskkill /IM Lightroom.exe'
+    Pop $0
+    StrCpy $4 60
+    reintentarLr:
   ${Loop}
 !macroend
 
