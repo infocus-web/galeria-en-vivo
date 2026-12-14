@@ -8,5 +8,5 @@ local LrTasks = import 'LrTasks'
 LrTasks.startAsyncTask(function()
 	LrTasks.sleep(6) -- que Lightroom termine de abrir antes de mostrar nada
 	local Cuenta = require 'Cuenta'
-	pcall(Cuenta.avisarVersion, true)
+	LrTasks.pcall(Cuenta.avisarVersion, true)
 end)
