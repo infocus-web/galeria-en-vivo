@@ -164,15 +164,22 @@ def _detector_pose():
                 op = vision.PoseLandmarkerOptions(
                     base_options=BaseOptions(model_asset_path=modelo),
                     running_mode=vision.RunningMode.IMAGE, num_poses=8,
-                    min_pose_detection_confidence=0.4, min_pose_presence_confidence=0.4)
+                    min_pose_detection_confidence=0.4, min_pose_presence_confidence=0.4,
+                    output_segmentation_masks=True)
                 _POSE = (mp, vision.PoseLandmarker.create_from_options(op))
             except Exception:
                 _POSE = False
     return _POSE
 
 
+class _Poses(list):
+    """Lista de poses que ademas guarda, por persona, la silueta: (x0, x1, y de abajo) en pixeles o None."""
+    siluetas = ()
+
+
 def poses(img):
-    """Lista de personas; cada una es una lista de 33 (x, y, visibilidad) en pixeles de la imagen que se ve."""
+    """Lista de personas; cada una es una lista de 33 (x, y, visibilidad) en pixeles de la imagen que se ve.
+    .siluetas: borde de abajo de cada persona segun la mascara (incluye vestido y ruedo, que los pies no marcan)."""
     det = _detector_pose()
     if not det:
         return []
@@ -182,7 +189,20 @@ def poses(img):
         r = lm.detect(mp.Image(image_format=mp.ImageFormat.SRGB, data=cv2.cvtColor(img, cv2.COLOR_BGR2RGB)))
     except Exception:
         return []
-    return [[(q.x * W, q.y * H, q.visibility) for q in p] for p in r.pose_landmarks]
+    out = _Poses([[(q.x * W, q.y * H, q.visibility) for q in p] for p in r.pose_landmarks])
+    sil = []
+    for m in (getattr(r, "segmentation_masks", None) or []):
+        try:
+            a = m.numpy_view()
+            a = a[..., 0] if a.ndim == 3 else a
+            if a.shape[:2] != (H, W):
+                a = cv2.resize(a, (W, H))
+            ys, xs = np.nonzero(a > 0.5)
+            sil.append((float(xs.min()), float(xs.max()), float(ys.max())) if len(ys) > 50 else None)
+        except Exception:
+            sil.append(None)
+    out.siluetas = sil if len(sil) == len(out) else [None] * len(out)
+    return out
 
 
 def puntos_clave(img, cs, ps=None, pies=None):
@@ -192,7 +212,8 @@ def puntos_clave(img, cs, ps=None, pies=None):
     H, W = img.shape[:2]
     ps = poses(img) if ps is None else ps
     cajas = []
-    for p in ps:
+    siluetas = list(getattr(ps, "siluetas", ())) or [None] * len(ps)
+    for p, sil in zip(ps, siluetas):
         hx, hy = p[11][0] - p[12][0], p[11][1] - p[12][1]
         s = math.hypot(hx, hy)  # ancho de hombros: la escala de la persona
         cara = [(x, y) for x, y, v in (p[i] for i in CABEZA) if v > 0.5]
@@ -232,6 +253,18 @@ def puntos_clave(img, cs, ps=None, pies=None):
                                       min(float(W), x + 0.25 * s), min(float(H), y + 0.3 * s)))
         if pies is not None:
             ys = [p[i][1] for i in PIES if p[i][2] >= 0.4 and 0 <= p[i][1] <= H and 0 <= p[i][0] <= W]
+            # pies tapados (botas oscuras, la cadena de la escalera, el vestido): el modelo los ubica igual pero
+            # con poca seguridad. Si las rodillas se ven y los pies caen adentro de la foto, debajo de las
+            # rodillas, es cuerpo entero (Pablo, JPH01074 de Umma: pies con 0,1-0,2 y el recorte los pegaba al borde)
+            rod = [p[i][1] for i in RODILLAS if p[i][2] >= 0.25]
+            # Como esa ubicacion es dudosa (con vestido largo queda arriba del ruedo, DSC09579 de Umma), el borde
+            # de abajo no sube: se toma el pie en el borde de la foto y el recorte solo se cierra desde arriba.
+            if not ys and rod and any(p[i][2] >= 0.1 and max(rod) < p[i][1] <= H and 0 <= p[i][0] <= W for i in PIES):
+                ys = [float(H)]
+            # el vestido largo llega mas abajo que los pies: manda el borde de abajo de la silueta
+            # (Pablo, DSC09579 de Umma: el recorte cortaba el ruedo)
+            if ys and sil and sil[2] > max(ys):
+                ys.append(min(float(H), sil[2]))
             if ys:
                 pies.append((max(ys), s))
     return cajas
