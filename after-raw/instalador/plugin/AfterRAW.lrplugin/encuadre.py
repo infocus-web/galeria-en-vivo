@@ -82,16 +82,27 @@ def leer(ruta, orientacion=""):
         Hs, Ws = img.shape[:2]
         giros = GIROS_EXIF.get(_exif_orientacion_jpg(ruta), 0)
     else:
-        with rawpy.imread(ruta if ruta.isascii() else open(ruta, "rb")) as r:
-            Hs, Ws = r.sizes.height, r.sizes.width
-            giros = GIROS_LIBRAW.get(int(r.sizes.flip), 0)
+        try:
+            if rawpy is None:
+                raise ValueError("falta rawpy para leer RAW")
+            with rawpy.imread(ruta if ruta.isascii() else open(ruta, "rb")) as r:
+                Hs, Ws = r.sizes.height, r.sizes.width
+                giros = GIROS_LIBRAW.get(int(r.sizes.flip), 0)
+                try:
+                    th = r.extract_thumb()
+                    if th.format != rawpy.ThumbFormat.JPEG:
+                        raise ValueError
+                    img = cv2.imdecode(np.frombuffer(th.data, np.uint8), cv2.IMREAD_COLOR | cv2.IMREAD_IGNORE_ORIENTATION)
+                except Exception:
+                    img = cv2.cvtColor(r.postprocess(half_size=True, user_flip=0, output_bps=8), cv2.COLOR_RGB2BGR)
+        except Exception as e:
+            # camara que este LibRaw no abre (Nikon Z5II, NEF HE/HE*...): la vista previa JPEG (ver lectura.py)
+            import lectura
             try:
-                th = r.extract_thumb()
-                if th.format != rawpy.ThumbFormat.JPEG:
-                    raise ValueError
-                img = cv2.imdecode(np.frombuffer(th.data, np.uint8), cv2.IMREAD_COLOR | cv2.IMREAD_IGNORE_ORIENTATION)
+                img, giros, _ = lectura.imagen_previa(ruta)
             except Exception:
-                img = cv2.cvtColor(r.postprocess(half_size=True, user_flip=0, output_bps=8), cv2.COLOR_RGB2BGR)
+                raise e
+            Hs, Ws = img.shape[:2]
         # algunas camaras (Sony) guardan la vista previa ya girada; si no, esta como el sensor
         if (img.shape[0] > img.shape[1]) != (Hs > Ws) and giros in (1, -1):
             img = np.ascontiguousarray(np.rot90(img, -giros))

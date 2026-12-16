@@ -73,14 +73,22 @@ def leer(ruta, orientacion=""):
         giros = calidad.GIROS_EXIF.get(calidad._exif_orientacion_jpg(ruta), 0)
         escala = 1.0
     else:
-        if rawpy is None:
-            raise ValueError("falta rawpy para leer RAW")
         import lectura  # de a un archivo por vez (ver lectura.py)
-        with rawpy.imread(lectura.abrir(ruta)) as r:
-            giros = calidad.GIROS_LIBRAW.get(int(r.sizes.flip), 0)
-            rgb = r.postprocess(half_size=True, user_flip=0, output_bps=8, use_camera_wb=True)
-            img = cv2.cvtColor(rgb, cv2.COLOR_RGB2BGR)
-            escala = 2.0
+        try:
+            if rawpy is None:
+                raise ValueError("falta rawpy para leer RAW")
+            with rawpy.imread(lectura.abrir(ruta)) as r:
+                giros = calidad.GIROS_LIBRAW.get(int(r.sizes.flip), 0)
+                rgb = r.postprocess(half_size=True, user_flip=0, output_bps=8, use_camera_wb=True)
+                img = cv2.cvtColor(rgb, cv2.COLOR_RGB2BGR)
+                escala = 2.0
+        except Exception as e:
+            # camara que este LibRaw no abre (Nikon Z5II, NEF HE/HE*...): la vista previa JPEG del RAW
+            try:
+                img, giros, tam = lectura.imagen_previa(ruta)
+            except Exception:
+                raise e
+            escala = max(tam) / max(img.shape[:2]) if tam else 1.0
     if orientacion in calidad.GIROS_LR:
         giros = calidad.GIROS_LR[orientacion]
     return np.ascontiguousarray(np.rot90(img, giros)), giros, escala

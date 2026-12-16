@@ -62,15 +62,24 @@ def caracteristicas(path):
         return caracteristicas_jpg(path)
     # rutas con acentos/enes: LibRaw en Windows no siempre las abre por nombre, se le pasa el archivo abierto
     import lectura  # de a un archivo por vez: en un disco USB, 8 procesos leyendo a la vez lo frenan (ver lectura.py)
-    with rawpy.imread(lectura.abrir(path)) as r:
-        raw = r.raw_image_visible.astype(np.float32)
-        cols = r.raw_colors_visible
-        bl = np.array(r.black_level_per_channel, dtype=np.float32)
-        wl = float(r.white_level)
-        cam_wb = np.array(r.camera_whitebalance[:3], dtype=np.float64)
-        day_wb = np.array(r.daylight_whitebalance[:3], dtype=np.float64)
-        flip = r.sizes.flip
-        xyz_a_cam = np.array(r.rgb_xyz_matrix[:3, :3], dtype=np.float64)
+    try:
+        if rawpy is None:
+            raise ValueError("falta rawpy")
+        with rawpy.imread(lectura.abrir(path)) as r:
+            raw = r.raw_image_visible.astype(np.float32)
+            cols = r.raw_colors_visible
+            bl = np.array(r.black_level_per_channel, dtype=np.float32)
+            wl = float(r.white_level)
+            cam_wb = np.array(r.camera_whitebalance[:3], dtype=np.float64)
+            day_wb = np.array(r.daylight_whitebalance[:3], dtype=np.float64)
+            flip = r.sizes.flip
+            xyz_a_cam = np.array(r.rgb_xyz_matrix[:3, :3], dtype=np.float64)
+    except Exception as e:
+        # camara que este LibRaw no conoce (Nikon Z5II, NEF HE/HE*...): la vista previa JPEG del RAW, como un JPG
+        try:
+            return caracteristicas_previa(path)
+        except Exception:
+            raise e
 
     h, w = raw.shape[0] // 2 * 2, raw.shape[1] // 2 * 2
     planos = {0: [], 1: [], 2: []}
@@ -223,10 +232,30 @@ def caracteristicas_jpg(path):
     with Image.open(path) as im:
         im.draft("RGB", (_JPG_LADO, _JPG_LADO))  # decodifica ya achicado (mucho mas rapido)
         im = ImageOps.exif_transpose(im.convert("RGB"))  # derecha: las caras se buscan sin girar
-        escala = _JPG_LADO / max(im.size)
-        if escala < 1:
-            im = im.resize((round(im.width * escala), round(im.height * escala)), Image.BILINEAR)
-        rgb = np.asarray(im)
+        return _caracteristicas_pil(path, im)
+
+
+def caracteristicas_previa(path):
+    """Un RAW que LibRaw no abre, desde su vista previa JPEG (la orientacion sale del TIFF del RAW)."""
+    import io
+    from PIL import Image
+    import lectura
+    j, ori, _ = lectura.vista_previa(path)
+    with Image.open(io.BytesIO(j)) as im:
+        im.draft("RGB", (_JPG_LADO, _JPG_LADO))
+        im = im.convert("RGB")
+        giro = {3: Image.Transpose.ROTATE_180, 6: Image.Transpose.ROTATE_270, 8: Image.Transpose.ROTATE_90}.get(ori)
+        if giro is not None:
+            im = im.transpose(giro)
+        return _caracteristicas_pil(path, im)
+
+
+def _caracteristicas_pil(path, im):
+    from PIL import Image
+    escala = _JPG_LADO / max(im.size)
+    if escala < 1:
+        im = im.resize((round(im.width * escala), round(im.height * escala)), Image.BILINEAR)
+    rgb = np.asarray(im)
     R2, G2, B2, clip = _planos_jpg(rgb)
     return _desde_planos(path, R2, G2, B2, clip, _JPG_CAM_WB, _JPG_DIA_WB, 0)
 
