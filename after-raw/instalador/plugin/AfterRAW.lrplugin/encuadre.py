@@ -262,6 +262,13 @@ def puntos_clave(img, cs, ps=None, pies=None):
                     if 0.15 <= v < 0.5 and 0 <= x <= W and 0 <= y <= H:
                         cajas.append((max(0.0, x - 0.25 * s), max(0.0, y - 0.15 * s),
                                       min(float(W), x + 0.25 * s), min(float(H), y + 0.3 * s)))
+        # el borde de abajo de la persona (ruedo, vestido ancho, pies) se ve adentro de la foto: el recorte no
+        # lo puede cortar y deja aire abajo (Pablo, JPH01561 de Gianella: sentada con vestido de 15, sin
+        # rodillas ni pies visibles, el recorte quedaba justo en el ruedo)
+        if sil and sil[2] < 0.98 * H:
+            aire_sil = max(0.4 * s, 0.05 * H)
+            cajas.append((max(0.0, sil[0]), max(0.0, sil[2] - 0.05 * H),
+                          min(float(W), sil[1]), min(float(H), sil[2] + aire_sil)))
         if pies is not None:
             ys = [p[i][1] for i in PIES if p[i][2] >= 0.4 and 0 <= p[i][1] <= H and 0 <= p[i][0] <= W]
             # pies tapados (botas oscuras, la cadena de la escalera, el vestido): el modelo los ubica igual pero
