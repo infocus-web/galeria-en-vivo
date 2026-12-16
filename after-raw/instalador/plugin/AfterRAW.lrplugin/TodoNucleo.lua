@@ -203,11 +203,21 @@ local function balanceAutomatico(catalogo, fotos, progreso)
 				local _, t1 = LrTasks.pcall(LrDevelopController.getValue, 'Temperature')
 				local _, m1 = LrTasks.pcall(LrDevelopController.getValue, 'Tint')
 				t0, t1, m0, m1 = tonumber(t0), tonumber(t1), tonumber(m0), tonumber(m1)
-				if k < 1 and t0 and t1 and m0 and m1 and t0 > 0 and t1 > 0 then
-					local t = math.floor(1e6 / (1e6 / t0 + k * (1e6 / t1 - 1e6 / t0)) / 10 + 0.5) * 10
-					local m = math.floor(m0 + k * (m1 - m0) + 0.5)
-					LrTasks.pcall(LrDevelopController.setValue, 'Temperature', t)
-					LrTasks.pcall(LrDevelopController.setValue, 'Tint', m)
+				if t0 and t1 and m0 and m1 and t0 > 0 and t1 > 0 then
+					local dMired, dTinte = k * (1e6 / t1 - 1e6 / t0), k * (m1 - m0)
+					-- 2026-12-16: en luz normal, tope cerca de la camara (ver Comun.BALANCE_AUTO_TOPE_MIRED)
+					local led = math.abs(1e6 / t1 - 1e6 / t0) > (Comun.BALANCE_AUTO_LED_MIRED or 1e9)
+					if not led and Comun.BALANCE_AUTO_TOPE_MIRED then
+						local tm, tt = Comun.BALANCE_AUTO_TOPE_MIRED, Comun.BALANCE_AUTO_TOPE_TINTE or 1e9
+						dMired = math.max(-tm, math.min(tm, dMired))
+						dTinte = math.max(-tt, math.min(tt, dTinte))
+					end
+					if k < 1 or not led then
+						local t = math.floor(1e6 / (1e6 / t0 + dMired) / 10 + 0.5) * 10
+						local m = math.floor(m0 + dTinte + 0.5)
+						LrTasks.pcall(LrDevelopController.setValue, 'Temperature', t)
+						LrTasks.pcall(LrDevelopController.setValue, 'Tint', m)
+					end
 				end
 			end
 			LrTasks.sleep(0.15)
@@ -294,10 +304,12 @@ local function balancePorPiel(context, catalogo, prefs, fotos, progreso)
 	LrFileUtils.delete(carpeta)
 	anotar('exportadas para medir: %d', #lineas)
 	if not res then anotar('piel_balance.py fallo: %s', tostring(problema)); guardar(); return nil, problema end
-	local tempEscena, evEscena, evFoto = {}, {}, {}
+	local tempEscena, evEscena, evFoto, tempFoto = {}, {}, {}, {}
 	for i, f in ipairs(filas) do
 		local t = res[i] and tonumber(res[i].Temperature)
-		if t then tempEscena[f.escena] = t end
+		-- 2026-12-16: con "propia" la temperatura es la de esa foto (por su cara), no la de la escena
+		if t and res[i].propia == '1' then tempFoto[f.foto] = t
+		elseif t then tempEscena[f.escena] = t end
 		local ev = res[i] and tonumber(res[i].Exposicion)
 		if ev and ev < 0 then evEscena[f.escena] = true; evFoto[f.foto] = ev end
 	end
@@ -307,7 +319,7 @@ local function balancePorPiel(context, catalogo, prefs, fotos, progreso)
 	local nF = 0
 	for _ in pairs(evFoto) do nF = nF + 1 end
 	anotar('escenas con temperatura por la piel: %d, con piel quemada: %d, fotos a bajar: %d', nT, nE, nF)
-	if not next(tempEscena) and not next(evEscena) then guardar(); return 0 end -- sin caras: queda como estaba
+	if not next(tempEscena) and not next(tempFoto) and not next(evEscena) then guardar(); return 0 end -- sin caras: queda como estaba
 	local k = Comun.intensidad(prefs) -- Mi estilo > Intensidad: parte de la correccion, en mired
 	-- la piel dice cuanto correr la escena entera (en mired, desde la mediana de la escena) y cada foto se corre eso
 	-- desde su propio balance: con el balance automatico cada foto tiene el suyo y no se aplana la escena. Con un
@@ -324,6 +336,9 @@ local function balancePorPiel(context, catalogo, prefs, fotos, progreso)
 			local t = f.temp and miredEscena[f.escena] and tempEscena[f.escena]
 			-- solo Temperature: el matiz queda el que tenia (el del automatico)
 			if t then t = math.floor(1e6 / (1e6 / f.temp + k * (1e6 / t - miredEscena[f.escena])) / 10 + 0.5) * 10 end
+			-- foto con su propia cara medida: se corre desde su temperatura hacia la de su cara
+			local tf = f.temp and tempFoto[f.foto]
+			if tf then t = math.floor(1e6 / (1e6 / f.temp + k * (1e6 / tf - 1e6 / f.temp)) / 10 + 0.5) * 10 end
 			-- topes de seguridad (1.19): temperatura razonable y nunca mas de 1500 K de diferencia con lo que tenia
 			if t and (t ~= t or t < TEMP_MIN or t > TEMP_MAX or math.abs(t - f.temp) > CAMBIO_MAX_TEMP) then t = nil end
 			if t and math.abs(t - f.temp) >= 10 then

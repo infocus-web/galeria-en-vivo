@@ -15,6 +15,7 @@ return {
 		{ title = 'Encuadrar automáticamente', file = 'Encuadrar.lua', enabledWhen = 'photosSelected' },
 		{ title = 'Blanco y negro para repetidas', file = 'BlancoYNegro.lua', enabledWhen = 'photosSelected' },
 		{ title = 'Copiar estilo de una foto', file = 'CopiarEstilo.lua' },
+		{ title = 'Copiar mi balance a la escena', file = 'CopiarBalance.lua', enabledWhen = 'photosSelected' },
 		{ title = 'Enviar una sugerencia…', file = 'Sugerencia.lua' },
 	},
 	-- Archivo > Extras de plugin (sirve tambien desde Revelar)
@@ -28,6 +29,7 @@ return {
 		{ title = 'Encuadrar automáticamente', file = 'Encuadrar.lua', enabledWhen = 'photosSelected' },
 		{ title = 'Blanco y negro para repetidas', file = 'BlancoYNegro.lua', enabledWhen = 'photosSelected' },
 		{ title = 'Copiar estilo de una foto', file = 'CopiarEstilo.lua' },
+		{ title = 'Copiar mi balance a la escena', file = 'CopiarBalance.lua', enabledWhen = 'photosSelected' },
 		{ title = 'Enviar una sugerencia…', file = 'Sugerencia.lua' },
 	},
 

@@ -25,6 +25,8 @@ OBJETIVO_B = 11.0
 B_POR_MIRED = -0.528
 MIN_CARAS = 3
 MAX_MIRED = 60
+PESO_FOTO = 0.7
+MAX_MIRED_FOTO = 30
 LIMITES_K = (2500, 9000)
 # Piel quemada (Pablo 2026-12-11, acto del jardin: caras a L* 84-95 con la exposicion del modelo mas los blancos
 # del ajuste; la que aprobo tenia la piel a L* 72). Si la mediana de la piel de una escena pasa L_MAX, se baja la
@@ -110,6 +112,7 @@ def main():
     luz_foto = {}  # n -> L* de la piel de esa foto
     mired_actual = {}  # escena -> [mired con el que se exporto]
     fotos_escena = {}
+    obj_foto = {}  # n -> mired objetivo por la cara de esa foto
     for n, jpg, escena, temp in filas:
         fotos_escena[escena] = fotos_escena.get(escena, 0) + 1
         mired = 1e6 / temp
@@ -122,11 +125,13 @@ def main():
             luz_escena.setdefault(escena, []).append(l)
             luz_foto[n] = l
         if b is not None:
-            por_escena.setdefault(escena, []).append(mired + (OBJETIVO_B - b) / B_POR_MIRED)
+            obj = mired + (OBJETIVO_B - b) / B_POR_MIRED
+            por_escena.setdefault(escena, []).append(obj)
+            obj_foto[n] = (obj, mired)
     todas = [m for v in por_escena.values() for m in v]
     tmp = salida + '.tmp'
     with open(tmp, 'w', encoding='utf-8', newline='\n') as fh:
-        fh.write('numero\tTemperature\tcaras\tExposicion\tluz\n')
+        fh.write('numero\tTemperature\tcaras\tExposicion\tluz\tpropia\n')
         evento = st.median(todas) if todas else None
         for n, _, escena, temp in filas:
             luces = luz_escena.get(escena, [])
@@ -142,7 +147,7 @@ def main():
                 luz = f'{luz_foto[n]:.0f}'
             luz = f'{st.median(luces):.0f}' if luces else '-'
             if evento is None:
-                fh.write(f'{n}\t-\t0\t{ev:.2f}\t{luz}\n')
+                fh.write(f'{n}\t-\t0\t{ev:.2f}\t{luz}\t0\n')
                 continue
             if True:
                 caras = por_escena.get(escena, [])
@@ -151,8 +156,18 @@ def main():
                 m = peso * m + (1 - peso) * evento
                 base = st.median(mired_actual[escena])
                 m = max(base - MAX_MIRED, min(base + MAX_MIRED, m))
+                propia = 0
+                # 2026-12-16 (Pablo, Book Gianella JPH01572: 1000 K mas calida que su edicion): una escena por
+                # horario junta lugares distintos (sol, sombra de arboles) y la mediana no corregia la foto. Si la
+                # foto tiene su cara medida, va su propio objetivo (PESO_FOTO) mezclado con el de la escena, con
+                # tope desde la temperatura de la foto, y el plugin lo aplica desde la foto y no desde la escena.
+                if n in obj_foto:
+                    obj, mired = obj_foto[n]
+                    m = PESO_FOTO * obj + (1 - PESO_FOTO) * m
+                    m = max(mired - MAX_MIRED_FOTO, min(mired + MAX_MIRED_FOTO, m))
+                    propia = 1
                 k = max(LIMITES_K[0], min(LIMITES_K[1], 1e6 / m))
-                fh.write(f'{n}\t{int(round(k / 10) * 10)}\t{len(caras)}\t{ev:.2f}\t{luz}\n')
+                fh.write(f'{n}\t{int(round(k / 10) * 10)}\t{len(caras)}\t{ev:.2f}\t{luz}\t{propia}\n')
     os.replace(tmp, salida)
     print(f'{len(todas)} caras en {len(por_escena)} de {len(mired_actual)} escenas; '
           f'piel por escena: {{{", ".join(f"{e}: {st.median(v):.0f}" for e, v in luz_escena.items())}}}')

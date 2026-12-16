@@ -37,6 +37,14 @@ Comun.BALANCE_POR_PIEL = true
 Comun.BALANCE_AUTO = true
 -- cuanto del cambio del automatico se usa (Pablo 2026-12-11: "un 25% menos de la correccion"). 1 = el automatico entero.
 Comun.BALANCE_AUTO_FUERZA = 0.75
+-- Tope cerca de la camara (Pablo 2026-12-16, Book Gianella JPH01572: camara 5600, automatico 6110, el 5170). En
+-- luz normal el automatico se equivoca para cualquier lado y Pablo queda cerca del "Como se tomo" (4050/4100,
+-- 4940/4850). Si el automatico mueve menos de BALANCE_AUTO_LED_MIRED, el cambio se limita a
+-- BALANCE_AUTO_TOPE_MIRED (mired) y BALANCE_AUTO_TOPE_TINTE (puntos); si mueve mas es una luz de color (LED,
+-- tubos, tungsteno) y va el automatico como antes.
+Comun.BALANCE_AUTO_TOPE_MIRED = 8
+Comun.BALANCE_AUTO_TOPE_TINTE = 5
+Comun.BALANCE_AUTO_LED_MIRED = 30
 
 -- Intensidad (Mi estilo, Pablo 2026-12-10): cuanto del cambio de After RAW se aplica en Todo en un clic.
 -- 100 = todo; 50 = la mitad del camino entre como estaba la foto y lo que calculo el modelo (exposicion y tono)

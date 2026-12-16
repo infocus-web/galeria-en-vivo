@@ -14,6 +14,7 @@ Aprender de las correcciones a mano (2026-12-11). Sin que el fotografo elija nad
 local LrDate = import 'LrDate'
 local LrFileUtils = import 'LrFileUtils'
 local LrPathUtils = import 'LrPathUtils'
+local LrTasks = import 'LrTasks'
 
 local Comun = require 'Comun'
 
@@ -75,12 +76,18 @@ local function leerRegistro(catalogo)
 	return reg
 end
 
+-- lo que After RAW dejo en cada foto de este catalogo: { [uuid] = { Temperature = .., Tint = .., ... } }
+-- (lo usa CopiarBalance para saber cuanto corrio el fotografo el balance de una foto)
+function Correcciones.anotado(catalogo) return leerRegistro(catalogo) end
+
 -- anota lo que quedo en cada foto (llamar fuera de withWriteAccessDo: ahi getDevelopSettings falla)
 function Correcciones.registrar(catalogo, fotos, esJPG)
 	local reg = leerRegistro(catalogo)
 	for _, foto in ipairs(fotos) do
-		local okU, uuid = pcall(function() return foto:getRawMetadata('uuid') end)
-		local okD, ds = pcall(function() return foto:getDevelopSettings() end)
+		-- 2026-12-16: con pcall comun getDevelopSettings falla siempre (cede el control) y el registro quedaba
+		-- vacio en todos los catalogos: nunca se aprendio nada. LrTasks.pcall, como en balancePorPiel.
+		local okU, uuid = LrTasks.pcall(function() return foto:getRawMetadata('uuid') end)
+		local okD, ds = LrTasks.pcall(function() return foto:getDevelopSettings() end)
 		if okU and uuid and okD and type(ds) == 'table' then
 			local v = {}
 			for _, k in ipairs(CLAVES) do
@@ -128,7 +135,7 @@ function Correcciones.revisar(catalogo)
 	for uuid, antes in pairs(reg) do
 		local foto = catalogo:findPhotoByUuid(uuid)
 		local okD, ds = false, nil
-		if foto then okD, ds = pcall(function() return foto:getDevelopSettings() end) end
+		if foto then okD, ds = LrTasks.pcall(function() return foto:getDevelopSettings() end) end
 		if okD and type(ds) == 'table' then
 			n = n + 1
 			local tocada = false
