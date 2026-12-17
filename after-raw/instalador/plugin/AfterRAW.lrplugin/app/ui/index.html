@@ -152,12 +152,16 @@
         <button class="pastilla" id="apCrear" hidden>Crear la colección</button>
       </div>
       <pre id="apUltimo" class="texto"></pre>
+      <div class="fila botones" id="apListo" hidden>
+        <button class="principal" id="apIrTodo">Editar fotos con mi estilo</button>
+        <span class="nota">Te lleva a «Todo en un clic». Seleccioná en Lightroom las fotos a editar y tocá Ejecutar: antes de cambiar nada te muestra un resumen para confirmar.</span>
+      </div>
     </div>
     <div class="panel">
       <h2>Estilo activo</h2>
       <p id="estiloActivo" class="texto"></p>
       <div class="fila"><span class="etq">Intensidad</span><input type="range" id="intensidad" min="0" max="100" step="5" value="100"><span class="valor" id="txtIntensidad">100 %</span></div>
-      <p class="nota">Cuánto cambia After RAW cada foto en Todo en un clic (exposición, tono y balance por la piel). Tu ajuste final se aplica siempre entero. Se guarda al tocar Ejecutar.</p>
+      <p class="nota">Cuánto cambia After RAW cada foto en Todo en un clic (exposición, tono y balance por la piel). Tu ajuste final se aplica siempre entero. Se guarda solo al moverla.</p>
     </div>
     <div class="panel">
       <h2>Lo que aprendió de tus ediciones</h2>

@@ -204,6 +204,9 @@ class Api:
                   for k, v in (params or {}).items() if k.isidentifier()}
         return ESTADO.encolar('aprender', **limpio)
 
+    def guardar_intensidad(self, valor):
+        return ESTADO.encolar('intensidad', valor=str(int(float(valor))))
+
     def crear_coleccion(self):
         return ESTADO.encolar('crearColeccion')
 

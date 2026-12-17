@@ -403,6 +403,10 @@ local function correr(context)
 				elseif lineas[1] == 'aprender' then
 					if prog.activo then post('respuesta', { id = c.id, estado = 'error', mensaje = 'Ya hay algo corriendo.' })
 					else aprender(c) end
+				elseif lineas[1] == 'intensidad' then
+					-- 2026-12-17: la intensidad se guarda sola al moverla (antes solo al tocar Ejecutar, y nadie lo entendia)
+					if tonumber(c.valor) then prefs.intensidad = math.max(0, math.min(100, math.floor(tonumber(c.valor) + 0.5))) end
+					post('respuesta', { id = c.id, estado = 'guardado' })
 				elseif lineas[1] == 'crearColeccion' then
 					crearColeccion(c)
 				elseif lineas[1] == 'ejecutar' then

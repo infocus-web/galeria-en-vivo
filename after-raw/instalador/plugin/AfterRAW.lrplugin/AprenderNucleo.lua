@@ -134,9 +134,10 @@ function N.aprender(prefs, fotos, evento, progreso)
 	if r[1] == 'si' then
 		prefs.perfilBase = base
 		prefs.perfil = 'aprendido'
-		final = '\n\nDesde ahora Todo en un clic edita con "Lo que aprendió de tus ediciones" (se cambia en Mi estilo).'
+		final = '\n\nDesde ahora Todo en un clic edita con tu estilo ("Lo que aprendió de tus ediciones").'
 	end
-	return true, evento, cuenta .. '.\n\n' .. Comun.resumen() .. final
+	-- 2026-12-17: el detalle por ajuste ya se ve en "Lo que aprendió de tus ediciones"; repetirlo aca lo mostraba dos veces
+	return true, evento, cuenta .. '.' .. final .. '\nEl detalle de cada ajuste está más abajo, en «Lo que aprendió de tus ediciones».'
 end
 
 return N

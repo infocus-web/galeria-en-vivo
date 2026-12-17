@@ -23,6 +23,9 @@ document.querySelectorAll('#pestanas button').forEach((b) => b.addEventListener(
 function irA(p) {
   document.querySelectorAll('#pestanas button').forEach((b) => b.classList.toggle('activa', b.dataset.p === p));
   document.querySelectorAll('.pagina').forEach((s) => s.classList.toggle('activa', s.id === 'p-' + p));
+  // 2026-12-17 (Pablo: "nadie entiende por que despues de aprender pone ejecutar"): Ejecutar es de Todo en un clic;
+  // en Mi estilo y Licencia no se muestra
+  $('btnEjecutar').hidden = p === 'estilo' || p === 'licencia';
 }
 
 function opciones(sel, items, valor) {
@@ -88,6 +91,14 @@ function pintar(e) {
   if (pingId && r[pingId]) {
     $('pieNota').textContent = `Conectado: Lightroom respondió en ${Math.max(0, Math.round(Date.now() - pingDesde))} ms.`;
     pingId = null;
+  }
+  if (aprendiendo && r[aprendiendo] && r[aprendiendo].estado !== 'empezado') {
+    const x = r[aprendiendo];
+    const bien = x.estado === 'terminado';
+    $('pieNota').classList.toggle('ok', bien);
+    $('pieNota').textContent = bien ? '✓ Listo: ya aprendió de esas fotos.' : 'No se aprendió nada: ' + (x.mensaje || '');
+    $('apListo').hidden = !bien;
+    aprendiendo = null;
   }
   if (ejecutando && r[ejecutando] && r[ejecutando].estado !== 'empezado') {
     const x = Object.assign({ id: ejecutando }, r[ejecutando]);
@@ -457,6 +468,8 @@ function pintarAprender(a, vivo, ocupado) {
 }
 async function aprender(origen) {
   aprendiendo = await window.pywebview.api.aprender({ origen, evento: $('apEvento').value.trim() });
+  $('apListo').hidden = true;
+  $('pieNota').classList.remove('ok');
   $('pieNota').textContent = 'Aprendiendo de tus fotos: leo cada una y después reentreno (puede tardar unos minutos).';
 }
 function irAAprender() {
@@ -474,6 +487,8 @@ $('apCrear').addEventListener('click', async () => {
 });
 
 $('intensidad').addEventListener('input', () => { $('txtIntensidad').textContent = $('intensidad').value + ' %'; });
+$('intensidad').addEventListener('change', () => window.pywebview.api.guardar_intensidad($('intensidad').value));
+$('apIrTodo').addEventListener('click', () => irA('todo'));
 $('btnCerrar').addEventListener('click', () => window.pywebview.api.cerrar());
 
 window.addEventListener('pywebviewready', async () => {
