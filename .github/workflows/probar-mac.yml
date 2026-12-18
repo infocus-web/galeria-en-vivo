@@ -1,0 +1,38 @@
+name: Probar After RAW en Mac
+# Arma el .pkg, lo instala en una Mac con chip M y en una Intel como lo haria un usuario, y pasa fotos de prueba
+# por el Python del plugin (after-raw/instalador/mac/probar-mac.sh). No abre Lightroom.
+# Corre con cada cambio en la rama de trabajo, antes de publicar.
+on:
+  push:
+    branches: [after-raw-1.19]
+    paths:
+      - 'after-raw/instalador/**'
+      - '.github/workflows/probar-mac.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: probar-mac-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  armar:
+    runs-on: macos-15-intel
+    steps:
+      - uses: actions/checkout@v4
+      - run: bash after-raw/instalador/mac/construir-mac.sh "0.0.${{ github.run_number }}"
+        env:
+          GH_TOKEN: ${{ github.token }}
+      - uses: actions/upload-artifact@v4
+        with: { name: pkg-prueba, path: after-raw/instalador/mac/salida/AfterRAW-Instalador.pkg, retention-days: 3 }
+  probar:
+    needs: armar
+    strategy:
+      fail-fast: false
+      matrix:
+        mac: [macos-15, macos-15-intel]
+    runs-on: ${{ matrix.mac }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with: { name: pkg-prueba }
+      - run: bash after-raw/instalador/mac/probar-mac.sh AfterRAW-Instalador.pkg
