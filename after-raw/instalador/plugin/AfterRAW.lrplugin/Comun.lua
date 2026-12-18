@@ -49,6 +49,10 @@ Comun.BALANCE_AUTO_LED_MIRED = 30
 -- Pilar con pantallas LED azules: la camara 5200 K, el automatico 3210 K, "ME PONE TODAS LAS FOTOS AZULES").
 -- Lo calido de mas lo sigue arreglando la piel despues.
 Comun.BALANCE_AUTO_TOPE_FRIO_MIRED = 25
+-- Balance LED (Pablo 2026-12-18, eligio corregir con el balance de toda la foto): despues del balance por la piel,
+-- las fotos con la piel azul, verde o magenta (luz LED) se corrigen con Temperatura y Matiz, midiendo de nuevo
+-- despues de cada cambio (BalanceLed.lua, piel_led.py). false = no se hace.
+Comun.BALANCE_LED = true
 
 -- Intensidad (Mi estilo, Pablo 2026-12-10): cuanto del cambio de After RAW se aplica en Todo en un clic.
 -- 100 = todo; 50 = la mitad del camino entre como estaba la foto y lo que calculo el modelo (exposicion y tono)

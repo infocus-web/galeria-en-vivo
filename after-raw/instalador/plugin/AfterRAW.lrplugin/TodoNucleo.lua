@@ -37,6 +37,7 @@ local CineNucleo = require 'CineNucleo' -- "Estilo cine" como ajuste final
 local Ganchos = require 'Ganchos' -- avisa el progreso a la ventana en modo noche (si está abierta)
 local Mascaras = require 'Mascaras' -- sujeto a contraluz y cielo quemado con mascaras IA (2026-12-11)
 local Piel = require 'Piel'
+local BalanceLed = require 'BalanceLed' -- piel azul/verde/magenta con luz LED: Temperatura y Matiz (2026-12-18)
 local Correcciones = require 'Correcciones' -- aprende de lo que corregiste a mano despues de la vez anterior (2026-12-11) -- retoque de piel suave con la mascara IA "Piel facial" (2026-12-11)
 
 local TITULO = 'Todo en un clic' -- cambia segun el modo
@@ -1118,6 +1119,15 @@ local function todo(context, modo)
 		local ok, n, p2 = LrTasks.pcall(balancePorPiel, context, catalogo, prefs, paraBalance, progresoPiel)
 		progresoPiel:done()
 		if ok then balanceadas, problemaBalance = n or 0, p2 or problemaBalance else problemaBalance = tostring(n) end
+	end
+	-- 2 (tercera pasada): luz LED. La piel que quedo azul, verde o magenta se corrige con el balance de toda la foto
+	if Comun.BALANCE_LED and not Comun.MODELO_PONE_BALANCE and #paraBalance > 0 and Comun.intensidad(prefs) > 0 then
+		local progresoLed = Ganchos.progresoScope { title = TITULO, functionContext = context }
+		progresoLed:setCaption('Balance LED: preparando')
+		local ok, n, p3 = LrTasks.pcall(BalanceLed.corregir, catalogo, prefs, paraBalance, progresoLed)
+		progresoLed:done()
+		if ok then balanceadas = balanceadas + (n or 0); problemaBalance = p3 or problemaBalance
+		else problemaBalance = 'balance LED: ' .. tostring(n) end
 	end
 
 	-- anotar lo que After RAW dejo en cada foto editada (despues del balance por la piel)
