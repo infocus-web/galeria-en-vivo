@@ -143,7 +143,9 @@ end
 -- 2026-12-13: se exportan TODAS (antes 12 por escena): la piel quemada se corrige foto por foto, cada una con su
 -- cara (con 12 de muestra y la mediana de la escena, en Entrega Diplomas muchas caras quemadas quedaban igual)
 local MUESTRAS_ESCENA, CORTE_ESCENA = 100000, 15 * 60
-local TEMP_MIN, TEMP_MAX, CAMBIO_MAX_TEMP = 2500, 12000, 1500
+local TEMP_MIN, TEMP_MAX, CAMBIO_MAX_TEMP = 2500, 12000, 2000
+-- piel azul (Corporativo Pilar 2026-12-17): probado en las fotos del evento; entera ponia amarillas las pantallas LED
+local AZUL_K = 0.75
 -- "Cuantas a blanco y negro" (1.19): el fotografo elige "C de cada D" fotos casi iguales (C = 0: ninguna). Por defecto
 -- la regla de Pablo: 1 de cada 3. La mejor de la tanda nunca pasa.
 local BYN_MAX_CUANTAS, BYN_MAX_DE = 9, 20
@@ -305,11 +307,12 @@ local function balancePorPiel(context, catalogo, prefs, fotos, progreso)
 	anotar('exportadas para medir: %d', #lineas)
 	if not res then anotar('piel_balance.py fallo: %s', tostring(problema)); guardar(); return nil, problema end
 	local tempEscena, evEscena, evFoto, tempFoto = {}, {}, {}, {}
+	local azulFoto, azulEscena = {}, {} -- piel azul (2026-12-17): al menos AZUL_K de la correccion, aunque la Intensidad sea menor
 	for i, f in ipairs(filas) do
 		local t = res[i] and tonumber(res[i].Temperature)
 		-- 2026-12-16: con "propia" la temperatura es la de esa foto (por su cara), no la de la escena
-		if t and res[i].propia == '1' then tempFoto[f.foto] = t
-		elseif t then tempEscena[f.escena] = t end
+		if t and res[i].propia == '1' then tempFoto[f.foto] = t; azulFoto[f.foto] = res[i].azul == '1'
+		elseif t then tempEscena[f.escena] = t; azulEscena[f.escena] = res[i].azul == '1' end
 		local ev = res[i] and tonumber(res[i].Exposicion)
 		if ev and ev < 0 then evEscena[f.escena] = true; evFoto[f.foto] = ev end
 	end
@@ -318,7 +321,9 @@ local function balancePorPiel(context, catalogo, prefs, fotos, progreso)
 	for _ in pairs(evEscena) do nE = nE + 1 end
 	local nF = 0
 	for _ in pairs(evFoto) do nF = nF + 1 end
-	anotar('escenas con temperatura por la piel: %d, con piel quemada: %d, fotos a bajar: %d', nT, nE, nF)
+	local nA = 0
+	for _, v in pairs(azulFoto) do if v then nA = nA + 1 end end
+	anotar('escenas con temperatura por la piel: %d, con piel quemada: %d, fotos a bajar: %d, fotos con piel azul: %d', nT, nE, nF, nA)
 	if not next(tempEscena) and not next(tempFoto) and not next(evEscena) then guardar(); return 0 end -- sin caras: queda como estaba
 	local k = Comun.intensidad(prefs) -- Mi estilo > Intensidad: parte de la correccion, en mired
 	-- la piel dice cuanto correr la escena entera (en mired, desde la mediana de la escena) y cada foto se corre eso
@@ -335,12 +340,16 @@ local function balancePorPiel(context, catalogo, prefs, fotos, progreso)
 		for _, f in ipairs(lista) do
 			local t = f.temp and miredEscena[f.escena] and tempEscena[f.escena]
 			-- solo Temperature: el matiz queda el que tenia (el del automatico)
-			if t then t = math.floor(1e6 / (1e6 / f.temp + k * (1e6 / t - miredEscena[f.escena])) / 10 + 0.5) * 10 end
+			local kE = azulEscena[f.escena] and math.max(k, AZUL_K) or k
+			if t then t = math.floor(1e6 / (1e6 / f.temp + kE * (1e6 / t - miredEscena[f.escena])) / 10 + 0.5) * 10 end
 			-- foto con su propia cara medida: se corre desde su temperatura hacia la de su cara
 			local tf = f.temp and tempFoto[f.foto]
-			if tf then t = math.floor(1e6 / (1e6 / f.temp + k * (1e6 / tf - 1e6 / f.temp)) / 10 + 0.5) * 10 end
+			local kF = azulFoto[f.foto] and math.max(k, AZUL_K) or k
+			if tf then t = math.floor(1e6 / (1e6 / f.temp + kF * (1e6 / tf - 1e6 / f.temp)) / 10 + 0.5) * 10 end
 			-- topes de seguridad (1.19): temperatura razonable y nunca mas de 1500 K de diferencia con lo que tenia
-			if t and (t ~= t or t < TEMP_MIN or t > TEMP_MAX or math.abs(t - f.temp) > CAMBIO_MAX_TEMP) then t = nil end
+			-- 2026-12-17: pasarse del tope ya no descarta la correccion (con piel azul no se corregia nada): se recorta
+			if t and t == t then t = math.max(f.temp - CAMBIO_MAX_TEMP, math.min(f.temp + CAMBIO_MAX_TEMP, t)) end
+			if t and (t ~= t or t < TEMP_MIN or t > TEMP_MAX) then t = nil end
 			if t and math.abs(t - f.temp) >= 10 then
 				f.foto:applyDevelopSettings({ WhiteBalance = 'Custom', Temperature = t }, 'After RAW: balance por la piel')
 				cambiadas = cambiadas + 1
