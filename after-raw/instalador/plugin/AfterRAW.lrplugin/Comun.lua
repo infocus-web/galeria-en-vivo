@@ -45,6 +45,10 @@ Comun.BALANCE_AUTO_FUERZA = 0.75
 Comun.BALANCE_AUTO_TOPE_MIRED = 8
 Comun.BALANCE_AUTO_TOPE_TINTE = 5
 Comun.BALANCE_AUTO_LED_MIRED = 30
+-- Hacia lo frio, nunca mas de BALANCE_AUTO_TOPE_FRIO_MIRED aunque sea una luz de color (Pablo 2026-12-17, Corporativo
+-- Pilar con pantallas LED azules: la camara 5200 K, el automatico 3210 K, "ME PONE TODAS LAS FOTOS AZULES").
+-- Lo calido de mas lo sigue arreglando la piel despues.
+Comun.BALANCE_AUTO_TOPE_FRIO_MIRED = 25
 
 -- Intensidad (Mi estilo, Pablo 2026-12-10): cuanto del cambio de After RAW se aplica en Todo en un clic.
 -- 100 = todo; 50 = la mitad del camino entre como estaba la foto y lo que calculo el modelo (exposicion y tono)

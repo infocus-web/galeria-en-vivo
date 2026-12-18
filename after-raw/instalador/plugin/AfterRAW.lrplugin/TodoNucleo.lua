@@ -214,6 +214,9 @@ local function balanceAutomatico(catalogo, fotos, progreso)
 						dMired = math.max(-tm, math.min(tm, dMired))
 						dTinte = math.max(-tt, math.min(tt, dTinte))
 					end
+					-- hacia lo frio (menos Kelvin = mas mired) nunca mas que el tope, ni con luz de color
+					local frio = Comun.BALANCE_AUTO_TOPE_FRIO_MIRED
+					if frio and dMired > frio then dMired = frio; led = false end
 					if k < 1 or not led then
 						local t = math.floor(1e6 / (1e6 / t0 + dMired) / 10 + 0.5) * 10
 						local m = math.floor(m0 + dTinte + 0.5)
@@ -311,6 +314,12 @@ local function balancePorPiel(context, catalogo, prefs, fotos, progreso)
 	for i, f in ipairs(filas) do
 		local t = res[i] and tonumber(res[i].Temperature)
 		-- 2026-12-16: con "propia" la temperatura es la de esa foto (por su cara), no la de la escena
+		-- 2026-12-17: una linea por foto en el registro (en Corporativo Pilar no se sabia que habia medido cada una)
+		if res[i] then
+			local okN, nom = LrTasks.pcall(function() return f.foto:getFormattedMetadata('fileName') end)
+			anotar('%s\t%s K -> %s K\tpropia %s\tazul %s\tluz %s', okN and tostring(nom) or '?', tostring(f.temp),
+				tostring(res[i].Temperature), tostring(res[i].propia), tostring(res[i].azul), tostring(res[i].luz))
+		end
 		if t and res[i].propia == '1' then tempFoto[f.foto] = t; azulFoto[f.foto] = res[i].azul == '1'
 		elseif t then tempEscena[f.escena] = t; azulEscena[f.escena] = res[i].azul == '1' end
 		local ev = res[i] and tonumber(res[i].Exposicion)
