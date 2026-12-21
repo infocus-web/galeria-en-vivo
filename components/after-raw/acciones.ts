@@ -207,7 +207,7 @@ export async function extenderLicencia(_: EstadoCobro, f: FormData): Promise<Est
 
   const { error } = await sb
     .from('licencias')
-    .upsert({ user_id: uid, estado: 'activa', vence: vence.toISOString(), nota: `Extendida a mano hasta el ${fechaLarga(vence.toISOString())}` });
+    .upsert({ user_id: uid, estado: 'activa', vence: vence.toISOString(), nota: `Regalo: bonificado hasta el ${fechaLarga(vence.toISOString())}` });
   if (error) return { error: 'No se pudo guardar la fecha. Probá de nuevo.' };
   revalidatePath('/', 'layout');
   return { ok: `Listo: tiene After RAW hasta el ${fechaLarga(vence.toISOString())}.${aviso}` };
