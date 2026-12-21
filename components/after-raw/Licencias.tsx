@@ -1,7 +1,8 @@
 import 'server-only';
 import { db } from '@/lib/server';
 import { cobrosDe, type Cobro } from '@/lib/editor-venta';
-import { liberarEquipo, marcarSugerencia, quitarRegalo, reenviarRegalo } from './acciones';
+import { liberarEquipo, marcarSugerencia, quitarRegalo } from './acciones';
+import BotonReenviarRegalo from './BotonReenviarRegalo';
 import BotonClave from './BotonClave';
 import ExtenderLicencia from './ExtenderLicencia';
 import { FormRegalo } from './FormRegalo';
@@ -206,10 +207,7 @@ export default async function Licencias() {
                   )}
                   {regalo && vigente && (
                     <>
-                      <form action={reenviarRegalo}>
-                        <input type="hidden" name="id" value={u.id} />
-                        <button className="btn ghost">Reenviar regalo</button>
-                      </form>
+                      <BotonReenviarRegalo id={u.id} />
                       <form action={quitarRegalo}>
                         <input type="hidden" name="id" value={u.id} />
                         <button className="btn ghost">Quitar regalo</button>
