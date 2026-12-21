@@ -3,7 +3,7 @@ import { db } from '@/lib/server';
 import { cobrosDe, type Cobro } from '@/lib/editor-venta';
 import { liberarEquipo, marcarSugerencia, quitarRegalo, reenviarRegalo } from './acciones';
 import BotonClave from './BotonClave';
-import CambiarCobro from './CambiarCobro';
+import ExtenderLicencia from './ExtenderLicencia';
 import { FormRegalo } from './FormRegalo';
 import ComunidadAdmin, { pendientesComunidad } from './ComunidadAdmin';
 import './after-raw.css';
@@ -201,7 +201,9 @@ export default async function Licencias() {
                 </div>
                 <div className="cm-acciones">
                   <BotonClave id={u.id} />
-                  {s?.estado === 'authorized' && <CambiarCobro id={u.id} sub={s.mp_preapproval_id} actual={s.proximo_cobro} />}
+                  {(l || s) && !(l?.estado === 'activa' && l.vence === null && vigente) && (
+                    <ExtenderLicencia id={u.id} sub={s?.estado === 'authorized' ? s.mp_preapproval_id : null} vence={l?.vence ?? null} />
+                  )}
                   {regalo && vigente && (
                     <>
                       <form action={reenviarRegalo}>
