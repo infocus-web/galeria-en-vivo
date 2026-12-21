@@ -113,21 +113,24 @@ export async function regalar(_: EstadoRegalo, f: FormData): Promise<EstadoRegal
   return { ok: `Listo: ${email} tiene After RAW ${hasta}.`, clave, email, enviado };
 }
 
-/** Vuelve a mandar el email del regalo (con un enlace nuevo para elegir contraseña). */
-export async function reenviarRegalo(f: FormData) {
-  if (!(await esAdmin())) return;
+/** Vuelve a mandar el email del regalo (con un enlace nuevo para elegir contraseña). Devuelve si salió o no. */
+export async function reenviarRegalo(_: EstadoClaveAdmin, f: FormData): Promise<EstadoClaveAdmin> {
+  if (!(await esAdmin())) return { error: 'Tenés que entrar como administrador.' };
   const uid = String(f.get('id') ?? '');
-  if (!/^[0-9a-f-]{36}$/.test(uid)) return;
+  if (!/^[0-9a-f-]{36}$/.test(uid)) return { error: 'No encontré esa cuenta.' };
   const [{ data: u }, { data: lic }] = await Promise.all([
     db().auth.admin.getUserById(uid),
     db().from('licencias').select('vence').eq('user_id', uid).maybeSingle(),
   ]);
   const email = u?.user?.email;
-  if (!email || !lic) return;
+  if (!email || !lic) return { error: 'Esa cuenta no tiene correo o regalo.' };
   try {
     await mandarEmailRegalo(email.toLowerCase(), lic.vence);
+    const hora = new Date().toLocaleTimeString('es-AR', { hour: '2-digit', minute: '2-digit', timeZone: 'America/Argentina/Buenos_Aires' });
+    return { ok: `Enviado a ${email} (${hora}). Si no lo ve, que revise Spam.` };
   } catch (e) {
     console.error('reenviar regalo after raw', e);
+    return { error: 'No se pudo mandar el email. Probá de nuevo en un rato.' };
   }
 }
 
