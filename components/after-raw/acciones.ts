@@ -6,7 +6,7 @@ import { adminPorCuenta, esAdmin } from '@/lib/acceso';
 import { redirect } from 'next/navigation';
 import { supabaseSesion } from '@/lib/supabase/server';
 import { db } from '@/lib/server';
-import { moverProximoCobro } from '@/lib/editor-venta';
+import { cancelarSuscripcion, leerSuscripcion } from '@/lib/editor-venta';
 import { SITIO, emailAfterRaw, enviarAfterRaw, mandarEmailClave } from '@/lib/editor-email';
 
 export type EstadoRegalo = { error?: string; ok?: string; clave?: string; email?: string; enviado?: boolean } | null;
@@ -165,37 +165,52 @@ export async function mandarClave(_: EstadoClaveAdmin, f: FormData): Promise<Est
 
 export type EstadoCobro = { ok?: string; error?: string } | null;
 
-/** Cambia la fecha del próximo cobro de una suscripción en Mercado Pago (y la licencia queda hasta esa fecha + 3 días). */
-export async function moverCobro(_: EstadoCobro, f: FormData): Promise<EstadoCobro> {
+/**
+ * Extiende (o fija) hasta cuándo tiene After RAW una cuenta. Mercado Pago no deja mover la fecha de cobro de una
+ * suscripción ya activa, así que la fecha se pone en la licencia; con una suscripción activa hay que elegir si
+ * Mercado Pago le sigue cobrando como siempre o si se cancela la suscripción (no se puede deshacer: para volver
+ * a pagar se suscribe de nuevo desde afterraw.app).
+ */
+export async function extenderLicencia(_: EstadoCobro, f: FormData): Promise<EstadoCobro> {
   if (!(await esAdmin())) return { error: 'Tenés que entrar como administrador.' };
-  const id = String(f.get('sub') ?? '');
   const uid = String(f.get('id') ?? '');
+  const sub = String(f.get('sub') ?? '');
   const fecha = String(f.get('fecha') ?? '');
-  if (!/^[\w-]{6,64}$/.test(id) || !/^[0-9a-f-]{36}$/.test(uid)) return { error: 'No encontré esa suscripción.' };
+  const cobros = String(f.get('cobros') ?? '');
+  if (!/^[0-9a-f-]{36}$/.test(uid) || (sub && !/^[\w-]{6,64}$/.test(sub))) return { error: 'No encontré esa cuenta.' };
   if (!/^\d{4}-\d{2}-\d{2}$/.test(fecha)) return { error: 'Elegí una fecha.' };
-  const elegido = new Date(`${fecha}T12:00:00-03:00`).getTime();
-  if (!(elegido > Date.now() + 60 * 60 * 1000) || elegido > Date.now() + 365 * 864e5)
-    return { error: 'La fecha tiene que ser de mañana en adelante (y dentro de un año).' };
-  const fmt = (x: string) => new Date(x).toLocaleDateString('es-AR', { day: 'numeric', month: 'long', timeZone: 'America/Argentina/Buenos_Aires' });
-  try {
-    const { quedo, errores } = await moverProximoCobro(id, fecha);
-    if (errores.length) console.error('mover cobro after raw', id, errores);
-    const igual = quedo && new Date(quedo).toLocaleDateString('en-CA', { timeZone: 'America/Argentina/Buenos_Aires' }) === fecha;
-    if (!igual) {
-      return {
-        error: `Mercado Pago no dejó cambiar la fecha. El próximo cobro sigue el ${quedo ? fmt(quedo) : '(sin fecha)'}.${errores[0] ? ` (Dijo: ${errores[0]})` : ''}`,
-      };
+  const vence = new Date(`${fecha}T23:59:59-03:00`);
+  if (!(vence.getTime() > Date.now() + 3600e3) || vence.getTime() > Date.now() + 3 * 366 * 864e5)
+    return { error: 'La fecha tiene que ser de hoy en adelante (y dentro de 3 años).' };
+  if (sub && cobros !== 'seguir' && cobros !== 'cancelar') return { error: 'Elegí qué pasa con los cobros de Mercado Pago.' };
+
+  const sb = db();
+  const { data: actual } = await sb.from('licencias').select('estado,vence').eq('user_id', uid).maybeSingle();
+  if (actual && actual.estado === 'activa' && actual.vence === null) return { error: 'Esa cuenta ya tiene After RAW para siempre.' };
+
+  let aviso = '';
+  if (sub) {
+    try {
+      const s = await leerSuscripcion(sub);
+      if (cobros === 'cancelar' && s.status !== 'cancelled') {
+        await cancelarSuscripcion(sub);
+        await sb.from('editor_suscripciones').update({ estado: 'cancelled', actualizado: new Date().toISOString() }).eq('mp_preapproval_id', sub);
+        aviso = ' Mercado Pago ya no le va a cobrar: si quiere seguir después, se suscribe de nuevo en afterraw.app.';
+      } else if (cobros === 'seguir' && s.status === 'authorized' && s.next_payment_date) {
+        aviso = ` Mercado Pago le sigue cobrando todos los meses (el próximo, el ${fechaLarga(s.next_payment_date)}).`;
+      }
+    } catch (e) {
+      console.error('extender licencia after raw', sub, e);
+      return { error: 'No pude hablar con Mercado Pago, así que no cambié nada. Probá de nuevo en un rato.' };
     }
-    const sb = db();
-    await sb.from('editor_suscripciones').update({ proximo_cobro: quedo }).eq('mp_preapproval_id', id);
-    const vence = new Date(new Date(quedo).getTime() + 3 * 864e5).toISOString();
-    await sb.from('licencias').update({ vence }).eq('user_id', uid).in('estado', ['activa', 'prueba']);
-    revalidatePath('/', 'layout');
-    return { ok: `Listo: Mercado Pago va a cobrar el ${fmt(quedo)}.` };
-  } catch (e) {
-    console.error('mover cobro after raw', e);
-    return { error: 'No pude hablar con Mercado Pago. Probá de nuevo en un rato.' };
   }
+
+  const { error } = await sb
+    .from('licencias')
+    .upsert({ user_id: uid, estado: 'activa', vence: vence.toISOString(), nota: `Extendida a mano hasta el ${fechaLarga(vence.toISOString())}` });
+  if (error) return { error: 'No se pudo guardar la fecha. Probá de nuevo.' };
+  revalidatePath('/', 'layout');
+  return { ok: `Listo: tiene After RAW hasta el ${fechaLarga(vence.toISOString())}.${aviso}` };
 }
 
 /** Cierra la sesión de After RAW en una computadora de un usuario (cada cuenta se usa en 2 como mucho). */
