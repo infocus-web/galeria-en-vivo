@@ -110,6 +110,13 @@ export async function getEventBySlug(slug: string) {
   return (data as EventRow | null) ?? null;
 }
 
+/** Texto de la marca de agua: el nombre del estudio dueño del evento (o el del evento si no tiene). */
+export async function textoMarca(fotografoId: string | null | undefined, evento: string) {
+  if (!fotografoId) return evento;
+  const { data } = await db().from('fotografos').select('nombre').eq('id', fotografoId).maybeSingle();
+  return (data?.nombre as string | undefined) || evento;
+}
+
 export async function getEventById(id: string) {
   const { data } = await db().from('gv_events').select('*').eq('id', id).maybeSingle();
   return (data as EventRow | null) ?? null;

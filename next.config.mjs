@@ -4,7 +4,11 @@ const nextConfig = {
   experimental: { serverActions: { bodySizeLimit: '6mb' } },
   poweredByHeader: false,
   // La tipografía de la marca de agua tiene que viajar con la función que procesa las fotos en venta
-  outputFileTracingIncludes: { '/api/upload': ['./lib/fuentes/**/*'] },
+  outputFileTracingIncludes: {
+    '/api/upload': ['./lib/fuentes/**/*'],
+    '/api/evento/*/marca': ['./lib/fuentes/**/*'],
+    '/api/e/*/lupa/*': ['./lib/fuentes/**/*'],
+  },
 };
 
 export default nextConfig;
