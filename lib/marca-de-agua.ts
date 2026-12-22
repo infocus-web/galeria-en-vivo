@@ -66,6 +66,13 @@ async function conMarca(foto: Buffer, lado: number, texto: string, calidad: numb
   return { data: out, width: info.width, height: info.height };
 }
 
+/** La copia nítida de la lupa con la marca de agua encima, sin difuminar (lupa con aumento). */
+export async function marcarCopia(copia: Buffer, textoMarca: string) {
+  const { width = 1600 } = await sharp(copia).metadata();
+  const capa = await azulejo(textoMarca.trim() || 'Fotos en vivo', width);
+  return sharp(copia).composite([{ input: capa, tile: true, blend: 'over' }]).jpeg({ quality: 90 }).toBuffer();
+}
+
 /**
  * Versiones para mostrar de una foto en venta: muestra grande y miniatura, las dos con marca de agua.
  * La foto limpia (la que se compra) se guarda aparte, en el bucket privado.

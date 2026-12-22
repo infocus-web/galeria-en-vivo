@@ -15,7 +15,7 @@ const MODOS: { id: Modo; titulo: string; texto: string }[] = [
 
 const LUPAS: { id: TipoLupa; titulo: string; texto: string }[] = [
   { id: 'nitida', titulo: 'Lupa nítida', texto: 'Muestra la zona bajo el mouse o el dedo sin marca de agua, al mismo tamaño.' },
-  { id: 'aumento', titulo: 'Lupa con aumento', texto: 'Agranda la zona para ver detalles. Mantiene la marca de agua.' },
+  { id: 'aumento', titulo: 'Lupa con aumento', texto: 'Agranda la zona bajo el mouse o el dedo, nítida y con tu marca de agua.' },
   { id: 'no', titulo: 'Sin lupa', texto: 'Ven solo la foto con marca de agua.' },
 ];
 

@@ -12,6 +12,8 @@ export interface OpcionesLupa {
   /** Diámetro máximo en el celular (px) y fracción del ancho de la foto que ocupa como mucho. */
   diametroCelular?: number;
   fraccionCelular?: number;
+  /** Cuánto agranda: 1 = mismo tamaño (lupa nítida), 1.5 = lupa con aumento. */
+  aumento?: number;
   /** Cartelito que explica cómo usarla (se esconde mientras la lupa está a la vista). */
   pista?: boolean;
 }
@@ -59,6 +61,7 @@ export function montarLupa(contenedor: HTMLElement, img: HTMLImageElement, opcio
   const diametroCompu = opciones.diametroCompu ?? 360;
   const diametroCelular = opciones.diametroCelular ?? 255;
   const fraccionCelular = opciones.fraccionCelular ?? 0.45;
+  const aumento = Math.max(1, opciones.aumento ?? 1);
   const puedeHover = typeof window.matchMedia === 'function' && window.matchMedia('(hover: hover) and (pointer: fine)').matches;
 
   if (getComputedStyle(contenedor).position === 'static') contenedor.style.position = 'relative';
@@ -97,7 +100,8 @@ export function montarLupa(contenedor: HTMLElement, img: HTMLImageElement, opcio
     pista = document.createElement('div');
     pista.className = 'lupa-pista';
     pista.setAttribute('aria-hidden', 'true');
-    pista.textContent = puedeHover ? 'Pasá el mouse por la foto para verla nítida' : 'Mantené el dedo apretado sobre la foto para verla nítida';
+    const paraQue = aumento > 1 ? 'verla en detalle' : 'verla nítida';
+    pista.textContent = puedeHover ? `Pasá el mouse por la foto para ${paraQue}` : `Mantené el dedo apretado sobre la foto para ${paraQue}`;
     Object.assign(pista.style, {
       position: 'absolute',
       left: '50%',
@@ -162,12 +166,13 @@ export function montarLupa(contenedor: HTMLElement, img: HTMLImageElement, opcio
     if (pista) pista.style.opacity = '0';
     ultimo = { cx, cy, d };
 
-    // Zona del círculo, en fracciones de la foto.
+    // Zona de la foto que entra en el círculo (con aumento entra menos), en fracciones de la foto.
+    const radio = d / 2 / aumento;
     const zona = {
-      x0: Math.max(0, (cx - d / 2 - r.x) / r.w),
-      x1: Math.min(1, (cx + d / 2 - r.x) / r.w),
-      y0: Math.max(0, (cy - d / 2 - r.y) / r.h),
-      y1: Math.min(1, (cy + d / 2 - r.y) / r.h),
+      x0: Math.max(0, (cx - radio - r.x) / r.w),
+      x1: Math.min(1, (cx + radio - r.x) / r.w),
+      y0: Math.max(0, (cy - radio - r.y) / r.h),
+      y1: Math.min(1, (cy + radio - r.y) / r.h),
     };
     let elegido: Recorte | null = null;
     let mejor = 0;
@@ -194,10 +199,10 @@ export function montarLupa(contenedor: HTMLElement, img: HTMLImageElement, opcio
         mostrado = elegido;
       }
       recorteImg.style.display = 'block';
-      recorteImg.style.left = `${r.x + elegido.x * r.w - (cx - d / 2 + BORDE)}px`;
-      recorteImg.style.top = `${r.y + elegido.y * r.h - (cy - d / 2 + BORDE)}px`;
-      recorteImg.style.width = `${elegido.w * r.w}px`;
-      recorteImg.style.height = `${elegido.h * r.h}px`;
+      recorteImg.style.left = `${(r.x + elegido.x * r.w - cx) * aumento + d / 2 - BORDE}px`;
+      recorteImg.style.top = `${(r.y + elegido.y * r.h - cy) * aumento + d / 2 - BORDE}px`;
+      recorteImg.style.width = `${elegido.w * r.w * aumento}px`;
+      recorteImg.style.height = `${elegido.h * r.h * aumento}px`;
     } else {
       recorteImg.style.display = 'none';
     }
@@ -210,7 +215,7 @@ export function montarLupa(contenedor: HTMLElement, img: HTMLImageElement, opcio
     // 09/10: se volvió a pedir 1,6 veces el círculo (con 1,25 la lupa pedía mucho más seguido y se
     // sentía trabada). El límite real lo pone el servidor: el pedacito nunca pasa el 80 % del lado
     // corto de la foto (lupa/recorte.ts, auditoría 08/10 A1).
-    let s = Math.min(TAM_MAXIMO, Math.max(0.1, (1.6 * d) / r.w));
+    let s = Math.min(TAM_MAXIMO, Math.max(0.1, (1.6 * d) / aumento / r.w));
     s = Math.round(s * 20) / 20;
     const paso = s / 6;
     const pasoV = (paso * r.w) / r.h;
@@ -276,14 +281,8 @@ export function montarLupa(contenedor: HTMLElement, img: HTMLImageElement, opcio
       return false;
     }
     const d = diametro(r, tactil);
-    let cx = px;
-    let cy = py;
-    if (tactil) {
-      // En el celular el círculo va ARRIBA del dedo (si no, el dedo tapa lo que se quiere ver).
-      cy = Math.max(r.y, py - d / 2 - 24);
-      cx = Math.min(Math.max(px, r.x), r.x + r.w);
-    }
-    pintar(cx, cy, d, r);
+    // 22/12: también con el dedo el centro del círculo queda justo donde se aprieta (antes iba arriba del dedo).
+    pintar(px, py, d, r);
     return true;
   }
 

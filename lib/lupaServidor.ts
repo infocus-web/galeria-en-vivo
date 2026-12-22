@@ -1,6 +1,7 @@
 import 'server-only';
 import sharp from 'sharp';
 import { leerHD, type FotoHD } from '@/lib/hd';
+import { marcarCopia } from '@/lib/marca-de-agua';
 import { BUCKET_VENTAS, db } from '@/lib/server';
 
 /**
@@ -42,16 +43,32 @@ export async function guardarCopiaLupa(webPath: string, limpia: Buffer | Uint8Ar
   if (error) throw new Error(error.message);
 }
 
-/** Copia limpia de la foto para la lupa (en memoria; si no, la guardada; si no, se arma desde la HD). */
-export function fuenteLupa(foto: FotoHD & { id: string; web_path: string }): Promise<Fuente> {
-  const existente = fuentes.get(foto.id);
+/** Guarda en memoria las últimas copias usadas (la más vieja sale primero). */
+function recordar(clave: string, armar: () => Promise<Fuente>): Promise<Fuente> {
+  const existente = fuentes.get(clave);
   if (existente) {
-    fuentes.delete(foto.id);
-    fuentes.set(foto.id, existente);
+    fuentes.delete(clave);
+    fuentes.set(clave, existente);
     return existente;
   }
-  const ruta = `lupa/${foto.web_path}`;
-  const promesa = (async () => {
+  const promesa = armar();
+  fuentes.set(clave, promesa);
+  // Si falla, no queda guardado el error: el próximo pedido reintenta
+  promesa.catch(() => {
+    if (fuentes.get(clave) === promesa) fuentes.delete(clave);
+  });
+  while (fuentes.size > MAX_FUENTES) {
+    const vieja = fuentes.keys().next().value;
+    if (vieja === undefined) break;
+    fuentes.delete(vieja);
+  }
+  return promesa;
+}
+
+/** Copia limpia de la foto para la lupa (en memoria; si no, la guardada; si no, se arma desde la HD). */
+export function fuenteLupa(foto: FotoHD & { id: string; web_path: string }): Promise<Fuente> {
+  return recordar(foto.id, async () => {
+    const ruta = `lupa/${foto.web_path}`;
     const { data: guardada } = await db().storage.from(BUCKET_VENTAS).download(ruta);
     if (guardada) {
       const buffer = Buffer.from(await guardada.arrayBuffer());
@@ -67,18 +84,18 @@ export function fuenteLupa(foto: FotoHD & { id: string; web_path: string }): Pro
       new Promise((ok) => setTimeout(ok, 2000)),
     ]);
     return { buffer: data, ancho: info.width, alto: info.height };
-  })();
-  fuentes.set(foto.id, promesa);
-  // Si falla, no queda guardado el error: el próximo pedido reintenta
-  promesa.catch(() => {
-    if (fuentes.get(foto.id) === promesa) fuentes.delete(foto.id);
   });
-  while (fuentes.size > MAX_FUENTES) {
-    const vieja = fuentes.keys().next().value;
-    if (vieja === undefined) break;
-    fuentes.delete(vieja);
-  }
-  return promesa;
+}
+
+/**
+ * La misma copia con la marca de agua encima (lupa con aumento). Se arma una vez por foto y queda en memoria:
+ * la marca cae siempre en el mismo lugar aunque se pidan pedacitos distintos.
+ */
+export function fuenteLupaConMarca(foto: FotoHD & { id: string; web_path: string }, texto: () => Promise<string>): Promise<Fuente> {
+  return recordar(`${foto.id}|marca`, async () => {
+    const [limpia, marca] = await Promise.all([fuenteLupa(foto), texto()]);
+    return { ...limpia, buffer: await marcarCopia(limpia.buffer, marca) };
+  });
 }
 
 /** Centro (cx, cy) y lado s pedidos, en fracciones de la foto. null si no son válidos. */
