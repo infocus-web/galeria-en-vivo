@@ -7,6 +7,7 @@ const nextConfig = {
   outputFileTracingIncludes: {
     '/api/upload': ['./lib/fuentes/**/*'],
     '/api/evento/*/marca': ['./lib/fuentes/**/*'],
+    '/api/evento/*/difuminado': ['./lib/fuentes/**/*'],
     '/api/e/*/lupa/*': ['./lib/fuentes/**/*'],
   },
 };

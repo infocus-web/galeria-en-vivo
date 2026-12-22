@@ -2,6 +2,8 @@
 
 import { useActionState, useState } from 'react';
 import { createEvent } from './actions';
+import Difuminado from '@/components/evento/Difuminado';
+import { SUAVIZADO_BASE } from '@/lib/suavizado';
 
 const MODOS = [
   { id: 'libre', titulo: 'Descarga libre', texto: 'Los invitados ven y bajan las fotos gratis.' },
@@ -13,6 +15,7 @@ const MODOS = [
 export default function NewEventForm({ desde = 'admin' }: { desde?: 'admin' | 'panel' }) {
   const [state, action, pending] = useActionState(createEvent, null);
   const [modo, setModo] = useState<(typeof MODOS)[number]['id']>('libre');
+  const [suavizado, setSuavizado] = useState(SUAVIZADO_BASE);
   return (
     <form action={action} className="f">
       <input type="hidden" name="desde" value={desde} />
@@ -45,9 +48,12 @@ export default function NewEventForm({ desde = 'admin' }: { desde?: 'admin' | 'p
           ))}
         </div>
         {modo === 'venta' && (
-          <p className="vt-nota" style={{ marginTop: 8 }}>
-            Arranca con tus precios de Mi estudio; en el evento los podés cambiar. Si lo elegís ahora, las fotos llegan directo con marca de agua.
-          </p>
+          <div style={{ display: 'grid', gap: 10, marginTop: 10 }}>
+            <Difuminado valor={suavizado} onChange={setSuavizado} />
+            <p className="vt-nota">
+              Arranca con tus precios de Mi estudio; en el evento los podés cambiar. Si lo elegís ahora, las fotos llegan directo con marca de agua.
+            </p>
+          </div>
         )}
       </fieldset>
       <div className="row">

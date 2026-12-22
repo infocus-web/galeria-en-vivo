@@ -4,6 +4,7 @@ import { startTransition, useActionState, useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { guardarVenta } from '@/app/admin/actions';
 import type { Precio, TipoLupa } from '@/lib/server';
+import Difuminado from './Difuminado';
 
 type Modo = 'ver' | 'libre' | 'venta';
 
@@ -32,6 +33,8 @@ export default function VentaEvento({
   admin,
   entrega,
   lupa: lupaInicial,
+  suavizado: suavizadoGuardado,
+  desactualizadas,
 }: {
   eventId: string;
   modo: Modo;
@@ -44,6 +47,9 @@ export default function VentaEvento({
   entrega: { minimo: number | null; retiro: boolean; lugar: string | null; envio: number | null };
   /** Lupa del visor que ven los invitados */
   lupa: TipoLupa;
+  /** Difuminado guardado y cuántas fotos ya subidas tienen otro */
+  suavizado: number;
+  desactualizadas: number;
 }) {
   const [estado, accion, pending] = useActionState(guardarVenta.bind(null, eventId), null);
   const [modo, setModo] = useState<Modo>(modoInicial);
@@ -59,6 +65,29 @@ export default function VentaEvento({
   const [todas, setTodas] = useState(pTodas ? String(pTodas) : '');
   const [retiro, setRetiro] = useState(entrega.retiro);
   const [lupa, setLupa] = useState<TipoLupa>(lupaInicial);
+  const [suavizado, setSuavizado] = useState(suavizadoGuardado);
+
+  // Volver a armar las muestras ya subidas con el difuminado guardado, de a tandas
+  const [dif, setDif] = useState<{ total: number; hechas: number; error?: string; listo?: boolean } | null>(null);
+  const aplicando = !!dif && !dif.listo && !dif.error;
+  const aplicarDifuminado = async () => {
+    const total = desactualizadas;
+    let restantes = total;
+    setDif({ total, hechas: 0 });
+    try {
+      while (restantes > 0) {
+        const r = await fetch(`/api/evento/${eventId}/difuminado`, { method: 'POST' });
+        const j = (await r.json()) as { restantes?: number; trabada?: boolean; error?: string };
+        if (!r.ok || j.trabada) throw new Error(j.error || 'Algunas fotos no se pudieron procesar.');
+        restantes = j.restantes ?? 0;
+        setDif({ total, hechas: Math.max(0, total - restantes) });
+      }
+      setDif({ total, hechas: total, listo: true });
+    } catch (e) {
+      setDif({ total, hechas: Math.max(0, total - restantes), error: `${(e as Error).message} Tocá el botón para seguir desde donde quedó.` });
+    }
+    router.refresh();
+  };
 
   // Pasar a venta un evento que ya tiene fotos: se les pone la marca de agua de a tandas
   const router = useRouter();
@@ -257,6 +286,37 @@ export default function VentaEvento({
             </div>
           </div>
 
+          <Difuminado
+            valor={suavizado}
+            disabled={aplicando || convirtiendo}
+            onChange={(n) => {
+              setSuavizado(n);
+              setDif(null);
+            }}
+          />
+          {modoInicial === 'venta' && conFotos && suavizado !== suavizadoGuardado && (
+            <p className="vt-nota">Tocá Guardar: las fotos nuevas salen con este difuminado. Después podés aplicarlo a las que ya subiste.</p>
+          )}
+          {modoInicial === 'venta' && suavizado === suavizadoGuardado && (desactualizadas > 0 || dif) && (
+            <div className="row">
+              {(desactualizadas > 0 || aplicando) && !dif?.listo && (
+                <button type="button" className="btn ghost" onClick={aplicarDifuminado} disabled={aplicando || pending}>
+                  {aplicando ? 'Aplicando…' : `Aplicar a las fotos ya subidas (${desactualizadas})`}
+                </button>
+              )}
+              {dif && !dif.error && (
+                <span className="es-ok" role="status">
+                  {dif.listo ? 'Listo: todas las fotos tienen el nuevo difuminado.' : `${dif.hechas} de ${dif.total} fotos. No cierres esta página.`}
+                </span>
+              )}
+              {dif?.error && (
+                <span className="err" role="alert">
+                  {dif.error}
+                </span>
+              )}
+            </div>
+          )}
+
           <div className="vt-grupo">
             <div className="vt-grupo-cab">
               <div>
@@ -283,7 +343,7 @@ export default function VentaEvento({
       )}
 
       <div className="row">
-        <button className="btn" disabled={pending || convirtiendo}>
+        <button className="btn" disabled={pending || convirtiendo || aplicando}>
           {pending ? 'Guardando…' : convirtiendo ? 'Poniendo marca de agua…' : 'Guardar'}
         </button>
         {estado?.ok && !pending && !marca && <span className="es-ok">Guardado</span>}

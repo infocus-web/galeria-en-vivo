@@ -1,6 +1,7 @@
 import 'server-only';
 import path from 'node:path';
 import sharp from 'sharp';
+import { SUAVIZADO_BASE } from '@/lib/suavizado';
 
 // Tipografía incluida en el proyecto (licencia OFL): los servidores de Vercel no traen fuentes instaladas.
 // next.config.mjs la incluye en la función de /api/upload.
@@ -9,9 +10,8 @@ const FUENTE = path.join(process.cwd(), 'lib/fuentes/Inter-Bold.ttf');
 // 01/11: la muestra se veía demasiado nítida (servía como foto final con una captura de pantalla).
 // Ahora es más chica, un poco suavizada y más comprimida: alcanza para elegir, la nitidez real se ve con la lupa.
 const LADO_MUESTRA = 1200; // lo que ve el invitado al abrir una foto en venta
-// 21/11: Pablo pidió la muestra bien difuminada (6). La miniatura lleva el mismo efecto, proporcional a su tamaño.
-const SUAVIZADO_MUESTRA = 6; // desenfoque (sigma de sharp) de la muestra grande
-const SUAVIZADO_MINI = 3.6; // mismo desenfoque relativo en la miniatura (6 × 720 / 1200)
+// 22/12: el difuminado lo elige el fotógrafo en cada evento (lib/suavizado.ts; 6 de entrada).
+// La miniatura lleva el mismo efecto, proporcional a su tamaño.
 const LADO_MINI = 720; // miniatura de la grilla
 
 function escapar(texto: string) {
@@ -77,8 +77,8 @@ export async function marcarCopia(copia: Buffer, textoMarca: string) {
  * Versiones para mostrar de una foto en venta: muestra grande y miniatura, las dos con marca de agua.
  * La foto limpia (la que se compra) se guarda aparte, en el bucket privado.
  */
-export async function versionesConMarca(foto: Buffer, textoMarca: string) {
+export async function versionesConMarca(foto: Buffer, textoMarca: string, suavizado: number = SUAVIZADO_BASE) {
   const texto = textoMarca.trim() || 'Fotos en vivo';
-  const [muestra, mini] = await Promise.all([conMarca(foto, LADO_MUESTRA, texto, 68, SUAVIZADO_MUESTRA), conMarca(foto, LADO_MINI, texto, 72, SUAVIZADO_MINI)]);
+  const [muestra, mini] = await Promise.all([conMarca(foto, LADO_MUESTRA, texto, 68, suavizado), conMarca(foto, LADO_MINI, texto, 72, (suavizado * LADO_MINI) / LADO_MUESTRA)]);
   return { muestra, mini };
 }

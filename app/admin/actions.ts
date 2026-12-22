@@ -10,6 +10,7 @@ import { esAdmin, fotografoActual, panelEvento, requireAccesoEvento } from '@/li
 import { filasDesdeBase, preciosBaseDe } from '@/lib/preciosBase';
 import { estadoConexion } from '@/lib/mp';
 import { albumStatus } from '@/lib/album';
+import { nivelSuavizado } from '@/lib/suavizado';
 
 /** Cada acción vuelve a chequear la sesión (no alcanza con el middleware). */
 async function requireAdmin() {
@@ -117,6 +118,7 @@ export async function createEvent(_: unknown, form: FormData) {
       client_email: mailOk ? clientEmail : null,
       modo,
       ...(modo !== 'libre' && { allow_download: false }),
+      ...(modo === 'venta' && { suavizado: nivelSuavizado(form.get('suavizado')) }),
     })
     .select('id,print_sizes')
     .single();
@@ -521,6 +523,7 @@ export async function guardarVenta(eventId: string, _: EstadoVenta, form: FormDa
     // Con fotos sin marca, el modo venta lo pone /api/evento/[id]/marca al terminar
     modo: convertir ? ev.modo : modo,
     ...(['nitida', 'aumento', 'no'].includes(lupa) && { lupa }),
+    ...(form.has('suavizado') && { suavizado: nivelSuavizado(form.get('suavizado')) }),
     copias_minimo: Number.isFinite(minimo) && minimo > 1 ? Math.min(minimo, 500) : null,
     copias_retiro: retiro || !envio,
     copias_retiro_lugar: lugar || null,

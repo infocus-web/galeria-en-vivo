@@ -4,6 +4,8 @@ import { requireAccesoEvento } from '@/lib/acceso';
 import { BUCKET, broadcast, db, textoMarca } from '@/lib/server';
 import { guardarHD } from '@/lib/hd';
 import { versionesConMarca } from '@/lib/marca-de-agua';
+import { borrarMuestrasViejas } from '@/lib/muestras';
+import { nivelSuavizado, rutasMuestra } from '@/lib/suavizado';
 import { guardarCopiaLupa } from '@/lib/lupaServidor';
 
 export const runtime = 'nodejs';
@@ -25,7 +27,7 @@ export async function POST(_: Request, { params }: { params: Promise<{ id: strin
   const { id } = await params;
   await requireAccesoEvento(id);
   const sb = db();
-  const { data: ev } = await sb.from('gv_events').select('id,name,slug,fotografo_id,modo').eq('id', id).maybeSingle();
+  const { data: ev } = await sb.from('gv_events').select('id,name,slug,fotografo_id,modo,suavizado').eq('id', id).maybeSingle();
   if (!ev) return NextResponse.json({ error: 'No existe el evento.' }, { status: 404 });
 
   const { data } = await sb
@@ -37,13 +39,14 @@ export async function POST(_: Request, { params }: { params: Promise<{ id: strin
     .limit(TANDA);
   const fotos = (data ?? []) as Foto[];
   const marca = await textoMarca(ev.fotografo_id as string | null, ev.name as string);
+  const nivel = nivelSuavizado(ev.suavizado);
   let fallidas = 0;
 
   const procesar = async (p: Foto) => {
     const { data: limpia } = await sb.storage.from(BUCKET).download(p.web_path);
     if (!limpia) throw new Error('No se encontró la foto');
     const original = Buffer.from(await limpia.arrayBuffer());
-    const v = await versionesConMarca(original, marca);
+    const v = await versionesConMarca(original, marca, nivel);
 
     // La limpia queda como HD para el comprador (si ya tenía su original en HD, se usa ese)
     let hd = { hd_path: p.hd_path, hd_drive_id: p.hd_drive_id };
@@ -58,8 +61,7 @@ export async function POST(_: Request, { params }: { params: Promise<{ id: strin
     }
 
     // Rutas nuevas: las limpias quedaron en la caché del navegador y del CDN con la ruta vieja
-    const web = `${id}/${p.id}_m.jpg`;
-    const thumb = `${id}/${p.id}_mt.jpg`;
+    const { web, thumb } = rutasMuestra(id, p.id, nivel);
     const opts = { contentType: 'image/jpeg', cacheControl: '31536000', upsert: true };
     const [a, b] = await Promise.all([sb.storage.from(BUCKET).upload(web, v.muestra.data, opts), sb.storage.from(BUCKET).upload(thumb, v.mini.data, opts)]);
     if (a.error || b.error) throw new Error((a.error || b.error)!.message);
@@ -71,22 +73,9 @@ export async function POST(_: Request, { params }: { params: Promise<{ id: strin
       .update({ web_path: web, thumb_path: thumb, ...hd, con_marca: true, width: v.muestra.width, height: v.muestra.height })
       .eq('id', p.id);
     if (error) throw new Error(error.message);
-    const viejas = [p.web_path, p.thumb_path].filter((x) => x !== web && x !== thumb);
-    if (viejas.length) {
-      // Un evento duplicado (ej. la galería de ejemplo en venta) usa los mismos archivos que el original:
-      // solo se borran los que ya no usa ninguna otra foto
-      const [w, t] = await Promise.all([
-        sb.from('gv_photos').select('web_path').in('web_path', viejas).neq('id', p.id),
-        sb.from('gv_photos').select('thumb_path').in('thumb_path', viejas).neq('id', p.id),
-      ]);
-      if (w.error || t.error) throw new Error((w.error || t.error)!.message);
-      const enUso = new Set<string>([
-        ...(w.data ?? []).map((r) => r.web_path as string),
-        ...(t.data ?? []).map((r) => r.thumb_path as string),
-      ]);
-      const borrar = viejas.filter((x) => !enUso.has(x));
-      if (borrar.length) await sb.storage.from(BUCKET).remove(borrar);
-    }
+    // Un evento duplicado (ej. la galería de ejemplo en venta) usa los mismos archivos que el original:
+    // solo se borran los que ya no usa ninguna otra foto
+    await borrarMuestrasViejas(p.id, [p.web_path, p.thumb_path].filter((x) => x !== web && x !== thumb));
   };
 
   for (let i = 0; i < fotos.length; i += A_LA_VEZ) {

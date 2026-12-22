@@ -46,6 +46,8 @@ export type EventRow = {
   modo?: 'ver' | 'libre' | 'venta';
   /** Lupa del visor en venta: 'nitida' (zona sin marca, como Retrato Escolar) · 'aumento' · 'no' */
   lupa?: TipoLupa;
+  /** Difuminado de la muestra en venta (2 a 12, ver lib/suavizado.ts) */
+  suavizado?: number;
   /** Copias impresas: mínimo por pedido y formas de entrega */
   copias_minimo?: number | null;
   copias_retiro?: boolean;

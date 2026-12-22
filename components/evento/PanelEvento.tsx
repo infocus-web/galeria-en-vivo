@@ -13,6 +13,8 @@ import VentaEvento from './VentaEvento';
 import VentasEvento from './VentasEvento';
 import { estadoConexion } from '@/lib/mp';
 import IndexarCaras from './IndexarCaras';
+import { muestrasDesactualizadas } from '@/lib/muestras';
+import { nivelSuavizado } from '@/lib/suavizado';
 
 /**
  * Panel de un evento: lo usan /admin/[id] (admin) y /panel/eventos/[id] (fotógrafo dueño).
@@ -42,6 +44,9 @@ export default async function PanelEvento({ ev, admin }: { ev: EventRow; admin: 
     .select('id,photo_id,original_name,thumb_path')
     .eq('event_id', ev.id)
     .order('created_at', { ascending: true });
+  // Fotos en venta cuya muestra todavía tiene un difuminado distinto del elegido
+  const suavizado = nivelSuavizado(ev.suavizado);
+  const desactualizadas = ev.modo === 'venta' ? ((await muestrasDesactualizadas(ev.id, suavizado)).count ?? 0) : 0;
   const thumbDe = new Map(photos.map((p) => [p.id, p.thumb_path]));
   const st = albumStatus(ev);
   const mp = ev.fotografo_id ? await estadoConexion(ev.fotografo_id) : { conectado: false };
@@ -238,6 +243,8 @@ export default async function PanelEvento({ ev, admin }: { ev: EventRow; admin: 
               admin={admin}
               entrega={{ minimo: ev.copias_minimo ?? null, retiro: ev.copias_retiro ?? true, lugar: ev.copias_retiro_lugar ?? null, envio: ev.copias_envio ?? null }}
               lupa={ev.lupa ?? 'nitida'}
+              suavizado={suavizado}
+              desactualizadas={desactualizadas}
             />
           </section>
 

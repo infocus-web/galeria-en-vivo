@@ -5,6 +5,7 @@ import { BUCKET, borrarArchivos, broadcast, db, getEventBySlug, publicUrl, texto
 import { borrarHD, guardarHD } from '@/lib/hd';
 import { driveListo } from '@/lib/drive';
 import { versionesConMarca } from '@/lib/marca-de-agua';
+import { nivelSuavizado, rutasMuestra } from '@/lib/suavizado';
 import { guardarCopiaLupa } from '@/lib/lupaServidor';
 import { autorizadoSubida, esAdminOScript, eventoNoExiste, sinPermiso } from '@/lib/subida';
 
@@ -108,7 +109,7 @@ export async function POST(req: Request) {
   }
 
   const id = randomUUID();
-  const webPath = `${ev.id}/${id}.jpg`;
+  let webPath = `${ev.id}/${id}.jpg`;
   const thumbType = thumb.type === 'image/jpeg' ? 'image/jpeg' : 'image/webp';
   let thumbPath = `${ev.id}/${id}_t.${thumbType === 'image/jpeg' ? 'jpg' : 'webp'}`;
   let hd: { hd_path: string | null; hd_drive_id: string | null } | null = null;
@@ -124,11 +125,12 @@ export async function POST(req: Request) {
   if (ev.modo === 'venta') {
     // Evento en venta: la foto limpia va a Google Drive (o al bucket privado si Drive no está conectado);
     // la galería muestra copias con marca de agua
-    thumbPath = `${ev.id}/${id}_t.jpg`;
+    const nivel = nivelSuavizado(ev.suavizado);
+    ({ web: webPath, thumb: thumbPath } = rutasMuestra(ev.id, id, nivel));
     const original = Buffer.from(await web.arrayBuffer());
     let versiones: Awaited<ReturnType<typeof versionesConMarca>>;
     try {
-      versiones = await versionesConMarca(original, await textoMarca(ev.fotografo_id, ev.name));
+      versiones = await versionesConMarca(original, await textoMarca(ev.fotografo_id, ev.name), nivel);
     } catch {
       return NextResponse.json({ error: 'No se pudo procesar la foto' }, { status: 422 });
     }

@@ -1717,3 +1717,19 @@ html:not([data-modo="noche"]) .app-main::before { background: rgba(245, 158, 11,
 .cl-clave-fila input { flex: 1 1 180px; min-width: 0; font-family: var(--mono, ui-monospace, monospace); }
 .cl-msg { font-size: 13.5px; line-height: 1.45; color: var(--warn); }
 .cl-msg.ok { color: var(--ok); }
+
+/* ───────── Venta: difuminado de la muestra ───────── */
+.vt-dif { grid-template-columns: minmax(0, 260px) minmax(0, 1fr); gap: 18px; align-items: center; }
+.vt-dif-foto { position: relative; overflow: hidden; border-radius: 10px; aspect-ratio: 1; container-type: inline-size; background: var(--bg-3); }
+/* Mismo desenfoque relativo que la muestra real: nivel sobre 1200 px de lado largo (acá, 4/3 del ancho) */
+.vt-dif-foto img { display: block; width: 100%; height: 100%; object-fit: cover; object-position: 50% 12%; filter: blur(calc(var(--n) * 133.333cqw / 1200)); }
+.vt-dif-foto span { position: absolute; inset: 0; display: grid; place-items: center; transform: rotate(-28deg); font-size: 14px; font-weight: 700; letter-spacing: .08em; color: rgba(255, 255, 255, .5); }
+.vt-dif-control { display: grid; gap: 10px; min-width: 0; }
+.vt-dif-control label { display: grid !important; gap: 2px !important; text-transform: none !important; letter-spacing: normal !important; font-family: inherit !important; }
+.vt-dif-control label b { font-size: 15px; font-weight: 600; color: var(--fg); }
+.vt-dif-control label span { font-size: 13px; color: var(--muted); }
+.vt-dif-control input[type=range] { width: 100%; height: 32px; margin: 0; padding: 0 !important; accent-color: var(--boton); cursor: pointer; }
+.vt-dif-puntas { display: flex; justify-content: space-between; align-items: center; font-size: 13px; color: var(--muted); }
+.vt-dif-puntas output { font-weight: 600; color: var(--fg); font-variant-numeric: tabular-nums; }
+.vt-dif-aviso { font-size: 13px; line-height: 1.45; color: var(--warn); }
+@media (max-width: 640px) { .vt-dif { grid-template-columns: minmax(0, 1fr); gap: 14px; } .vt-dif-foto { aspect-ratio: 4 / 3; } }
