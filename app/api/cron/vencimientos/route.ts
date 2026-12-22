@@ -93,7 +93,8 @@ async function avisosExtra(ev: EventRow, dias: number, vence: Date, sent: Set<st
   const marcar: string[] = [];
   const galeria = `${siteUrl()}/e/${ev.slug}`;
 
-  if (!sent.has('listas')) {
+  // En los eventos en venta no va: el texto ofrece bajar las fotos gratis y ahí los invitados las compran
+  if (ev.modo !== 'venta' && !sent.has('listas')) {
     const [ultima] = await getPhotos(ev.id, { limit: 1, includeHidden: true });
     const hace = ultima ? Date.now() - new Date(ultima.created_at).getTime() : 0;
     if (ultima && hace >= 12 * HORA && hace <= 72 * HORA) {
