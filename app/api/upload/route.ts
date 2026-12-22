@@ -1,7 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import { NextResponse } from 'next/server';
 import { revalidatePath } from 'next/cache';
-import { BUCKET, borrarArchivos, broadcast, db, getEventBySlug, publicUrl } from '@/lib/server';
+import { BUCKET, borrarArchivos, broadcast, db, getEventBySlug, publicUrl, textoMarca } from '@/lib/server';
 import { borrarHD, guardarHD } from '@/lib/hd';
 import { driveListo } from '@/lib/drive';
 import { versionesConMarca } from '@/lib/marca-de-agua';
@@ -18,13 +18,6 @@ export const maxDuration = 60; // la HD sube a Google Drive
  * de la notebook a Drive, ver /api/upload/original.
  */
 const authorized = autorizadoSubida;
-
-/** Texto de la marca de agua: el nombre del estudio dueño del evento (o el del evento si no tiene). */
-async function textoMarca(fotografoId: string | null | undefined, evento: string) {
-  if (!fotografoId) return evento;
-  const { data } = await db().from('fotografos').select('nombre').eq('id', fotografoId).maybeSingle();
-  return (data?.nombre as string | undefined) || evento;
-}
 
 const deny = sinPermiso;
 const noExiste = eventoNoExiste;

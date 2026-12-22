@@ -612,18 +612,9 @@ export function Lightbox({
   const track = useRef<HTMLDivElement>(null);
   const touch = useRef<{ x: number; y: number; t: number } | null>(null);
 
-  // ───── Lupa con aumento: un círculo que agranda la zona bajo el mouse (solo con mouse, no en celular) ─────
-  const lente = useRef<HTMLDivElement>(null);
+  // Lupa del visor, con mouse o con el dedo: 'nitida' (como Retrato Escolar) muestra la zona sin marca de agua y
+  // sin agrandar; 'aumento' la agranda y mantiene la marca (la pone el servidor en cada pedacito)
   const fullImg = useRef<HTMLImageElement | null>(null);
-  const [conMouse, setConMouse] = useState(false);
-  const [pista, setPista] = useState(true);
-  useEffect(() => {
-    if (lupa !== 'aumento') return;
-    const mq = window.matchMedia('(hover: hover) and (pointer: fine)');
-    setConMouse(mq.matches);
-  }, [lupa]);
-  const lupaActiva = lupa === 'aumento' && conMouse;
-  // Lupa nítida (como Retrato Escolar): la zona sin marca de agua, sin agrandar; también con el dedo
   const nitida = useRef<LupaMontada | null>(null);
 
   const go = useCallback(
@@ -726,39 +717,6 @@ export function Lightbox({
     applyZ(true);
   };
 
-  const LADO_LUPA = 240;
-  /** 01/11: era de 2× a 3,5× y Pablo lo sintió demasiado; ahora agranda 1,5× fijo. */
-  const AUMENTO_LUPA = 1.5;
-  /**
-   * Ubica la lupa bajo el mouse y muestra esa zona agrandada (1,5×).
-   * Mide la foto en pantalla (con el zoom aplicado), así sigue andando con la foto ampliada.
-   */
-  const moverLupa = (cx: number, cy: number) => {
-    const el = lente.current;
-    const r = stage.current?.getBoundingClientRect();
-    const ri = fullImg.current?.getBoundingClientRect();
-    if (!el || !r || !ri?.width) return;
-    // Rectángulo que ocupa la foto dentro de su caja (object-fit: contain)
-    const esc = Math.min(ri.width / p.w, ri.height / p.h);
-    const w = p.w * esc;
-    const h = p.h * esc;
-    const x0 = ri.left - r.left + (ri.width - w) / 2;
-    const y0 = ri.top - r.top + (ri.height - h) / 2;
-    const mx = cx - r.left;
-    const my = cy - r.top;
-    if (mx < x0 || mx > x0 + w || my < y0 || my > y0 + h) return ocultarLupa();
-    const f = AUMENTO_LUPA;
-    el.style.display = 'block';
-    el.style.transform = `translate3d(${mx - LADO_LUPA / 2}px, ${my - LADO_LUPA / 2}px, 0)`;
-    el.style.backgroundImage = `url("${p.web}")`;
-    el.style.backgroundSize = `${w * f}px ${h * f}px`;
-    el.style.backgroundPosition = `${-((mx - x0) * f - LADO_LUPA / 2)}px ${-((my - y0) * f - LADO_LUPA / 2)}px`;
-    if (pista) setPista(false);
-  };
-  const ocultarLupa = () => {
-    if (lente.current) lente.current.style.display = 'none';
-  };
-
   // Al cambiar de foto vuelve a tamaño normal
   useEffect(() => {
     z.current = { s: 1, x: 0, y: 0 };
@@ -766,14 +724,17 @@ export function Lightbox({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [index]);
 
-  // Lupa nítida: se monta sobre la foto que se está mirando y se saca al cambiar de foto
+  // La lupa se monta sobre la foto que se está mirando y se saca al cambiar de foto
   useEffect(() => {
     const st = stage.current;
     const img = fullImg.current;
-    if (lupa !== 'nitida' || !slug || !st || !img) return;
+    if (lupa === 'no' || !slug || !st || !img) return;
     const id = p.id;
+    // El «l=aumento» solo separa la caché del navegador: qué lupa corresponde lo decide el servidor
+    const extraUrl = lupa === 'aumento' ? '&l=aumento' : '';
     const l = montarLupa(st, img, {
-      urlRecorte: (cx, cy, s) => `/api/e/${encodeURIComponent(slug)}/lupa/${id}?cx=${cx}&cy=${cy}&s=${s}`,
+      urlRecorte: (cx, cy, s) => `/api/e/${encodeURIComponent(slug)}/lupa/${id}?cx=${cx}&cy=${cy}&s=${s}${extraUrl}`,
+      ...(lupa === 'aumento' && { aumento: 1.5, diametroCompu: 300 }),
     });
     nitida.current = l;
     return () => {
@@ -784,7 +745,7 @@ export function Lightbox({
   // 21/11: apenas se abre una foto se le pide al servidor un pedacito chiquito de ella y de la siguiente,
   // así arma su copia para la lupa mientras el invitado mira (la primera vez tardaba unos 5 segundos)
   useEffect(() => {
-    if (lupa !== 'nitida' || !slug) return;
+    if (lupa === 'no' || !slug) return;
     const ids = [photos[index]?.id, photos[index + 1]?.id, photos[index - 1]?.id].filter((x): x is string => !!x);
     const t = setTimeout(() => {
       for (const id of ids)
@@ -980,22 +941,16 @@ export function Lightbox({
       </div>
 
       <div
-        className={`lb-stage${zoomed ? ' zoomed' : ''}${lupaActiva && !zoomed ? ' con-lupa' : ''}${lupa === 'nitida' ? ' con-nitida' : ''}`}
+        className={`lb-stage${zoomed ? ' zoomed' : ''}${lupa === 'aumento' && !zoomed ? ' con-lupa' : ''}`}
         ref={stage}
         onTouchStart={onTouchStart}
         onTouchMove={onTouchMove}
         onTouchEnd={onTouchEnd}
         onDoubleClick={(e) => toggleZoom(e.clientX, e.clientY)}
         onMouseDown={onMouseDown}
-        onMouseMove={(e) => {
-          onMouseMove(e);
-          if (lupaActiva) moverLupa(e.clientX, e.clientY);
-        }}
+        onMouseMove={onMouseMove}
         onMouseUp={onMouseUp}
-        onMouseLeave={() => {
-          onMouseUp();
-          ocultarLupa();
-        }}
+        onMouseLeave={onMouseUp}
       >
         <div className="lb-track" ref={track}>
           <div className="lb-zoom" ref={zoomEl}>
@@ -1019,14 +974,6 @@ export function Lightbox({
           </div>
         </div>
         {!loaded && <span className="lb-loading" aria-label="Cargando en HD" />}
-        {lupaActiva && (
-          <>
-            <div className="lb-lupa" key={p.id} ref={lente} aria-hidden />
-            <span className={`lb-lupa-pista${pista ? '' : ' fuera'}`} aria-hidden>
-              Pasá el mouse por la foto para verla en detalle
-            </span>
-          </>
-        )}
         {!zoomed && index > 0 && (
           <button className="lb-nav lb-prev" onClick={() => go(-1)} aria-label="Anterior">
             <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6">

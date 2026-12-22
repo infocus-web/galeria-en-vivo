@@ -1,15 +1,15 @@
 import { albumStatus } from '@/lib/album';
 import { CAMPOS_HD, tieneHD } from '@/lib/hd';
-import { calcularRegion, fuenteLupa, leerPedido, recorte } from '@/lib/lupaServidor';
-import { db, getEventBySlug } from '@/lib/server';
+import { calcularRegion, fuenteLupa, fuenteLupaConMarca, leerPedido, recorte } from '@/lib/lupaServidor';
+import { db, getEventBySlug, textoMarca } from '@/lib/server';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
 export const maxDuration = 30;
 
 /**
- * Pedacito nítido (sin marca de agua) de una foto en venta, para la lupa del visor.
- * Solo si el evento está en venta con la lupa nítida elegida, está online y la foto está visible.
+ * Pedacito nítido de una foto en venta, para la lupa del visor: sin marca de agua en la lupa nítida y con
+ * la marca en la lupa con aumento. Solo si el evento está en venta con lupa, online y la foto está visible.
  */
 export async function GET(req: Request, { params }: { params: Promise<{ slug: string; id: string }> }) {
   const { slug, id } = await params;
@@ -17,8 +17,9 @@ export async function GET(req: Request, { params }: { params: Promise<{ slug: st
   if (!pedido || !/^[0-9a-f-]{36}$/.test(id)) return new Response('Pedido inválido', { status: 400 });
 
   const ev = await getEventBySlug(slug);
+  const lupa = ev?.lupa ?? 'nitida';
   const disponible =
-    ev && ev.active && ev.modo === 'venta' && (ev.lupa ?? 'nitida') === 'nitida' && !['vencido', 'archivado'].includes(albumStatus(ev).estado);
+    ev && ev.active && ev.modo === 'venta' && lupa !== 'no' && !['vencido', 'archivado'].includes(albumStatus(ev).estado);
   if (!disponible) return new Response('No disponible', { status: 404 });
 
   const { data } = await db()
@@ -31,7 +32,7 @@ export async function GET(req: Request, { params }: { params: Promise<{ slug: st
   if (!foto || foto.hidden || !tieneHD(foto)) return new Response('No disponible', { status: 404 });
 
   try {
-    const fuente = await fuenteLupa(foto);
+    const fuente = lupa === 'aumento' ? await fuenteLupaConMarca(foto, () => textoMarca(ev.fotografo_id, ev.name)) : await fuenteLupa(foto);
     return await recorte(fuente, calcularRegion(fuente, pedido));
   } catch (e) {
     console.error('lupa', id, e);

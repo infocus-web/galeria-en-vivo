@@ -1,7 +1,7 @@
 import { NextResponse } from 'next/server';
 import { revalidatePath } from 'next/cache';
 import { requireAccesoEvento } from '@/lib/acceso';
-import { BUCKET, broadcast, db } from '@/lib/server';
+import { BUCKET, broadcast, db, textoMarca } from '@/lib/server';
 import { guardarHD } from '@/lib/hd';
 import { versionesConMarca } from '@/lib/marca-de-agua';
 import { guardarCopiaLupa } from '@/lib/lupaServidor';
@@ -15,13 +15,6 @@ const TANDA = 12;
 const A_LA_VEZ = 3;
 
 type Foto = { id: string; web_path: string; thumb_path: string; hd_path: string | null; hd_drive_id: string | null };
-
-/** Texto de la marca de agua: el nombre del estudio dueño del evento (o el del evento si no tiene). */
-async function textoMarca(fotografoId: string | null | undefined, evento: string) {
-  if (!fotografoId) return evento;
-  const { data } = await db().from('fotografos').select('nombre').eq('id', fotografoId).maybeSingle();
-  return (data?.nombre as string | undefined) || evento;
-}
 
 /**
  * Pasa a venta un evento que ya tiene fotos: a cada foto sin marca le pone la marca de agua,
